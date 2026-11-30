@@ -6,7 +6,7 @@
 if (getenv('OAI_DISPOSABLE_WP_TEST') !== '1' || !in_array(wp_parse_url(home_url(), PHP_URL_HOST), array('localhost','127.0.0.1'), true)) {
     throw new RuntimeException('Test Automation lifecycle test requires disposable loopback WordPress');
 }
-foreach (array('OAI_Test_Automation','OAI_AI_Lifecycle_Control','OAI_QA_Fixtures','OAI_MCP','OAI_REST','OAI_Verify','OAI_Regression_Matrix') as $class) {
+foreach (array('OAI_Test_Automation','OAI_AI_Lifecycle_Control','OAI_QA_Fixtures','OAI_MCP','OAI_REST','OAI_Verify','OAI_Regression_Matrix','OAI_License') as $class) {
     if (!class_exists($class)) throw new RuntimeException('Missing required class: '.$class);
 }
 
@@ -37,6 +37,7 @@ taLifecycleAssert(!OAI_Test_Automation::has_session(), 'Unexpected pre-existing 
 taLifecycleAssert(!OAI_AI_Lifecycle_Control::is_active(), 'Unexpected pre-existing AI Lifecycle Control setting');
 
 $client = 'qa-scoped-client-'.wp_generate_password(12, false, false);
+$license_before = get_option('oai_license', null);
 $before_inventory = OAI_QA_Fixtures::inventory($admin_id);
 $before_gutenberg = get_posts(array(
     'post_type'=>'page','post_status'=>array('draft','private'),'author'=>$admin_id,
@@ -96,6 +97,12 @@ try {
     taLifecycleAssert(!is_wp_error($rollback), 'Scoped rollback failed: '.(is_wp_error($rollback) ? $rollback->get_error_code() : ''));
     taLifecycleAssert(get_option($keys[0]) === 'before', 'Scoped rollback did not restore the exact original value');
     taLifecycleVerify((int)$operation['id'], 'Scoped rollback');
+
+    // This disposable CI site has no customer subscription. Activate the
+    // built-in Local Owner License only for the test window so premium
+    // WooCommerce/Elementor lifecycle handlers exercise their real path.
+    $test_license = OAI_License::activate_local_owner($admin_id);
+    taLifecycleAssert(!is_wp_error($test_license) && !empty($test_license['active']), 'Could not activate disposable Local Owner License for regression matrix');
 
     // Run the product's complete sequential regression matrix against the
     // managed drafts created for this exact short-lived session. Each write
@@ -160,6 +167,8 @@ try {
     $auth_property->setValue(null, $previous_auth);
     OAI_Test_Automation::disable('ci_cleanup', $admin_id);
     OAI_AI_Lifecycle_Control::disable($admin_id, 'ci_cleanup');
+    if ($license_before === null) OAI_License::deactivate_local_owner();
+    else update_option('oai_license', $license_before, false);
     global $wpdb;
     foreach ($operation_ids as $id) {
         $row = OAI_DB::get($id);
