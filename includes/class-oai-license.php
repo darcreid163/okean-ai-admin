@@ -38,11 +38,29 @@ class OAI_License {
   $s=self::status();
   $plan=sanitize_key((string)($s['plan']??''));
   if($plan===self::LOCAL_PLAN) $plan='free';
-  return array(
+  $out=array(
    'active'=>(bool)$s['active'],
    'plan'=>$plan ?: 'unlicensed',
    'expires_at'=>$s['expires_at'],
   );
+  // A paired site is licensed by the account, not by the local placeholder.
+  // Publish the signed Cloud terms so MCP clients see the real tariff.
+  if(class_exists('OAI_Quota')&&method_exists('OAI_Quota','server_terms')){
+   $terms=OAI_Quota::server_terms();
+   if(is_array($terms)){
+    $out['plan']=$terms['plan'];
+    $out['plan_label']=$terms['plan_label'];
+    $out['limit']=$terms['limit'];
+    $out['used']=$terms['used'];
+    $out['reserved']=$terms['reserved'];
+    $out['remaining']=$terms['remaining'];
+    $out['period_key']=$terms['period_key'];
+    $out['reset_at']=$terms['period_end_utc'];
+    $out['quota_status']=$terms['quota_status'];
+    $out['source']='cloud_gateway';
+   }
+  }
+  return $out;
  }
 
  public static function site_id(){

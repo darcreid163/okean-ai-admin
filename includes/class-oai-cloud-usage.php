@@ -143,6 +143,52 @@ class OAI_Cloud_Usage {
 
  private static function cache_key($hash){return self::CACHE_PREFIX.substr((string)$hash,0,32);}
 
+ /**
+  * Read-only, site-scoped access to the newest cached projection that was
+  * verified against the Gateway signing key. No network, no user session and
+  * no client-supplied values: a cache is only usable when it belongs to this
+  * site and still carries a signed, structurally complete projection.
+  *
+  * $max_age > 0 additionally requires the projection to have been verified
+  * within that many seconds. The default (0) keeps the last verified signed
+  * snapshot, which is still server authority rather than a local estimate.
+  */
+ public static function projection($max_age=0){
+  $max_age=max(0,(int)$max_age);
+  $now=time();
+  $site=untrailingslashit(home_url('/'));
+  if($site===''||!is_object($GLOBALS['wpdb']??null))return null;
+  global $wpdb;
+  if(!method_exists($wpdb,'get_col')||!method_exists($wpdb,'esc_like')||!isset($wpdb->options))return null;
+  $names=$wpdb->get_col($wpdb->prepare("SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s LIMIT 1000",$wpdb->esc_like(self::CACHE_PREFIX).'%'));
+  $best=null;$best_at=-1;$best_hash='';
+  foreach((array)$names as $name){
+   if(!is_string($name)||!preg_match('/^'.preg_quote(self::CACHE_PREFIX,'/').'[a-f0-9]{32}$/D',$name))continue;
+   $cache=get_option($name,null);
+   if(!is_array($cache)||empty($cache['valid'])||!is_array($cache['projection']??null))continue;
+   $cache_site=untrailingslashit((string)($cache['site_url']??($cache['projection']['site_url']??'')));
+   if($cache_site===''||!hash_equals($site,$cache_site))continue;
+   $verified_at=(int)($cache['verified_at']??0);
+   if($verified_at<=0)continue;
+   if($max_age>0&&$now-$verified_at>$max_age)continue;
+   $projection=$cache['projection'];
+   foreach(array('plan','period','period_kind','quota_status','quota_scheme') as $key){
+    if(!is_string($projection[$key]??null)||$projection[$key]==='')continue 2;
+   }
+   if($verified_at<=$best_at)continue;
+   $best=$cache;$best_at=$verified_at;$best_hash=substr($name,strlen(self::CACHE_PREFIX));
+  }
+  if($best===null)return null;
+  return array(
+   'projection'=>$best['projection'],
+   'verified_at'=>$best_at,
+   'state'=>(time()-$best_at<=self::TTL)?'verified':'stale',
+   'site_id'=>(string)($best['site_id']??($best['projection']['site_id']??'')),
+   'account_id'=>(string)($best['account_id']??($best['projection']['account_id']??'')),
+   'hash'=>$best_hash,
+  );
+ }
+
  /** Credentials that negotiated the projection, newest first, own account only. */
  public static function credentials($hash=null){
   if(!is_user_logged_in()||!current_user_can('manage_options')||!class_exists('OAI_Gateway_Pairing'))return array();

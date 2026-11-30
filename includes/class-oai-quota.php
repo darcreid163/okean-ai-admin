@@ -13,10 +13,11 @@ class OAI_Quota {
  public static function units($tool){return in_array(str_replace('.','_',strtolower((string)$tool)),self::FREE_TOOLS,true)?0:1;}
 
  public const PLANS=array(
-  'free'=>array('label'=>'Free','limit'=>100,'period'=>'day'),
+  'free'=>array('label'=>'Free','limit'=>50,'period'=>'day'),
   'daily'=>array('label'=>'Daily','limit'=>500,'period'=>'day'),
   'pro'=>array('label'=>'Pro','limit'=>2000,'period'=>'day'),
   'business'=>array('label'=>'PRO+','limit'=>5000,'period'=>'day'),
+  'businesspro'=>array('label'=>'PRO++','limit'=>10000,'period'=>'day'),
  );
 
  public static function plans(){return self::PLANS;}
@@ -36,8 +37,65 @@ class OAI_Quota {
    && !empty($s['local_valid']);
  }
 
+ /**
+  * Signed server terms for this site, or null.
+  *
+  * Only a verified Cloud usage projection bound to this site may publish the
+  * account plan, limit and balance. A pending owner approval, an unknown plan
+  * slug or an inconsistent balance is rejected so no limit is ever fabricated
+  * and no paid account is silently downgraded to an unlimited local plan.
+  */
+ public static function server_terms(){
+  if(!class_exists('OAI_Cloud_Usage')||!method_exists('OAI_Cloud_Usage','projection'))return null;
+  $cache=OAI_Cloud_Usage::projection();
+  if(!is_array($cache)||!is_array($cache['projection']??null))return null;
+  $p=$cache['projection'];
+  if(($p['quota_status']??'approved')!=='approved')return null;
+  $plan=sanitize_key((string)($p['plan']??''));
+  if(!isset(self::PLANS[$plan]))return null;
+  $limit=max(0,(int)($p['limit']??0));
+  $used=max(0,(int)($p['used']??0));
+  $reserved=max(0,(int)($p['reserved']??0));
+  $remaining=max(0,(int)($p['remaining']??0));
+  $period=(string)($p['period']??'');
+  $kind=(string)($p['period_kind']??'');
+  $start=(string)($p['period_start_utc']??'');
+  $end=(string)($p['period_end_utc']??'');
+  if($limit<=0||$limit>10000000)return null;
+  if(!preg_match('/^[0-9]{4}-[0-9]{2}(-[0-9]{2})?$/D',$period))return null;
+  if(!in_array($kind,array('calendar_day_utc','calendar_month_utc'),true))return null;
+  if(!preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$/D',$start)||!preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$/D',$end))return null;
+  // The server always publishes a balance derived from its own ledger. Do not
+  // accept a projection that contradicts it.
+  if($remaining>max(0,$limit-$used-$reserved))return null;
+  $label=isset($p['plan_label'])&&is_string($p['plan_label'])?trim($p['plan_label']):'';
+  return array(
+   'plan'=>$plan,
+   'plan_label'=>$label!==''?$label:self::PLANS[$plan]['label'],
+   'limit'=>$limit,
+   'used'=>$used,
+   'reserved'=>$reserved,
+   'remaining'=>$remaining,
+   'period'=>$period,
+   'period_key'=>$period,
+   'period_kind'=>$kind,
+   'period_start_utc'=>$start,
+   'period_end_utc'=>$end,
+   'quota_scheme'=>(string)($p['quota_scheme']??''),
+   'quota_status'=>'approved',
+   'policy_version'=>(string)($p['policy_version']??''),
+   'verified_at'=>(int)($cache['verified_at']??0),
+   'state'=>(string)($cache['state']??''),
+   'site_id'=>(string)($cache['site_id']??''),
+   'account_id'=>(string)($cache['account_id']??''),
+  );
+ }
+
  public static function current_plan(){
   if(self::is_engineering_access()) return self::ENGINEERING_PLAN;
+  // The signed Cloud projection is the account authority for a paired site.
+  $terms=self::server_terms();
+  if($terms!==null)return $terms['plan'];
   $s=OAI_License::status();
   $p=sanitize_key((string)($s['plan']??''));
   if(isset(self::PLANS[$p])) return $p;
@@ -48,6 +106,10 @@ class OAI_Quota {
  public static function period_key($plan=null){
   $plan=$plan?:self::current_plan();
   if($plan===self::ENGINEERING_PLAN) return 'unlimited';
+  // Follow the server period exactly so the local ledger resets at the same
+  // UTC boundary as the account ledger.
+  $terms=self::server_terms();
+  if($terms!==null&&$terms['plan']===$plan)return $terms['period_key'];
   $period=self::PLANS[$plan]['period']??'day';
   $now=current_time('timestamp');
   return $period==='day'?wp_date('Y-m-d',$now):wp_date('Y-m',$now);
@@ -57,7 +119,26 @@ class OAI_Quota {
   $plan=self::current_plan();
   // Engineering access is intentionally not represented in the public quota model.
   if($plan===self::ENGINEERING_PLAN) return self::public_status('free');
+  $terms=self::server_terms();
+  if($terms!==null&&$terms['plan']===$plan)return self::server_status($terms);
   return self::public_status($plan);
+ }
+
+ /** Server-published balance; the local ledger is never shown as a substitute. */
+ private static function server_status(array $terms){
+  return array(
+   'plan'=>$terms['plan'],
+   'label'=>$terms['plan_label'],
+   'limit'=>$terms['limit'],
+   'used'=>$terms['used'],
+   'reserved'=>$terms['reserved'],
+   'remaining'=>$terms['remaining'],
+   'period'=>$terms['period_kind']==='calendar_month_utc'?'month':'day',
+   'period_key'=>$terms['period_key'],
+   'reset_at'=>$terms['period_end_utc'],
+   'source'=>'cloud_gateway',
+   'quota_status'=>$terms['quota_status'],
+  );
  }
 
  private static function public_status($plan){
