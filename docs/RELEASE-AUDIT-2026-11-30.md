@@ -153,7 +153,7 @@ Exact code/documentation heads reviewed:
 - PR #255 OAuth discovery: `4eb1a00e583baa0aefc553ef5610d0ee5498578c`.
 - PR #256 Native redaction: `8457e1fbbb3cac38e36d8c05144056a061e48823`.
 - PR #257 refund/email race: `741f8e52e7a1981ad20abb31972247c3ee0d091d`.
-- PR #258 current documentation head at audit update: `2dd0305d563f7f42d9601488a4ae30c8e052b318`.
+- PR #258 documentation branch: Draft and updated as this audit is reconciled; use the live PR head SHA at merge time.
 - PR #259 partial-refund reveal: `92dbc6ac706d19a2fa4fe3674904c2c7e3559779`.
 - PR #260 PHP 8.5 matrix: `8661ad02b08a1b5ac9a42cd346e8443b9d22e262`.
 
