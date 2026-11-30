@@ -5,7 +5,7 @@
 **Canonical development repository:** `darcreid163/okean-ai-admin`  
 **Canonical integration candidate:** PR [#253](https://github.com/darcreid163/okean-ai-admin/pull/253)  
 **Candidate branch:** `codex/robokassa-paid-entitlements-reconciled`  
-**Last fully qualified executable-code SHA:** `1681bedf19194a01936a806350306b1b1464ea1b`. The subsequent documentation-only HEAD `a00d3f6fc949e888f64aabde72574924d0bb10e6` separately passed Native, Cloud Core and Secret History Scan. The current branch contains further documentation-only publication-pack updates; their exact-head CI is pending. See [PR #253](https://github.com/darcreid163/okean-ai-admin/pull/253) for the live branch HEAD.  
+**Last fully qualified executable-code SHA:** `1681bedf19194a01936a806350306b1b1464ea1b`. The subsequent documentation-only HEAD `a00d3f6fc949e888f64aabde72574924d0bb10e6` separately passed Native, Cloud Core and Secret History Scan. The current documentation-only branch HEAD is `7acc18d0dac63e34aa1f2dbec7b276de73bb14e1`; it includes the bilingual publication pack, exact Local Owner quota/display trace, legal/publication draft alignment and uninstall disclosure correction. No workflow runs have been returned for this exact HEAD; Native, Cloud Core and Secret History Scan qualification remains pending. See [PR #253](https://github.com/darcreid163/okean-ai-admin/pull/253).  
 **Main base:** `32fa28ca2edb3e66dbdc2c24fde09fe36e49237f`
 
 > This is the current consolidated audit snapshot. It supersedes the release-status conclusions in earlier dated snapshots, but does not erase their historical evidence. Re-run checks before treating any SHA or CI result as current after the candidate changes.
