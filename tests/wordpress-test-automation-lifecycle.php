@@ -162,6 +162,16 @@ try {
     taLifecycleAssert(is_wp_error($expired) && $expired->get_error_code() === 'oai_test_inactive', 'Expired test session fell through to broad AI Lifecycle Control');
     taLifecycleAssert((OAI_DB::get((int)$expired_op['id'])['status'] ?? '') === 'pending' && get_option($keys[3]) === 'before', 'Expired-session denial changed operation or target');
 
+    // Corrupt/partial configuration (enabled but missing session ID) must
+    // also fail closed instead of silently falling through to broad control.
+    $cfg = get_option(OAI_Test_Automation::OPTION, array());
+    $cfg['expires_at'] = time() + 60;
+    $cfg['session_id'] = '';
+    update_option(OAI_Test_Automation::OPTION, $cfg, false);
+    $invalid_session = $invoke((int)$expired_op['id'], 'approve');
+    taLifecycleAssert(is_wp_error($invalid_session) && $invalid_session->get_error_code() === 'oai_test_inactive', 'Invalid enabled Test Automation config fell through to broad AI Lifecycle Control');
+    taLifecycleAssert((OAI_DB::get((int)$expired_op['id'])['status'] ?? '') === 'pending', 'Invalid-session denial changed operation');
+
     echo "PASS: real Test Automation session → tagged approve/apply/verify/rollback; untagged, wrong-client, replay and expired-session bypass denied while AI Lifecycle Control overlaps\n";
 } finally {
     $auth_property->setValue(null, $previous_auth);

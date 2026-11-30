@@ -255,7 +255,10 @@ class OAI_Test_Automation {
   */
  public static function has_session(){
   $cfg=self::raw();
-  return !empty($cfg['enabled']) && !empty($cfg['session_id']);
+  // Treat any enabled-but-invalid configuration as a configured session so
+  // the dispatcher routes it to Test Automation's denial path, never to the
+  // broader AI Lifecycle Control fallback.
+  return !empty($cfg['enabled']);
  }
 
  public static function is_active(){
