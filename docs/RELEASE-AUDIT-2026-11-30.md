@@ -94,7 +94,8 @@ The following five PRs were OPEN at the time of the audit:
 | PR | Scope | Observed CI / disposition |
 |---|---|---|
 | [#253](https://github.com/darcreid163/okean-ai-admin/pull/253) | Main Native + Cloud, tariffs, Robokassa and licence delivery integration | Draft; exact HEAD `ea7d9c89...`: Native PASS, Cloud PASS, Secret Scan PASS |
-| [#254](https://github.com/darcreid163/okean-ai-admin/pull/254) | SECURITY.md candidate-reference correction | Draft documentation PR; must be reconciled with this audit/index |
+| [#254](https://github.com/darcreid163/okean-ai-admin/pull/254) | SECURITY.md candidate-reference correction | Draft; its content is incorporated and expanded in #258; close as superseded only after #258 merges |
+| [#258](https://github.com/darcreid163/okean-ai-admin/pull/258) | Consolidated audit, documentation index and security policy reconciliation | Draft; docs-only, CI pending on latest documentation head |
 | [#255](https://github.com/darcreid163/okean-ai-admin/pull/255) | OAuth discovery metadata aligned with no refresh grants / no `offline_access` | Draft; exact code SHA `4eb1a00e...`: Native PASS, Cloud PASS, Secret Scan PASS |
 | [#256](https://github.com/darcreid163/okean-ai-admin/pull/256) | Nested secret redaction for Native reads and operation evidence | Draft; exact code SHA `8457e1fb...`: Native PASS, Cloud PASS, Secret Scan PASS |
 | [#257](https://github.com/darcreid163/okean-ai-admin/pull/257) | Prevent licence email dispatch racing a full refund | Draft; exact code SHA `741f8e52...`: Native PASS, Cloud PASS, Secret Scan PASS |
