@@ -67,12 +67,15 @@ Robokassa settlement and automatic licence-issuance code is present in PR #253 a
 - [ ] Exact approved Native source commit and provenance.
 - [ ] Native-only ZIP, complete and installable.
 - [ ] Main PHP plugin header with verified version, minimum WordPress, tested WordPress, PHP requirement, author, text domain and GPL fields.
+- [ ] `readme.txt` metadata: Contributors, Tags, Requires at least, Tested up to, Stable tag, Requires PHP and license fields verified against the exact candidate package.
 - [ ] Root readme.txt, official validator PASS.
 - [ ] GPL-2.0-or-later license file and copyright notices.
 - [ ] Third-party notices and dependency/license inventory. The development-only `THIRD-PARTY.md` is intentionally excluded from the Native ZIP; verify the exact artifact contains no third-party behavioral-reference text and no unlicensed bundled code.
 - [ ] Privacy policy, terms of service and subprocessor disclosure URLs.
 - [ ] Accurate local/Cloud feature matrix.
-- [ ] User guide, installation and upgrade instructions, FAQ and support route.
+- [ ] User guide, installation and upgrade instructions, FAQ and support route. Current internal drafts include [English guide](USER-GUIDE-EN-DRAFT.md), [Russian guide](USER-GUIDE-RU-DRAFT.md) and [restored Russian first draft](USER-DOCUMENTATION-DRAFT-RU.md); consolidate duplicates against the final UI before publishing.
+- [ ] Data-flow inventory and privacy disclosure draft reviewed against actual outbound HTTP calls and server-side providers.
+- [ ] Legal/licensing checklist and owner-supplied operator/contact/retention details completed with evidence.
 - [ ] Real screenshots from the exact candidate package.
 - [ ] Changelog and upgrade notice.
 - [ ] Security reporting contact and vulnerability disclosure process.
@@ -120,3 +123,8 @@ The six documentation-only commits on `main` were inspected against the candidat
 - Root `README.md` was deliberately kept candidate-specific and refreshed; it is not overwritten with the short main-branch link-only change.
 
 This is a content-level reconciliation only. The PR branch still has six commits behind `main`; no merge commit or ancestry synchronization has been created. Re-run GitHub compare and mergeability after a reviewed Git merge/rebase becomes available. No force-push, merge into `main`, tag, SVN submission or deployment was performed.
+
+
+## 9. Consolidation note — avoid duplicate publication documents
+
+The restored `USER-DOCUMENTATION-DRAFT-RU.md` is an initial Russian guide; the candidate already contains `USER-GUIDE-RU-DRAFT.md` and `USER-GUIDE-EN-DRAFT.md`. The restored `PRIVACY-AND-DATA-DISCLOSURE-DRAFT.md` is a technical inventory and should be reconciled with the existing English/Russian Privacy Policy drafts, not published as a second policy. The restored `LEGAL-COMPLIANCE-CHECKLIST.md` supplements the more comprehensive `LEGAL-AND-LICENSING-REVIEW.md`; consolidate overlapping checkboxes before submission. Keep source history, but select one canonical public document per language/topic.
