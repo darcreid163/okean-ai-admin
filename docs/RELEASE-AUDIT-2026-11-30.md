@@ -44,6 +44,7 @@ Read-only checks were made through the project's own Cloud Core and Native tools
 | Native tool catalog | 128 tools | 128 tools |
 | `wp.get_site` | PASS | PASS |
 | `wp.list_plugins` | PASS | PASS |
+| `wp.execution_readiness` | PASS | PASS |
 | WordPress | 7.1.5 | 7.1.5 |
 | PHP | 8.5.13 | 8.5.13 |
 | Native plugin | 2.1.18 active | 2.1.18 active |
@@ -58,7 +59,7 @@ The earlier `secret_binding_failed` incident did not reproduce during this audit
 
 ### Current account quota observation
 
-Cloud usage returned plan `businesspro` / PRO++, `tariffs_v3`, limit 10,000 actions for the UTC day, 4 used, 9,996 remaining, 0 reserved. The four charged units are the two `wp.get_site` and two `wp.list_plugins` audit reads. This is an observation of the current account, not proof of all plan entitlements or payment settlement.
+Cloud usage returned plan `businesspro` / PRO++, `tariffs_v3`, limit 10,000 actions for the UTC day, 6 used, 9,994 remaining, 0 reserved. The six charged units are the two `wp.get_site`, two `wp.list_plugins` and two `wp.execution_readiness` audit reads. This is an observation of the current account, not proof of all plan entitlements or payment settlement.
 
 ### Limits of the live check
 
