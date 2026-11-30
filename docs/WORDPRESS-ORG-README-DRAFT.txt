@@ -61,7 +61,7 @@ Site registration and AI-client authorization are separate consent steps. A new 
 
 = Does WP AI Admin work without Cloud? =
 
-The Native plugin provides the WordPress-side integration, while account registration, central MCP routing and other hosted features require WP AI Admin Cloud. The exact local/Cloud feature matrix is published at [DOCUMENTATION URL]. Do not assume every tool works without a Cloud connection.
+The Native plugin provides the WordPress-side integration, while account registration, central MCP routing and other hosted features require WP AI Admin Cloud. The exact local/Cloud feature matrix is published at [DOCUMENTATION URL]. Do not assume every tool works without a Cloud connection. During the explicit administrator-approved pairing flow, Native may initialize a Local Owner licence if no licence exists. The unpaired Local Owner path currently bypasses local quota metering; after pairing, Cloud is authoritative for quota. The dashboard's pre-pairing local quota display is under correction and must not be treated as a published Free-plan limit. Resolve issue #261 and replace this draft note with the final approved local/Cloud behavior before submission.
 
 = Does an AI request immediately change my live site? =
 
