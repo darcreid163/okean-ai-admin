@@ -72,7 +72,7 @@
 
 The current Native source has one common feature set across public entitlements: OAI_Entitlements::features() returns the full feature list and OAI_Entitlements::can() does not hide features by plan. This is positive evidence against feature-level trialware.
 
-However, the local unpaired path needs an explicit product decision and regression evidence before publishing plan/price claims:
+However, the local unpaired path needs an explicit product decision and regression evidence before publishing plan/price claims. `OAI_Gateway_Pairing::issue_code()` initializes Local Owner only after explicit administrator consent and only if no licence record exists. When no valid Cloud pairing exists, `OAI_Quota::is_engineering_access()` bypasses local metering. The dashboard currently calls `OAI_Quota::status()`, which maps the internal engineering plan to the Free public quota row, and displays that finite balance. This is inaccurate because the counter is not enforced in Local Owner mode. Do not solve this by only changing the fallback Free number or adding PRO++: first decide whether standalone Local Owner is intentionally unmetered or should be subject to a finite local quota, then align status/UI/tests and public copy.:
 - A fresh Native OAuth administrator-consent flow can activate a signed Local Owner licence with the full feature set.
 - OAI_Quota::is_engineering_access() bypasses local metering for a valid Local Owner licence while the site is not Cloud-paired.
 - The Native fallback OAI_Quota::PLANS currently declares Free at 100/day and contains Daily 500, Pro 2,000 and PRO+ 5,000, but does not contain the Cloud catalogue's PRO++ plan.
