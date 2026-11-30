@@ -4,7 +4,7 @@ This directory contains current operating documents and dated historical evidenc
 
 ## Current release authority
 
-1. [Consolidated Beta Release Audit — 30 November 2026](RELEASE-AUDIT-2026-11-30.md) — current integrated source candidate, live read-only observations, final combined CI status, release blockers, acceptance criteria and execution order.
+1. [Consolidated Beta Release Audit — 30 November 2026](RELEASE-AUDIT-2026-11-30.md) — current candidate and branch comparison, live read-only observations, exact-SHA CI evidence, release blockers, acceptance criteria and execution order.
 2. [Issue #40](https://github.com/darcreid163/okean-ai-admin/issues/40) — canonical GitHub release tracker; reconcile it with the current audit before changing release status.
 3. [Issue #212](https://github.com/darcreid163/okean-ai-admin/issues/212) — release freeze and mandatory acceptance contract.
 4. [Issue #203](https://github.com/darcreid163/okean-ai-admin/issues/203) — Robokassa checkout-to-licence end-to-end acceptance.
@@ -23,7 +23,7 @@ This directory contains current operating documents and dated historical evidenc
 - [PR #259](https://github.com/darcreid163/okean-ai-admin/pull/259) — preserve one-time licence reveal after a partial refund.
 - [PR #260](https://github.com/darcreid163/okean-ai-admin/pull/260) — add PHP 8.5 compatibility qualification.
 
-PRs #255, #256, #257, #258, #259 and #260 have been squash-merged into the PR #253 integration branch. PR #254 is superseded and should not be merged. PR #253 remains Draft/open and has not been merged into main. Native, Cloud Core and Secret History Scan all passed on exact executable-code SHA `1681bedf19194a01936a806350306b1b1464ea1b`. Automated tenant isolation, full scoped Test Automation lifecycle/restore, PHP 8.5 and exact package artifact/install gates are closed. External Robokassa Test Mode E2E, actual ChatGPT OAuth expiry/reconnect, independent security review and legal/product publication remain open. The public Privacy Policy and Refund Policy pages are draft/sample templates and no published Terms of Service page was found in the read-only 30 Nov review; owner/legal review and publication are launch blockers. See the current audit for run IDs and remaining evidence.
+PRs #255, #256, #257, #258, #259 and #260 have been squash-merged into the PR #253 integration branch. PR #254 is superseded and should not be merged. PR #253 remains Draft/open/unmerged; GitHub currently reports 157 commits ahead / 6 behind and `mergeable:false`. The last fully qualified executable baseline is `1681bedf19194a01936a806350306b1b1464ea1b` (Native, Cloud Core and Secret History Scan PASS). The later Local Owner Free 50/day executable candidate `59229a7d6454a01bbf2f51ef8c523a16a82ad86e` has no exact-head workflow runs/statuses returned yet; do not call it qualified. Earlier automated tenant-isolation, scoped Test Automation lifecycle/restore, PHP 8.5 and artifact/install evidence remains valid only for the exact SHAs recorded in the audit. External Robokassa Test Mode E2E, actual ChatGPT OAuth expiry/reconnect, independent security review and legal/product publication remain open. The public Privacy Policy and Refund Policy pages are draft/sample templates and no published Terms of Service page was found in the read-only 30 Nov review; owner/legal review and publication are launch blockers. See the current audit for run IDs and remaining evidence.
 
 ## WordPress.org publication and legal documentation
 
@@ -40,6 +40,8 @@ PRs #255, #256, #257, #258, #259 and #260 have been squash-merged into the PR #2
 **Publication warning:** these are internal drafts. Do not publish or submit them while placeholders remain or before owner/legal approval. The WordPress.org readme must be finalized from the exact Native release ZIP and validated with the official validator.
 
 ## Historical evidence
+
+- This index was reconciled on 30 November 2026 against PR #253. The six-commit `main` divergence is still unresolved; do not treat the candidate branch as synchronized with `main`.
 
 - [Release Control — 18 November 2026](RELEASE-CONTROL-2026-11-18.md) — historical snapshot for PR #232; superseded by the 30 November audit.
 - [Release Integration Status — 25 November 2026](RELEASE-INTEGRATION-STATUS-2026-11-25.md) — historical snapshot for the earlier PR #253 head; refresh exact SHAs and CI before relying on it.
