@@ -54,7 +54,7 @@ Public commercial release must provide a documented account/site deletion proces
 
 ## Secrets
 
-Raw access tokens, refresh tokens, pairing credentials, authorization codes and PKCE verifiers must not be retained in plaintext. Hashed/sealed records and sanitized audit evidence may persist only as required by the product's security, reconciliation and accounting model.
+Raw access tokens, pairing credentials, authorization codes and PKCE verifiers must not be retained in plaintext. The current OAuth contract does not issue or accept refresh tokens. Hashed/sealed records and sanitized audit evidence may persist only as required by the product's security, reconciliation and accounting model.
 
 ## Central account suspension
 
