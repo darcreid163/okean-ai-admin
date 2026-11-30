@@ -30,8 +30,11 @@ PRs #255, #256, #257, #258, #259 and #260 have been squash-merged into the PR #2
 - [WordPress.org publication plan](WORDPRESS-ORG-PUBLICATION-PLAN.md) — Native-only package boundaries, directory requirements, review risks and submission sequence.
 - [WordPress.org readme draft](WORDPRESS-ORG-README-DRAFT.txt) — listing copy and external-service/data disclosures; placeholders must be completed.
 - [English user guide draft](USER-GUIDE-EN-DRAFT.md) — install, site pairing, OAuth, safe operations, troubleshooting and deletion limitations.
+- [Russian user guide draft](USER-GUIDE-RU-DRAFT.md) — русскоязычная инструкция по установке, подключению, безопасным операциям и удалению данных.
 - [Privacy Policy draft](PRIVACY-POLICY-DRAFT-EN.md) — technical data flows, sealed idempotency responses, recipients, retention and legal placeholders.
+- [Черновик политики конфиденциальности на русском](PRIVACY-POLICY-DRAFT-RU.md) — категории данных, передача в Cloud, хранение и удаление.
 - [Terms of Service draft](TERMS-OF-SERVICE-DRAFT-EN.md) — hosted service terms, quotas, payments, refunds and consumer-law placeholders.
+- [Черновик условий Cloud на русском](TERMS-OF-SERVICE-DRAFT-RU.md) — тарифы, квоты, оплата, возвраты и правовые условия.
 - [Legal and licensing review](LEGAL-AND-LICENSING-REVIEW.md) — GPL inventory, WordPress.org policy, privacy, payments, security and support checklist.
 
 **Publication warning:** these are internal drafts. Do not publish or submit them while placeholders remain or before owner/legal approval. The WordPress.org readme must be finalized from the exact Native release ZIP and validated with the official validator.
