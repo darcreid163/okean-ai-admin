@@ -1,3 +1,5 @@
+> **Historical snapshot — superseded for current Beta status by [the consolidated 30 November 2026 Release Audit](RELEASE-AUDIT-2026-11-30.md).** This document records the PR #232 candidate and evidence as of 18 November. Do not treat its PR #232 references, SHAs, workflow runs, open-PR counts or release status as current. Retain the content below as historical traceability.
+
 # Release control — 18 November 2026
 
 **Canonical release tracker:** [GitHub issue #40](https://github.com/darcreid163/okean-ai-admin/issues/40)  
