@@ -33,7 +33,7 @@ No merge into main, tag, publication, production deployment, payment enablement,
 
 ### Candidate reconciliation
 
-PR #253 remains OPEN and Draft. The follow-up PRs #255–#260 were integrated into the candidate branch, not into `main`. Current comparison against `main` is **157 commits ahead / 6 behind**, with `mergeable: false`; merge base is `32fa28ca2edb3e66dbdc2c24fde09fe36e49237f` and observed `main` HEAD is `a06c68e52ad17f52bb16902e2f75211500a30163`. The six commits on `main` after the merge base are WordPress.org preparation/documentation commits. They overlap with candidate-branch README/publication documents, and those versions differ. The candidate-side documentation has now been refreshed, but this does not itself integrate the six commits or make the PR mergeable. The divergence has been audited and documented but **not reconciled**. Do not claim synchronization is complete. No force-push, PR-to-main merge, tag or deployment was performed.
+PR #253 remains OPEN and Draft. The follow-up PRs #255–#260 were integrated into the candidate branch, not into `main`. Current comparison against `main` is diverged and **6 commits behind**, with `mergeable: false`; exact ahead count is available from live PR metadata and changes with documentation commits; merge base is `32fa28ca2edb3e66dbdc2c24fde09fe36e49237f` and observed `main` HEAD is `a06c68e52ad17f52bb16902e2f75211500a30163`. The six commits on `main` after the merge base are WordPress.org preparation/documentation commits. They overlap with candidate-branch README/publication documents, and those versions differ. The candidate-side documentation has now been refreshed, but this does not itself integrate the six commits or make the PR mergeable. The divergence has been audited and documented but **not reconciled**. Do not claim synchronization is complete. No force-push, PR-to-main merge, tag or deployment was performed.
 
 The current candidate is not the same as the installed production files merely because the version strings match. Installed file hashes have not been compared with the candidate artifacts.
 
@@ -229,7 +229,7 @@ Do not reopen deferred scope during release freeze without a reproducible Beta b
 
 ## 11. Execution order
 
-1. **Documentation and PR reconciliation:** PARTIAL — #258 is integrated and #254 is superseded; current docs are being aligned to the latest candidate. The six-doc-commit main-branch divergence remains unresolved (157 ahead / 6 behind; `mergeable:false`).
+1. **Documentation and PR reconciliation:** PARTIAL — #258 is integrated and #254 is superseded; current docs are being aligned to the latest candidate. The six-doc-commit main-branch divergence remains unresolved (`mergeable:false`; 6 commits behind `main`).
 2. **Integrated code candidate and prior exact-head CI baseline:** BASELINE PASS — #255, #256, #257, #259 and #260 are integrated into #253; executable-code SHA `1681bedf19194a01936a806350306b1b1464ea1b` passed Native, Cloud and Secret History Scan (46377171704 / 46377171679 / 46377171699). Subsequent changes include Local Owner quota runtime enforcement and its real WordPress acceptance test; those changes remain unqualified until the current exact HEAD passes.
 3. **Manual security acceptance:** two-owner tenant isolation and external OAuth expiry/reconnect.
 4. **Staging acceptance:** complete supported write-family lifecycle, backup/restore and quota/ledger checks.
