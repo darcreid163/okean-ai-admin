@@ -12,7 +12,7 @@
 - Последний executable/test candidate: `59229a7d6454a01bbf2f51ef8c523a16a82ad86e`.
 - Последний полностью квалифицированный executable baseline: `1681bedf19194a01936a806350306b1b1464ea1b` — Native, Cloud Core и Secret History Scan прошли на одном SHA.
 - Для более нового SHA `59229a7d6454a01bbf2f51ef8c523a16a82ad86e` точные результаты CI пока не получены. Не считать его прошедшим CI на основании более ранних запусков.
-- Ветка расходится с `main`: **163 commits ahead / 6 behind**, GitHub сообщает `mergeable:false`. Шесть новых коммитов `main` — документационные изменения подготовки WordPress.org; они пересекаются с вариантами README и publication plan в кандидате. Сверка выполнена, но синхронизация не завершена.
+- Ветка расходится с `main`: **diverged (6 commits behind `main`)**, GitHub сообщает `mergeable:false`. Шесть новых коммитов `main` — документационные изменения подготовки WordPress.org; они пересекаются с вариантами README и publication plan в кандидате. Сверка выполнена, но синхронизация не завершена.
 
 **Не выполнять** force-push, merge PR #253 в `main`, tag, публикацию, production deployment, включение платных платежей или изменение production-данных без отдельного подтверждения и прохождения релизных ворот.
 
