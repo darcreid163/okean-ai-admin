@@ -31,6 +31,14 @@ class WP_REST_Request {
  public function set_url_params($params){$this->params=$params;}
  public function get_route(){return $this->route;}
 }
+class WP_REST_Response {
+ private $data;
+ public function __construct($data,$status=200,$headers=array()){$this->data=$data;}
+ public function get_data(){return $this->data;}
+}
+class OAI_License {
+ public static function can($feature){return true;}
+}
 class TestWpdb {
  public $creator_ids=array(7);
  public $approval=null;
@@ -145,5 +153,47 @@ check(!is_wp_error($legacy_rollback),'operation without verifiable creator can s
 OAI_DB::$row['status']='applying';
 $legacy_recovery=OAI_AI_Lifecycle_Control::perform(42,'apply','gateway_client_legacy_recovery',7);
 check(!is_wp_error($legacy_recovery),'operation without verifiable creator can still reconcile an interrupted apply');
+
+// Exercise the actual MCP tools/call dispatch, not only the lifecycle helper.
+// The enabled administrator setting must reach BOTH operation.approve and
+// operation.apply; neither tool may fall back to the human-only denial path.
+$GLOBALS['wpdb']->creator_ids=array(7);
+$GLOBALS['wpdb']->approval=null;
+$GLOBALS['test_home']='https://example.test';
+OAI_DB::$row=array(
+ 'id'=>42,
+ 'operation_id'=>'op_lifecycle_mcp_dispatch',
+ 'status'=>'pending',
+ 'type'=>'post_content',
+ 'target'=>'page:99',
+ 'before_data'=>'"before"',
+ 'after_data'=>'"after"',
+ 'diff_data'=>'{"changed":true}',
+ 'rollback_data'=>'{"restore":"before"}',
+ 'workspace_id'=>'',
+ 'expires_at'=>'2099-01-01 00:00:00',
+ 'meta_data'=>'{}',
+);
+check(!is_wp_error(OAI_AI_Lifecycle_Control::enable(7)),'re-enable AI lifecycle before MCP dispatch test');
+$context=new ReflectionProperty('OAI_MCP','auth_context');
+$context->setAccessible(true);
+$context->setValue(null,array('client_id'=>'gateway_client_dispatch','user_id'=>7,'scope'=>'mcp:write'));
+$dispatch=new ReflectionMethod('OAI_MCP','call_tool');
+$dispatch->setAccessible(true);
+$approve_response=$dispatch->invoke(null,'mcp-approve',array('name'=>'operation.approve','arguments'=>array('id'=>42)));
+check($approve_response instanceof WP_REST_Response,'operation.approve returned an MCP response');
+$approve_payload=$approve_response->get_data();
+$approve_text=$approve_payload['result']['content'][0]['text']??'';
+$approve_result=json_decode((string)$approve_text,true);
+check(is_array($approve_result)&&!empty($approve_result['ok']),'operation.approve MCP dispatch reached enabled AI lifecycle');
+check(OAI_DB::$row['status']==='approved','operation.approve MCP dispatch persisted approved state');
+$apply_response=$dispatch->invoke(null,'mcp-apply',array('name'=>'operation.apply','arguments'=>array('id'=>42)));
+check($apply_response instanceof WP_REST_Response,'operation.apply returned an MCP response');
+$apply_payload=$apply_response->get_data();
+$apply_text=$apply_payload['result']['content'][0]['text']??'';
+$apply_result=json_decode((string)$apply_text,true);
+check(is_array($apply_result)&&!empty($apply_result['ok']),'operation.apply MCP dispatch reached enabled AI lifecycle');
+check(OAI_DB::$row['status']==='applied','operation.apply MCP dispatch persisted applied state');
+check(!OAI_AI_Lifecycle_Control::request_authorized(42,'apply'),'MCP dispatch cleared the temporary authorization context');
 
 echo "All lifecycle principal regression tests passed.\n";
