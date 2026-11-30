@@ -294,6 +294,7 @@ The implementation in this candidate:
 - Local daily period keys and reset timestamps use UTC, matching Cloud's calendar_day_utc tariff policy.
 - Dashboard displays the enforced local Free balance only while unpaired. If Cloud is paired but signed server usage is unavailable, it shows unavailable server data rather than a local counter.
 - tests/quota-authority.php now covers Local Owner Free selection, exact 50/day status, UTC day boundary, complete Native PRO++ fallback tier, Cloud-plan precedence after pairing and the absence of unlimited engineering access. The Native validation workflow already invokes this test.
+- tests/wordpress-local-owner-quota.php is wired into the real disposable WordPress/MySQL smoke matrix. It verifies 50 successful billable operations, rejection of action 51 before dispatch, zero-unit helper exemption, stale paid-plan override protection and cleanup of the disposable quota fixture. This test has been added but is not yet qualified until exact-head Native workflow passes.
 
 Exact-head workflow and full disposable WordPress execution are still required before treating this as qualified. Tracking issue: [#261](https://github.com/darcreid163/okean-ai-admin/issues/261).
 
