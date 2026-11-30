@@ -6,7 +6,7 @@
 if (getenv('OAI_DISPOSABLE_WP_TEST') !== '1' || !in_array(wp_parse_url(home_url(), PHP_URL_HOST), array('localhost','127.0.0.1'), true)) {
     throw new RuntimeException('Test Automation lifecycle test requires disposable loopback WordPress');
 }
-foreach (array('OAI_Test_Automation','OAI_AI_Lifecycle_Control','OAI_QA_Fixtures','OAI_MCP','OAI_REST','OAI_Verify') as $class) {
+foreach (array('OAI_Test_Automation','OAI_AI_Lifecycle_Control','OAI_QA_Fixtures','OAI_MCP','OAI_REST','OAI_Verify','OAI_Regression_Matrix') as $class) {
     if (!class_exists($class)) throw new RuntimeException('Missing required class: '.$class);
 }
 
@@ -96,6 +96,25 @@ try {
     taLifecycleAssert(!is_wp_error($rollback), 'Scoped rollback failed: '.(is_wp_error($rollback) ? $rollback->get_error_code() : ''));
     taLifecycleAssert(get_option($keys[0]) === 'before', 'Scoped rollback did not restore the exact original value');
     taLifecycleVerify((int)$operation['id'], 'Scoped rollback');
+
+    // Run the product's complete sequential regression matrix against the
+    // managed drafts created for this exact short-lived session. Each write
+    // must use the scoped sandbox lifecycle and restore its baseline.
+    $matrix = OAI_Regression_Matrix::run(array('iterations'=>1), $client, $admin_id);
+    taLifecycleAssert(!is_wp_error($matrix), 'Scoped regression matrix failed to start: '.(is_wp_error($matrix) ? $matrix->get_error_code() : ''));
+    taLifecycleAssert(($matrix['status'] ?? '') === 'PASS' && !empty($matrix['baseline_restored'])
+        && absint($matrix['summary']['FAIL'] ?? -1) === 0,
+        'Scoped regression matrix did not pass with all baselines restored: '.wp_json_encode($matrix['summary'] ?? array()));
+    $matrix_tools = array();
+    foreach ((array)($matrix['tools'] ?? array()) as $tool_result) {
+        if (is_array($tool_result) && !empty($tool_result['tool'])) $matrix_tools[(string)$tool_result['tool']] = (string)($tool_result['status'] ?? '');
+    }
+    foreach (array('content.patch','woocommerce.patch','elementor.patch_widget','wp.option_update_sandbox','file.write_sandbox','gutenberg.patch','media.upload_sandbox','menu.create_sandbox') as $required_tool) {
+        taLifecycleAssert(($matrix_tools[$required_tool] ?? '') === 'PASS', 'Required scoped write-family regression did not pass: '.$required_tool.'='.($matrix_tools[$required_tool] ?? 'missing'));
+    }
+    foreach (OAI_QA_Fixtures::inventory($admin_id) as $fixture_kind=>$fixture) {
+        taLifecycleAssert(!empty($fixture['baseline_intact']), 'Managed QA fixture baseline changed after regression matrix: '.$fixture_kind);
+    }
 
     // An untagged operation created by the same administrator must not fall
     // through to the simultaneously enabled broad AI Lifecycle Control.
