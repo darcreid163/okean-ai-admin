@@ -65,7 +65,7 @@ Cloud usage returned plan `businesspro` / PRO++, `tariffs_v3`, limit 10,000 acti
 
 ### Limits of the live check
 
-This was a bounded read-only connectivity check, not a full acceptance test. It did not execute all 128 tools, change site content, run approval/apply/rollback, validate the external ChatGPT OAuth lifecycle, or test a real Robokassa callback. No claim is made that every live plugin file matches the candidate source.
+This was a bounded read-only connectivity check, not the previously requested seven-point functional smoke test or full acceptance. It did not run theme listing, sample-page inspection, Gutenberg block structure, Elementor page structure or WooCommerce product search; it did not execute all 128 tools, change site content, run approval/apply/rollback, validate the external ChatGPT OAuth lifecycle, or test a real Robokassa callback. Those remain explicit test tasks. No claim is made that every live plugin file matches the candidate source.
 
 ## 4. Candidate versions, tariffs and commerce contract
 
