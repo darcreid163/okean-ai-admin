@@ -39,7 +39,7 @@ Primary sources:
 
 Document exactly which features execute locally in Native and which require WP AI Admin Cloud. Cloud must provide genuine, substantial service functionality: authenticated multi-site registration, tenant/site/scope authorization, MCP request routing, bounded tool execution, quota/idempotency controls and associated account/security services. The service must not be presented as a thin licence-key validator.
 
-The directory package must not artificially disable local functionality included in the distributed code because a trial expires, a quota is exhausted or a user has not paid. Review every licence, plan, quota and feature-flag branch in Native. If a capability is intrinsically Cloud-hosted, explain that dependency transparently and do not claim it is a local feature.
+The directory package must not artificially disable local functionality included in the distributed code because a trial expires, a quota is exhausted or a user has not paid. Review every licence, plan, quota and feature-flag branch in Native. If a capability is intrinsically Cloud-hosted, explain that dependency transparently and do not claim it is a local feature. The current Native source gives the Local Owner licence the complete feature set and bypasses local metering for an unpaired site; Cloud quotas apply to the paired central service. The Native fallback quota table currently differs from the Cloud tariff catalogue (Free 100/day locally versus 50/day in Cloud, and no local PRO++ entry). Confirm this distinction and remove misleading quota displays before writing public pricing claims.
 
 ### 3.2 External data and consent
 
