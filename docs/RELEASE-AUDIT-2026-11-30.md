@@ -1,18 +1,18 @@
 # WP AI Admin — consolidated Beta release audit
 
 **Audit date:** 30 November 2026  
-**Status:** EXACT-HEAD NATIVE / CLOUD / SECRET CI PASS / AUTOMATED TENANT, FULL TEST-AUTOMATION LIFECYCLE, RESTORE AND ARTIFACT GATES PASS / EXTERNAL ACCEPTANCE PENDING  
+**Status:** PRIOR BASELINE NATIVE / CLOUD / SECRET CI PASS; CURRENT CANDIDATE EXACT-HEAD CI AND ARTIFACT QUALIFICATION PENDING / EXTERNAL ACCEPTANCE PENDING  
 **Canonical development repository:** `darcreid163/okean-ai-admin`  
 **Canonical integration candidate:** PR [#253](https://github.com/darcreid163/okean-ai-admin/pull/253)  
 **Candidate branch:** `codex/robokassa-paid-entitlements-reconciled`  
-**Last fully qualified executable-code SHA:** `1681bedf19194a01936a806350306b1b1464ea1b`. The subsequent documentation-only HEAD `a00d3f6fc949e888f64aabde72574924d0bb10e6` separately passed Native, Cloud Core and Secret History Scan. The current candidate branch HEAD is `0852cdd9a8ab9127d04a1f3f974e038bd27e9ad5`; it includes the Local Owner Free 50/day enforcement, UTC daily accounting, five-tier fallback catalogue, dashboard corrections, standalone/Cloud documentation and a real WordPress/MySQL 50/51 acceptance test wired into Native smoke. No workflow runs or commit statuses have been returned for this exact HEAD; Native, Cloud Core and Secret History Scan qualification remains pending. See [PR #253](https://github.com/darcreid163/okean-ai-admin/pull/253).  
+**Last fully qualified executable-code SHA:** `1681bedf19194a01936a806350306b1b1464ea1b`. The subsequent documentation-only HEAD `a00d3f6fc949e888f64aabde72574924d0bb10e6` separately passed Native, Cloud Core and Secret History Scan. The current candidate branch HEAD is `57f083f395c9f3a4671f47d2b64681f4b1e972f7`; it includes the Local Owner Free 50/day enforcement, UTC daily accounting, five-tier fallback catalogue, dashboard corrections and a real WordPress/MySQL 50/51 acceptance test wired into Native smoke. The latest test-fixture change makes the acceptance test fail closed if a Free ledger already exists, rather than deleting pre-existing quota rows. No workflow runs or commit statuses have been returned for this exact HEAD; Native, Cloud Core and Secret History Scan qualification remains pending. See [PR #253](https://github.com/darcreid163/okean-ai-admin/pull/253).  
 **Main base:** `32fa28ca2edb3e66dbdc2c24fde09fe36e49237f`
 
 > This is the current consolidated audit snapshot. It supersedes the release-status conclusions in earlier dated snapshots, but does not erase their historical evidence. Re-run checks before treating any SHA or CI result as current after the candidate changes.
 
 ## 1. Executive decision
 
-WP AI Admin is a technically substantial Beta candidate. Native 2.1.18 and Cloud Core 0.3.13-dev are installed on the two registered live WordPress sites, the Cloud Gateway returns a 128-tool catalog for each, and read-only Native calls succeed. No live production writes were performed. The integrated executable code at SHA `1681bedf19194a01936a806350306b1b1464ea1b` has exact-SHA Native, Cloud Core and Secret History Scan PASS.
+WP AI Admin is a technically substantial Beta candidate. Native 2.1.18 and Cloud Core 0.3.13-dev are installed on the two registered live WordPress sites, the Cloud Gateway returns a 128-tool catalog for each, and read-only Native calls succeed. No live production writes were performed. The earlier integrated executable-code baseline at SHA `1681bedf19194a01936a806350306b1b1464ea1b` has exact-SHA Native, Cloud Core and Secret History Scan PASS. This does not qualify the later Local Owner quota changes or the current candidate HEAD.
 
 **The project is not yet approved for public release or paid self-service.** Automated code, tenant-isolation, full scoped staging lifecycle/restore, PHP 8.5 and release-artifact gates now pass. Remaining blockers are real Robokassa checkout-to-entitlement E2E, actual ChatGPT token expiry/reconnect, independent security review, and owner/legal approval and publication of accurate product/privacy/refund/support documentation.
 
@@ -227,7 +227,7 @@ Do not reopen deferred scope during release freeze without a reproducible Beta b
 ## 11. Execution order
 
 1. **Documentation and PR reconciliation:** DONE — #258 is integrated; #254 is closed as superseded; this audit is the current release authority.
-2. **Integrated code candidate and exact-head CI:** DONE — #255, #256, #257, #259 and #260 are integrated into #253; exact executable-code SHA `1681bedf19194a01936a806350306b1b1464ea1b` passed Native, Cloud and Secret History Scan (46377171704 / 46377171679 / 46377171699). The following documentation-only commit does not change packaged source or tests.
+2. **Integrated code candidate and prior exact-head CI baseline:** BASELINE PASS — #255, #256, #257, #259 and #260 are integrated into #253; executable-code SHA `1681bedf19194a01936a806350306b1b1464ea1b` passed Native, Cloud and Secret History Scan (46377171704 / 46377171679 / 46377171699). Subsequent changes include Local Owner quota runtime enforcement and its real WordPress acceptance test; those changes remain unqualified until the current exact HEAD passes.
 3. **Manual security acceptance:** two-owner tenant isolation and external OAuth expiry/reconnect.
 4. **Staging acceptance:** complete supported write-family lifecycle, backup/restore and quota/ledger checks.
 5. **Robokassa acceptance:** complete disposable-shop Test Mode E2E before paid self-service.
@@ -269,7 +269,7 @@ The retention note now states that uninstall/deactivation does not erase Cloud d
 
 - Executable code SHA `1681bedf19194a01936a806350306b1b1464ea1b`: Native [46377171704](https://github.com/darcreid163/okean-ai-admin/actions/runs/46377171704), Cloud Core [46377171679](https://github.com/darcreid163/okean-ai-admin/actions/runs/46377171679) and Secret History Scan [46377171699](https://github.com/darcreid163/okean-ai-admin/actions/runs/46377171699) all SUCCESS.
 - Documentation-only HEAD `a00d3f6fc949e888f64aabde72574924d0bb10e6`: Native [46377958036](https://github.com/darcreid163/okean-ai-admin/actions/runs/46377958036), Cloud Core [46377958758](https://github.com/darcreid163/okean-ai-admin/actions/runs/46377958758) and Secret History Scan [46377958104](https://github.com/darcreid163/okean-ai-admin/actions/runs/46377958104) all SUCCESS.
-- The new publication documentation changes are docs-only and await exact-head workflow confirmation.
+- The current candidate contains executable Local Owner quota enforcement and a new WordPress/MySQL 50/51 acceptance test; exact-head Native, Cloud Core and Secret History Scan confirmation is still pending.
 - External Robokassa Test Mode E2E, actual ChatGPT expiry/reconnect, independent security review and owner/legal publication approval remain open.
 
 No main merge, release tag, SVN submission, publication, production deployment, payment enablement or customer-data mutation is authorized by this documentation update.
@@ -308,6 +308,6 @@ The source repository retains `THIRD-PARTY.md` as development-only provenance an
 
 ### Test status after this review
 
-The last exact-SHA executable-code qualification remains `1681bedf19194a01936a806350306b1b1464ea1b` with Native, Cloud Core and Secret History Scan PASS. The subsequent docs-only HEAD `a00d3f6fc949e888f64aabde72574924d0bb10e6` also passed all three workflows. The current publication pack includes English and Russian documentation and a wording-only change to the metadata test; no workflow runs have yet been returned for the newest branch HEAD. Do not mark the latest head requalified until the three workflows are observed as successful.
+The last exact-SHA executable-code qualification remains `1681bedf19194a01936a806350306b1b1464ea1b` with Native, Cloud Core and Secret History Scan PASS. The subsequent docs-only HEAD `a00d3f6fc949e888f64aabde72574924d0bb10e6` also passed all three workflows. The current candidate also includes executable Local Owner quota enforcement and a real WordPress/MySQL 50/51 acceptance test; the latest fixture safety change is test-only. No workflow runs have yet been returned for HEAD `57f083f395c9f3a4671f47d2b64681f4b1e972f7`. Do not mark the latest head requalified until the three workflows are observed as successful.
 
 No merge, tag, SVN submission, publication, production deployment, payment enablement or live data mutation was performed.
