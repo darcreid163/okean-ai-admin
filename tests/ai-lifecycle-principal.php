@@ -73,6 +73,15 @@ class OAI_REST {
   return array('ok'=>true);
  }
 }
+class OAI_Test_Automation {
+ public static $active=false;
+ public static $calls=array();
+ public static function is_active(){return self::$active;}
+ public static function perform($id,$action,$client_id,$user_id){
+  self::$calls[]=array('id'=>(int)$id,'action'=>(string)$action,'client_id'=>(string)$client_id,'user_id'=>(int)$user_id);
+  return array('ok'=>true,'mode'=>'test_automation','action'=>(string)$action);
+ }
+}
 
 require dirname(__DIR__).'/includes/class-oai-ai-lifecycle-control.php';
 
@@ -195,5 +204,29 @@ $apply_result=json_decode((string)$apply_text,true);
 check(is_array($apply_result)&&!empty($apply_result['ok']),'operation.apply MCP dispatch reached enabled AI lifecycle');
 check(OAI_DB::$row['status']==='applied','operation.apply MCP dispatch persisted applied state');
 check(!OAI_AI_Lifecycle_Control::request_authorized(42,'apply'),'MCP dispatch cleared the temporary authorization context');
+
+// When both settings are active, the narrower temporary Test Automation
+// session must take precedence over the broader administrator lifecycle flag.
+OAI_Test_Automation::$active=true;
+OAI_Test_Automation::$calls=array();
+OAI_DB::$row=array(
+ 'id'=>43,
+ 'operation_id'=>'op_scoped_test_automation_precedence',
+ 'status'=>'pending',
+ 'type'=>'post_content',
+ 'target'=>'page:99',
+ 'before_data'=>'"before"',
+ 'after_data'=>'"after"',
+ 'diff_data'=>'{"changed":true}',
+ 'rollback_data'=>'{"restore":"before"}',
+ 'workspace_id'=>'',
+ 'expires_at'=>'2099-01-01 00:00:00',
+ 'meta_data'=>'{}',
+);
+$scoped_approve=$dispatch->invoke(null,'mcp-approve-scoped',array('name'=>'operation.approve','arguments'=>array('id'=>43)));
+$scoped_apply=$dispatch->invoke(null,'mcp-apply-scoped',array('name'=>'operation.apply','arguments'=>array('id'=>43)));
+check(count(OAI_Test_Automation::$calls)===2,'active Test Automation receives both approve and apply before broad lifecycle');
+check(OAI_Test_Automation::$calls[0]['action']==='approve'&&OAI_Test_Automation::$calls[1]['action']==='apply','Test Automation receives the exact requested lifecycle actions');
+check(OAI_DB::$row['status']==='pending','broad AI Lifecycle Control cannot bypass the active scoped Test Automation session');
 
 echo "All lifecycle principal regression tests passed.\n";
