@@ -99,7 +99,8 @@ The following five PRs were OPEN at the time of the audit:
 | [#255](https://github.com/darcreid163/okean-ai-admin/pull/255) | OAuth discovery metadata aligned with no refresh grants / no `offline_access` | Draft; exact code SHA `4eb1a00e...`: Native PASS, Cloud PASS, Secret Scan PASS |
 | [#256](https://github.com/darcreid163/okean-ai-admin/pull/256) | Nested secret redaction for Native reads and operation evidence | Draft; exact code SHA `8457e1fb...`: Native PASS, Cloud PASS, Secret Scan PASS |
 | [#257](https://github.com/darcreid163/okean-ai-admin/pull/257) | Prevent licence email dispatch racing a full refund | Draft; exact code SHA `741f8e52...`: Native PASS, Cloud PASS, Secret Scan PASS |
-| [#259](https://github.com/darcreid163/okean-ai-admin/pull/259) | Keep the unused one-time licence reveal available after a partial refund | Draft; targeted fix prepared; exact-head CI pending |
+| [#259](https://github.com/darcreid163/okean-ai-admin/pull/259) | Keep the unused one-time licence reveal available after a partial refund | Draft; Cloud PASS, Native still running at audit update |
+| [#260](https://github.com/darcreid163/okean-ai-admin/pull/260) | Add PHP 8.5 contract, WordPress smoke, package install and upgrade/restore qualification | Draft; CI pending |
 
 Workflow evidence:
 
@@ -138,7 +139,7 @@ The staging acceptance must not stop after one happy-path edit. Cover the curren
 
 ## 7. Compatibility and coexistence observations
 
-Both observed live sites run PHP 8.5.13, while the documented Native/Cloud CI matrix for the candidate is PHP 8.2/8.3/8.4. PHP 8.5 is therefore a real compatibility evidence gap, not an assumed pass.
+Both observed live sites run PHP 8.5.13, while the baseline Native/Cloud CI matrix for the candidate covered PHP 8.2/8.3/8.4. Draft PR [#260](https://github.com/darcreid163/okean-ai-admin/pull/260) extends Native and Cloud Core contracts to PHP 8.5 and adds PHP 8.5 latest-WordPress smoke, package install and upgrade/restore jobs. The compatibility gate remains OPEN until those exact-head jobs pass.
 
 The live sites also have other MCP-related plugins active (including a generic MCP adapter and a WoodMart MCP adapter). They were not used for this audit. Before release, test the supported configuration with WP AI Admin's own Native/Cloud stack and document whether those additional adapters can coexist or should be disabled. Never route tests or production operations through a competing integration.
 
