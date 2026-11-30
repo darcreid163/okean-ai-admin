@@ -18,6 +18,7 @@ This directory contains current operating documents and dated historical evidenc
 - [PR #255](https://github.com/darcreid163/okean-ai-admin/pull/255) — OAuth discovery metadata aligned with the no-refresh-token / no-`offline_access` policy.
 - [PR #256](https://github.com/darcreid163/okean-ai-admin/pull/256) — Native secret redaction for read responses and operation evidence.
 - [PR #257](https://github.com/darcreid163/okean-ai-admin/pull/257) — refund/email-dispatch race protection.
+- [PR #259](https://github.com/darcreid163/okean-ai-admin/pull/259) — preserve one-time licence reveal after a partial refund.
 
 All listed PRs were Draft/open/unmerged at the audit date. CI on separate PR heads does not qualify their combined integration. See the current audit for exact SHAs and workflow evidence.
 
