@@ -44,8 +44,10 @@ class OAI_Quota {
  public static function period_key($plan=null){
   $plan=$plan?:self::current_plan();
   $period=self::PLANS[$plan]['period']??'day';
-  $now=current_time('timestamp');
-  return $period==='day'?wp_date('Y-m-d',$now):wp_date('Y-m',$now);
+  // Daily tariff accounting is UTC in the Cloud catalogue; standalone Free
+  // uses the same boundary so the 50/day limit cannot drift by site timezone.
+  $now=time();
+  return $period==='day'?gmdate('Y-m-d',$now):gmdate('Y-m',$now);
  }
 
  public static function status(){
@@ -266,10 +268,11 @@ class OAI_Quota {
  }
 
  private static function reset_at($period){
-  $now=current_time('timestamp');
-  return $period==='day'
-   ?wp_date('c',strtotime('+1 day',strtotime(wp_date('Y-m-d 00:00:00',$now))))
-   :wp_date('c',strtotime('+1 month',strtotime(wp_date('Y-m-01 00:00:00',$now))));
+  $utc=(new DateTimeImmutable('@'.time()))->setTimezone(new DateTimeZone('UTC'));
+  $next=$period==='day'
+   ?$utc->modify('tomorrow')->setTime(0,0,0)
+   :$utc->modify('first day of next month')->setTime(0,0,0);
+  return $next->format(DateTimeInterface::ATOM);
  }
 }
 
