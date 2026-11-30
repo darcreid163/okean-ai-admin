@@ -52,7 +52,7 @@
 
 ## Что еще блокирует Beta
 
-1. Exact-head Native + Cloud Core + Secret History Scan для SHA `59229a7d6454a01bbf2f51ef8c523a16a82ad86e`.
+1. Exact-head Native + Cloud Core + Secret History Scan для текущего PR HEAD `a3f813fc9011a96502591abeeab2e49e61f3c5ba` (Native 46418793500, Cloud 46418793521, Secret History Scan 46418793533 — queued/pending).
 2. Сверка и устранение расхождения ветки PR #253 с `main` без force-push и потери документации.
 3. Реальный Robokassa Test Mode checkout → callback → email → одноразовый показ ключа → Native activation → refund/concurrency E2E.
 4. Реальный ChatGPT OAuth expiry/reconnect test.
