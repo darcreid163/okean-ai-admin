@@ -88,6 +88,22 @@ This was a bounded read-only connectivity check, not a full acceptance test. It 
 
 The PR #253 candidate's `wp-ai-admin-cloud/config/plans.json` declares these prices and quotas, UTC daily accounting, Robokassa, and automatic renewal/debits disabled. Its product map includes the WooCommerce product IDs and SKUs. These are source-candidate facts; live product mapping and checkout behavior must still be rechecked in the disposable test shop.
 
+### Candidate WooCommerce product map
+
+| Plan / term | Product ID | SKU | Price RUB | Site limit |
+|---|---:|---|---:|---:|
+| Free lifetime | 62 | `WPAI-FREE-LIFETIME` | 0 | 1 |
+| Daily / 1 month | 522 | `WPAI-DAILY-1M` | 899 | 1 |
+| Daily / 1 year | 523 | `WPAI-DAILY-1Y` | 9,999 | 1 |
+| Pro / 1 month | 296 | `WPAI-PRO-1M` | 1,499 | 1 |
+| Pro / 1 year | 524 | `WPAI-PRO-1Y` | 16,999 | 1 |
+| PRO+ / 1 month | 165 | `WPAI-PROPLUS-1M` | 3,999 | 5 |
+| PRO+ / 1 year | 525 | `WPAI-PROPLUS-1Y` | 46,999 | 5 |
+| PRO++ / 1 month | 166 | `WPAI-PROPLUSPLUS-1M` | 8,999 | 50 |
+| PRO++ / 1 year | 526 | `WPAI-PROPLUSPLUS-1Y` | 105,999 | 50 |
+
+The candidate contract requires exactly one recognized line item, quantity one, exact configured SKU/price, RUB currency and a registered customer. Shipping, fees, discounts and mixed carts are rejected. Verify every ID/SKU/price against the disposable shop before enabling paid checkout.
+
 **Do not use the older Daily 800 proposal or older tariff tables as current policy.** Do not silently reprice or migrate historical accounts.
 
 ## 5. Open integration and security PRs
