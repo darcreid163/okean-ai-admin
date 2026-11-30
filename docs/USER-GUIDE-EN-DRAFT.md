@@ -36,6 +36,10 @@ The Cloud service handles account/site registration, tenant and scope checks, MC
 
 Site pairing and AI-client OAuth authorization are separate consent steps. Registering a new WordPress site does not silently add it to an existing AI-client grant.
 
+### Local mode and Cloud quota
+
+When an administrator explicitly approves the browser pairing flow, Native creates a Local Owner licence only if the site does not already have a licence record. Before a valid Cloud pairing exists, this mode bypasses local quota metering; after pairing, Cloud is authoritative for the account plan and usage. The current candidate dashboard can show a finite Free local balance during the unpaired stage even though Local Owner requests bypass that counter. This is a known candidate issue, not a reliable quota promise. Do not use the local display to estimate Cloud usage; check the signed server-side quota after pairing. The product decision and dashboard correction are tracked in issue #261 and must be resolved before final publication.
+
 ## OAuth and reconnect behavior
 
 The current connection contract supports Authorization Code with PKCE S256. The access token expires after 3600 seconds. The service does not issue refresh tokens and rejects the refresh_token grant and offline_access scope. After expiry, authorize again through the client. Never copy tokens, authorization codes or PKCE values into support tickets or public logs.
