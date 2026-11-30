@@ -20,6 +20,7 @@ This directory contains current operating documents and dated historical evidenc
 - [PR #257](https://github.com/darcreid163/okean-ai-admin/pull/257) — refund/email-dispatch race protection.
 - [PR #258](https://github.com/darcreid163/okean-ai-admin/pull/258) — consolidated Beta audit and documentation reconciliation.
 - [PR #259](https://github.com/darcreid163/okean-ai-admin/pull/259) — preserve one-time licence reveal after a partial refund.
+- [PR #260](https://github.com/darcreid163/okean-ai-admin/pull/260) — add PHP 8.5 compatibility qualification.
 
 All listed PRs were Draft/open/unmerged at the audit date. CI on separate PR heads does not qualify their combined integration. See the current audit for exact SHAs and workflow evidence.
 
