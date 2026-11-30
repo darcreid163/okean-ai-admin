@@ -3,7 +3,6 @@
 if (!defined('ABSPATH')) exit;
 
 class OAI_Quota {
- private const ENGINEERING_PLAN='__engineering__';
  private const DISPATCH_LEASE_SECONDS=300;
  private static $metered_depth=0;
  private static $transactional_storage_checked=false;
@@ -13,10 +12,11 @@ class OAI_Quota {
  public static function units($tool){return in_array(str_replace('.','_',strtolower((string)$tool)),self::FREE_TOOLS,true)?0:1;}
 
  public const PLANS=array(
-  'free'=>array('label'=>'Free','limit'=>100,'period'=>'day'),
+  'free'=>array('label'=>'Free','limit'=>50,'period'=>'day'),
   'daily'=>array('label'=>'Daily','limit'=>500,'period'=>'day'),
   'pro'=>array('label'=>'Pro','limit'=>2000,'period'=>'day'),
   'business'=>array('label'=>'PRO+','limit'=>5000,'period'=>'day'),
+  'businesspro'=>array('label'=>'PRO++','limit'=>10000,'period'=>'day'),
  );
 
  public static function plans(){return self::PLANS;}
@@ -26,19 +26,15 @@ class OAI_Quota {
   return $wpdb->get_results($wpdb->prepare('SELECT request_key,channel,units,state,reserved_units,created_at FROM '.$table.' ORDER BY created_at DESC,request_key DESC LIMIT %d',$limit),ARRAY_A);
  }
 
- public static function is_engineering_access(){
-  // A paired site is commercially metered by Cloud Core. It must never grant
-  // itself an unlimited local plan, even if a local-owner license exists.
-  if(class_exists('OAI_Gateway_Pairing')&&OAI_Gateway_Pairing::is_connected())return false;
-  $s=OAI_License::status();
-  return !empty($s['active'])
-   && ($s['mode']??'')===OAI_License::LOCAL_MODE
-   && !empty($s['local_valid']);
- }
+ /** @deprecated Local Owner is the Free plan; it never bypasses metering. */
+ public static function is_engineering_access(){return false;}
 
  public static function current_plan(){
-  if(self::is_engineering_access()) return self::ENGINEERING_PLAN;
   $s=OAI_License::status();
+  // An unpaired, valid Local Owner licence is the standalone Free plan.
+  // It grants the Free feature set but never an unlimited quota bypass.
+  $paired=class_exists('OAI_Gateway_Pairing')&&OAI_Gateway_Pairing::is_connected();
+  if(!$paired && !empty($s['active']) && ($s['mode']??'')===OAI_License::LOCAL_MODE && !empty($s['local_valid']))return 'free';
   $p=sanitize_key((string)($s['plan']??''));
   if(isset(self::PLANS[$p])) return $p;
   $p=sanitize_key((string)get_option('oai_plan','free'));
@@ -47,7 +43,6 @@ class OAI_Quota {
 
  public static function period_key($plan=null){
   $plan=$plan?:self::current_plan();
-  if($plan===self::ENGINEERING_PLAN) return 'unlimited';
   $period=self::PLANS[$plan]['period']??'day';
   $now=current_time('timestamp');
   return $period==='day'?wp_date('Y-m-d',$now):wp_date('Y-m',$now);
@@ -55,8 +50,6 @@ class OAI_Quota {
 
  public static function status(){
   $plan=self::current_plan();
-  // Engineering access is intentionally not represented in the public quota model.
-  if($plan===self::ENGINEERING_PLAN) return self::public_status('free');
   return self::public_status($plan);
  }
 
@@ -97,7 +90,7 @@ class OAI_Quota {
  }
 
  public static function consume_request($request_key,$channel='unknown',$amount=1){
-  if(self::$metered_depth>0 || self::is_engineering_access())return self::status();
+  if(self::$metered_depth>0)return self::status();
   if((string)$request_key==='')return self::consume($amount);
   $reservation=self::reserve($request_key,$channel,max(1,absint($amount)),hash('sha256',(string)$request_key));
   if(is_wp_error($reservation))return $reservation;
@@ -109,7 +102,7 @@ class OAI_Quota {
 
  /** Business receipts contain only state/units/fingerprint, never tool output. */
  public static function run_metered($key,$channel,$fingerprint,$callback,$amount=1,$legacy_key=''){
-  if(self::$metered_depth>0 || self::is_engineering_access() || $amount===0)return self::without_local_metering($callback);
+  if(self::$metered_depth>0 || $amount===0)return self::without_local_metering($callback);
   $r=self::reserve($key,$channel,max(1,absint($amount)),hash('sha256',(string)$fingerprint),$legacy_key);
   if(is_wp_error($r))return $r;
   if(!empty($r['replayed']))return array('_oai_quota_replay'=>true,'state'=>$r['state'],'charged_units'=>0,'original_output_retained'=>false);
@@ -241,10 +234,7 @@ class OAI_Quota {
  }
 
  public static function consume($amount=1){
-  if(self::$metered_depth>0 || self::is_engineering_access()){
-   // Internal engineering mode: no quota row is written and no usage is exposed.
-   return self::status();
-  }
+  if(self::$metered_depth>0)return self::status();
 
   global $wpdb;
   $amount=max(1,absint($amount));
