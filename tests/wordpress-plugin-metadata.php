@@ -69,4 +69,4 @@ pmAssert(
     'README.txt: Changelog does not contain an entry for version ' . ($verMatch[1] ?? 'MISSING')
 );
 
-echo 'PASS Plugin metadata and README.txt completeness: ' . PluginMetaChecks::$count . " checks; plugin headers complete, README.txt WP.org-valid\n";
+echo 'PASS Plugin metadata and README.txt completeness: ' . PluginMetaChecks::$count . " checks; plugin headers complete, README.txt structural checks passed; official validator still required\n";
