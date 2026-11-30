@@ -53,6 +53,8 @@ Read-only checks were made through the project's own Cloud Core and Native tools
 | Elementor | 4.4.1 active | 4.4.2 active |
 | Robokassa gateway | 1.9.2 active | Not installed in observed plugin list |
 
+Execution-readiness checks returned 44 registered commands, 36 handlers, no missing handlers, direct live writes disabled, and `approval_required=true` on both sites. The Native report says planned write commands require the sandbox lifecycle. This confirms the live default remains approval-gated; it does not prove that the optional automatic-approval setting is propagated correctly through `operation.approve` and `operation.apply`.
+
 Cloud catalog checks confirmed the required tools `wp.get_site`, `wp.list_plugins`, `wp.list_themes`, `elementor.get_structure`, `woocommerce.search_products`, `operation.approve` and `operation.apply` are present on both sites.
 
 The earlier `secret_binding_failed` incident did not reproduce during this audit. Both catalog requests and the read-only site/plugin calls succeeded.
@@ -90,7 +92,7 @@ The PR #253 candidate's `wp-ai-admin-cloud/config/plans.json` declares these pri
 
 ## 5. Open integration and security PRs
 
-The following five PRs were OPEN at the time of the audit:
+The following eight PRs were OPEN at the time of the audit:
 
 | PR | Scope | Observed CI / disposition |
 |---|---|---|
@@ -108,9 +110,8 @@ Workflow evidence:
 - PR #253 exact HEAD: [Native 45593426866](https://github.com/darcreid163/okean-ai-admin/actions/runs/45593426866), [Cloud 45593426801](https://github.com/darcreid163/okean-ai-admin/actions/runs/45593426801), [Secret Scan 45593426752](https://github.com/darcreid163/okean-ai-admin/actions/runs/45593426752).
 - PR #255 code SHA: [Native 45597099300](https://github.com/darcreid163/okean-ai-admin/actions/runs/45597099300), [Cloud 45597099407](https://github.com/darcreid163/okean-ai-admin/actions/runs/45597099407), [Secret Scan 45597065460](https://github.com/darcreid163/okean-ai-admin/actions/runs/45597065460).
 - PR #256 code SHA: [Native 45600151410](https://github.com/darcreid163/okean-ai-admin/actions/runs/45600151410), [Cloud 45600151179](https://github.com/darcreid163/okean-ai-admin/actions/runs/45600151179), [Secret Scan 45600142568](https://github.com/darcreid163/okean-ai-admin/actions/runs/45600142568).
-- PR #257 code SHA: [Native 45600640144](https://github.com/darcreid163/okean-ai-admin/actions/runs/45600640144), [Cloud 45600640132](https://github.com/darcreid163/okean-ai-admin/actions/runs/45600577859).
-
-The PR #257 description still says Native CI is running, but the recorded workflow run for its exact code SHA is complete and successful. Update that stale status text when reconciling the PR.
+- PR #257 code SHA: [Native 45600640144](https://github.com/darcreid163/okean-ai-admin/actions/runs/45600640144), [Cloud 45600640132](https://github.com/darcreid163/okean-ai-admin/actions/runs/45600640132), [Secret Scan 45600577859](https://github.com/darcreid163/okean-ai-admin/actions/runs/45600577859).
+- PR #259 code SHA: [Native 46360709582](https://github.com/darcreid163/okean-ai-admin/actions/runs/46360709582), [Cloud 46360709573](https://github.com/darcreid163/okean-ai-admin/actions/runs/46360709573). A separate Secret History Scan is still required on the final integrated SHA.
 
 **Important integration rule:** green checks on separate PR heads do not qualify their combined result. Integrate/rebase the approved code in dependency order, then run Native, Cloud and secret-history workflows on one exact final integration SHA. Keep all PRs Draft until that combined result and review pass. Do not merge as part of this audit.
 
@@ -120,7 +121,7 @@ A gate is closed only when its evidence is attached to the canonical tracker and
 
 | ID | Priority | Gate | PASS criteria | Current state |
 |---|---|---|---|---|
-| BETA-01 | P0 | Integrate #253, #255, #256, #257 | Reviewed dependency order; one exact integrated SHA; Native + Cloud + Secret Scan all green on that SHA | OPEN |
+| BETA-01 | P0 | Integrate #253, #255, #256, #257, #259 and #260 | Reviewed dependency order; one exact integrated SHA; Native + Cloud + Secret Scan all green on that SHA | OPEN |
 | BETA-02 | P0 paid / P1 closed beta | Robokassa checkout-to-licence E2E ([#203](https://github.com/darcreid163/okean-ai-admin/issues/203)) | Disposable WooCommerce HPOS shop, Test Mode checkout, valid signed ResultURL, invalid signature/amount rejection, duplicate/delayed callback idempotency, one-time reveal/replay denial, registered email, retry, Native activation, full/partial refunds and concurrency | OPEN; CI uses test doubles, not real gateway/browser/email |
 | BETA-03 | P0 | Two-owner tenant/site isolation | Two independently owned accounts; negative cross-owner/site access, forged IDs, selected-site enforcement, revoke/replay denial and no cross-tenant quota/side effects | OPEN |
 | BETA-04 | P0 | External OAuth expiry/reconnect ([#92](https://github.com/darcreid163/okean-ai-admin/issues/92)) | Clean external ChatGPT client; wait for actual access-token expiry; prove safe reconnect/renewal behavior, unchanged scopes/site selection, revocation and replay denial; no token values in evidence | OPEN |
