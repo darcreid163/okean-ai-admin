@@ -2,13 +2,13 @@
 
 **Status:** working publication checklist, 30 November 2026. Not an approval or a statement that the candidate is ready to submit.
 
-**Current candidate control:** PR #253 is OPEN/Draft/unmerged. The executable candidate SHA is `59229a7d6454a01bbf2f51ef8c523a16a82ad86e`; exact-head CI is pending. The branch is diverged and 6 commits behind `main` and GitHub reports `mergeable:false`. The six commits on `main` are WordPress.org documentation-preparation changes; candidate-branch documentation overlaps and must be reconciled before merge. See [the 30 November Release Audit](RELEASE-AUDIT-2026-11-30.md). The canonical development repository is currently **PUBLIC**; treat its contents as disclosed.
+**Current candidate control:** PR #253 is OPEN/Draft/unmerged. The executable candidate SHA is `59229a7d6454a01bbf2f51ef8c523a16a82ad86e`; exact-head CI is pending. The branch is diverged and 6 commits behind `main` and GitHub reports `mergeable:false`. The six commits on `main` are WordPress.org documentation-preparation changes. File-by-file review found three missing drafts, now restored to this branch; overlapping publication-plan/readme files were compared and the newer candidate versions retained. This content reconciliation does not resolve Git ancestry or `mergeable:false`. See [the 30 November Release Audit](RELEASE-AUDIT-2026-11-30.md). The canonical development repository is currently **PUBLIC**; treat its contents as disclosed.
 
 
 ## 1. Publication target and repository boundaries
 
 - Canonical development source: darcreid163/okean-ai-admin (current integration candidate PR #253).
-- Public Native-only repository darcreid163/wp-ai-admin: historical 2.1.16 snapshot; not the current release source.
+- Public Native-only repository `darcreid163/wp-ai-admin`: historical 2.1.16 snapshot; not the current release source. It is a possible destination for a separately reviewed Native-only export, not the authoritative development source; do not overwrite it until the exact candidate is approved and the export/package checks pass.
 - Cloud Core split repository darcreid163/wp-ai-admin-cloud-core: historical 0.3.6 snapshot; not the current release source.
 - Current candidate components: Native 2.1.18 / DB schema 25 and Cloud Core 0.3.13-dev / Gateway schema 4.
 - The WordPress.org package must contain Native plugin code only. Do not include Cloud Core, private service configuration, credentials, production data, test artifacts or unrelated repository files.
@@ -42,7 +42,7 @@ Primary sources:
 
 Document exactly which features execute locally in Native and which require WP AI Admin Cloud. Cloud must provide genuine, substantial service functionality: authenticated multi-site registration, tenant/site/scope authorization, MCP request routing, bounded tool execution, quota/idempotency controls and associated account/security services. The service must not be presented as a thin licence-key validator.
 
-The directory package must not artificially disable local functionality included in the distributed code because a trial expires, a quota is exhausted or a user has not paid. Review every licence, plan, quota and feature-flag branch in Native. If a capability is intrinsically Cloud-hosted, explain that dependency transparently and do not claim it is a local feature. The current approved product behavior is: after explicit administrator consent, an unpaired Local Owner site receives the complete Free feature set and is metered locally at 50 billable tool actions per UTC calendar day. The existing zero-unit service helpers remain available without deduction. `OAI_Quota` must never bypass metering for Local Owner. After a valid Cloud pairing, Cloud is authoritative for the connected account plan and usage; the dashboard must not substitute a local balance when signed server data is unavailable. Native's fallback plan catalogue must match Cloud's Free 50, Daily 500, Pro 2,000, PRO+ 5,000 and PRO++ 10,000 limits. Issue #261 tracks the code, UI and regression-test implementation. Do not submit until exact-head CI and package qualification pass.
+The directory package must not artificially disable local functionality included in the distributed code because a trial expires, a quota is exhausted or a user has not paid. Review every licence, plan, quota and feature-flag branch in Native. If a capability is intrinsically Cloud-hosted, explain that dependency transparently and do not claim it is a local feature. The current approved product behavior is: after explicit administrator consent, an unpaired Local Owner site receives the complete Free feature set and is metered locally at 50 billable tool actions per UTC calendar day. The existing zero-unit service helpers remain available without deduction. `OAI_Quota` must never bypass metering for Local Owner. After a valid Cloud pairing, Cloud is authoritative for the connected account plan and usage; the dashboard must not substitute a local balance when signed server data is unavailable. Native's fallback plan catalogue must match Cloud's Free 50, Daily 500, Pro 2,000, PRO+ 5,000 and PRO++ 10,000 limits. Issue #261 records the product decision and acceptance evidence. The latest 50/51 WordPress test is wired into Native smoke but exact-head CI and observed acceptance pass are still pending. Do not submit until exact-head CI and package qualification pass.
 
 ### 3.2 External data and consent
 
@@ -108,3 +108,15 @@ Do not submit while any of these remain unresolved:
 ## 7. Evidence tracking
 
 The current technical test evidence and external acceptance blockers are maintained in the consolidated Beta Release Audit, Data Flow and Data Retention documents. Update this publication plan after each test gate; never infer a pass from code presence alone.
+
+
+## 8. Reconciliation with the main-branch publication drafts — 30 November 2026
+
+The six documentation-only commits on `main` were inspected against the candidate tree:
+
+- `docs/LEGAL-COMPLIANCE-CHECKLIST.md`, `docs/PRIVACY-AND-DATA-DISCLOSURE-DRAFT.md` and `docs/USER-DOCUMENTATION-DRAFT-RU.md` were absent from the candidate and have now been restored from `main`. Their status remains draft/internal; none is legal approval or a final public policy.
+- `docs/WORDPRESS-ORG-PUBLICATION-PLAN.md` exists in both branches. The candidate version is retained because it contains newer Native/Cloud boundaries, Local Owner 50/day policy, OAuth 3600-second/no-refresh-token policy, uninstall/Cloud retention behavior, Robokassa status and exact release stop conditions. The main-branch publication-target and SVN notes have been incorporated here.
+- `docs/WORDPRESS-ORG-README-DRAFT.txt` exists in both branches. The candidate version is retained because it targets Native 2.1.18 and includes the current Cloud consent, data/retention, OAuth, safety, Local Owner and uninstall disclosures. Its placeholders and factual claims still require final validation against the exact ZIP and operator configuration.
+- Root `README.md` was deliberately kept candidate-specific and refreshed; it is not overwritten with the short main-branch link-only change.
+
+This is a content-level reconciliation only. The PR branch still has six commits behind `main`; no merge commit or ancestry synchronization has been created. Re-run GitHub compare and mergeability after a reviewed Git merge/rebase becomes available. No force-push, merge into `main`, tag, SVN submission or deployment was performed.
