@@ -3,7 +3,7 @@
  * Disposable WordPress: plugin header and readme metadata completeness (issue #144).
  *
  * Validates that okean-ai-admin.php declares the minimum headers required for
- * WP.org publication and that README.txt has a valid WP.org-style structure.
+ * WP.org publication and that README.txt contains required structural metadata and sections. This is not a substitute for the official WordPress.org readme validator.
  * No WordPress bootstrap required — runs against the source files directly.
  */
 if (getenv('OAI_DISPOSABLE_WP_TEST') !== '1') throw new RuntimeException('Disposable WP test guard missing');
