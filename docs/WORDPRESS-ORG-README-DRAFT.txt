@@ -1,10 +1,10 @@
 === WP AI Admin ===
-Contributors: [WORDPRESS.ORG USERNAMES]
-Tags: ai, administration, automation, elementor, woocommerce
-Requires at least: [VERIFIED MINIMUM]
-Tested up to: [VERIFIED VERSION]
-Stable tag: [EXACT RELEASE VERSION]
-Requires PHP: [VERIFIED MINIMUM]
+Contributors: andriyanovng
+Tags: ai, mcp, woocommerce, elementor, gutenberg
+Requires at least: 6.4
+Tested up to: 7.1
+Stable tag: 2.1.18
+Requires PHP: 8.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -96,10 +96,11 @@ By default, deactivation and uninstall preserve Native data. An administrator ma
 
 == Changelog ==
 
-= [EXACT RELEASE VERSION] =
-* [REPLACE WITH RELEASE NOTES VERIFIED AGAINST THE EXACT NATIVE TAG]
+= 2.1.18 =
+* Atomic request rate-limit admission and Native v25 rate-counter table.
+* Declare WooCommerce HPOS compatibility; preserve operation, OAuth and quota data during upgrade.
 
 == Upgrade Notice ==
 
-= [EXACT RELEASE VERSION] =
-* [ADD USER-VISIBLE UPGRADE NOTE OR REMOVE THIS SECTION]
+= 2.1.18 =
+* Security and compatibility update. Back up your site before upgrading.
