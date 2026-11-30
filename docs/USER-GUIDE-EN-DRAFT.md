@@ -71,9 +71,9 @@ Not every operation type is reversible. Review the rollback capability and keep 
 
 ## Deactivation, uninstall and data deletion
 
-Deactivation disables AI Lifecycle Control and Test Automation but preserves site identity, installation identity, credentials, licence state and operation/audit evidence. The current candidate does not run a destructive uninstall routine. Removing the plugin does not erase Cloud account records or historical data.
+Deactivation disables AI Lifecycle Control and Test Automation but preserves site identity, installation identity, credentials, licence state and operation/audit evidence. By default, uninstall also preserves Native data. An administrator can explicitly enable the dashboard option to delete only reviewed WP AI Admin-owned local tables and settings during uninstall. The option is off by default, is irreversible when used, and is checked separately for each site in Multisite. It does not delete WordPress content or data owned by other plugins.
 
-Cloud account suspension revokes access but retains certain request ledger, audit and balance evidence. Permanent data deletion is a separate process and must be requested using the procedure published in the final Privacy Policy.
+The local uninstall option does not delete Cloud account records. Cloud account suspension revokes access but retains certain request ledger, audit and balance evidence. Permanent Cloud data deletion is a separate process and must be requested using the procedure published in the final Privacy Policy.
 
 ## Support
 
