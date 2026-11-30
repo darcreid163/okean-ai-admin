@@ -252,7 +252,7 @@ Until then the correct status is **GREEN EXACT-HEAD CI / AUTOMATED TENANT, TEST-
 
 ## 13. WordPress.org publication and legal documentation — 30 November 2026
 
-A Native-only publication plan, English user guide draft, WordPress.org readme draft, Privacy Policy draft, Terms of Service draft and legal/licensing review checklist have been added to this candidate branch. The documentation index links all six documents.
+A Native-only publication plan, English and Russian user guides, WordPress.org readme draft, English and Russian Privacy Policy drafts, English and Russian Terms of Service drafts and legal/licensing review checklist have been added to this candidate branch. The documentation index links the complete publication pack.
 
 The technical data-flow document was reconciled with the current OAuth implementation:
 - Authorization Code + PKCE S256 only.
@@ -299,6 +299,6 @@ The current `THIRD-PARTY.md` records WPVibe as a behavioral reference only and e
 
 ### Test status after this review
 
-The last exact-SHA executable-code qualification remains `1681bedf19194a01936a806350306b1b1464ea1b` with Native, Cloud Core and Secret History Scan PASS. The subsequent docs-only HEAD `a00d3f6fc949e888f64aabde72574924d0bb10e6` also passed all three workflows. The current publication pack includes documentation updates and a wording-only change to the metadata test; no workflow runs have yet been returned for the newest branch HEAD. Do not mark the latest head requalified until the three workflows are observed as successful.
+The last exact-SHA executable-code qualification remains `1681bedf19194a01936a806350306b1b1464ea1b` with Native, Cloud Core and Secret History Scan PASS. The subsequent docs-only HEAD `a00d3f6fc949e888f64aabde72574924d0bb10e6` also passed all three workflows. The current publication pack includes English and Russian documentation and a wording-only change to the metadata test; no workflow runs have yet been returned for the newest branch HEAD. Do not mark the latest head requalified until the three workflows are observed as successful.
 
 No merge, tag, SVN submission, publication, production deployment, payment enablement or live data mutation was performed.
