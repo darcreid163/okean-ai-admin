@@ -75,11 +75,12 @@ The site owner must ensure it has the authority and lawful basis to submit site 
 The current candidate has the following technical behavior:
 
 - Native deactivation disables autonomous AI Lifecycle Control and Test Automation but preserves identities, credentials, licence state, operation history and audit evidence.
-- The current Native candidate has no automatic destructive uninstall routine.
+- Native uninstall preserves plugin-owned data by default. The dashboard offers an explicit, off-by-default per-site administrator opt-in to delete a reviewed allowlist of Native-owned tables, options and transients during uninstall. This does not delete WordPress content or Cloud records.
 - Cloud account suspension revokes bearer/OAuth access, revokes site registrations and clears active sealed site credentials.
 - Suspension does not erase request ledger, audit or balance evidence.
+- The Native local uninstall option does not trigger Cloud deletion; Cloud account/site deletion must use a separate documented process.
 - Completed idempotent tool results and uncertain-write reconciliation evidence may be retained in sealed storage.
-- A permanent account/site data deletion workflow and definitive retention schedule must be published before commercial launch.
+- A permanent Cloud account/site data deletion workflow and definitive retention schedule must be published before commercial launch.
 
 The operator must fill in specific retention periods for account records, access/security records, request ledger, sealed responses, audit evidence, backups, support tickets and payment records. No indefinite or zero-retention claim should be made unless technically and legally verified.
 
