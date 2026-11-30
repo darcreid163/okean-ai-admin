@@ -14,10 +14,11 @@ This directory contains current operating documents and dated historical evidenc
 ## Current integration PRs
 
 - [PR #253](https://github.com/darcreid163/okean-ai-admin/pull/253) — Native + Cloud Core, tariffs, Robokassa and licence-delivery integration candidate.
-- [PR #254](https://github.com/darcreid163/okean-ai-admin/pull/254) — SECURITY.md documentation reconciliation; compare with the current audit branch before disposition.
+- [PR #254](https://github.com/darcreid163/okean-ai-admin/pull/254) — earlier SECURITY.md-only reconciliation; its content is incorporated and expanded in #258. Close as superseded only after #258 merges.
 - [PR #255](https://github.com/darcreid163/okean-ai-admin/pull/255) — OAuth discovery metadata aligned with the no-refresh-token / no-`offline_access` policy.
 - [PR #256](https://github.com/darcreid163/okean-ai-admin/pull/256) — Native secret redaction for read responses and operation evidence.
 - [PR #257](https://github.com/darcreid163/okean-ai-admin/pull/257) — refund/email-dispatch race protection.
+- [PR #258](https://github.com/darcreid163/okean-ai-admin/pull/258) — consolidated Beta audit and documentation reconciliation.
 - [PR #259](https://github.com/darcreid163/okean-ai-admin/pull/259) — preserve one-time licence reveal after a partial refund.
 
 All listed PRs were Draft/open/unmerged at the audit date. CI on separate PR heads does not qualify their combined integration. See the current audit for exact SHAs and workflow evidence.
