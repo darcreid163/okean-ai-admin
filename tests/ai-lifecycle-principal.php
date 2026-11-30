@@ -255,7 +255,7 @@ OAI_DB::$row=array(
 );
 $expired_response=$dispatch->invoke(null,'mcp-approve-expired',array('name'=>'operation.approve','arguments'=>array('id'=>44)));
 $expired_payload=$expired_response instanceof WP_REST_Response?$expired_response->get_data():array();
-check(strpos(wp_json_encode($expired_payload),'oai_test_inactive')!==false,'expired configured Test Automation session fails closed');
+check(isset($expired_payload['error'])&&strpos((string)($expired_payload['error']['message']??''),'no longer active')!==false,'expired configured Test Automation session fails closed');
 check(OAI_DB::$row['status']==='pending','expired test session cannot fall through to broad AI Lifecycle Control');
 
 echo "All lifecycle principal regression tests passed.\n";
