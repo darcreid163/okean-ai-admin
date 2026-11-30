@@ -27,6 +27,19 @@ Quota and per-object Batch accounting are implemented in Cloud Core, but product
 
 Current repository visibility and scan limitations are recorded in [the 18 November repository security audit](docs/REPOSITORY-SECURITY-AUDIT-2026-11-18.md). Use the [documentation index](docs/README.md) to distinguish current release authority from historical snapshots.
 
+## Current candidate and qualification status — 30 November 2026
+
+- Canonical development repository: `darcreid163/okean-ai-admin`. The repository is **PUBLIC**; all branches, commits, PRs, workflow logs and artifacts must be treated as publicly disclosed.
+- Native candidate: **2.1.18**, DB schema 25. Cloud Core candidate: **0.3.13-dev**, Gateway schema 4.
+- Active integration: [PR #253](https://github.com/darcreid163/okean-ai-admin/pull/253), branch `codex/robokassa-paid-entitlements-reconciled`; OPEN, Draft and unmerged.
+- Latest executable/test candidate: `59229a7d6454a01bbf2f51ef8c523a16a82ad86e`. The later audit-only branch head recorded in the PR description is `f1465deb2eeeb4b327a55eea297ae6b238210b85`.
+- Last fully qualified executable-code baseline: `1681bedf19194a01936a806350306b1b1464ea1b`, with Native [46377171704](https://github.com/darcreid163/okean-ai-admin/actions/runs/46377171704), Cloud [46377171679](https://github.com/darcreid163/okean-ai-admin/actions/runs/46377171679) and Secret History Scan [46377171699](https://github.com/darcreid163/okean-ai-admin/actions/runs/46377171699) all successful. The documentation-only HEAD `a00d3f6fc949e888f64aabde72574924d0bb10e6` also passed Native [46377958036](https://github.com/darcreid163/okean-ai-admin/actions/runs/46377958036), Cloud [46377958758](https://github.com/darcreid163/okean-ai-admin/actions/runs/46377958758) and Secret History Scan [46377958104](https://github.com/darcreid163/okean-ai-admin/actions/runs/46377958104).
+- The newer executable candidate adds Local Owner Free 50/day enforcement and a disposable WordPress/MySQL 50/51 quota test. Exact-head CI for SHA `59229a7d6454a01bbf2f51ef8c523a16a82ad86e` has not been observed; earlier passing runs do not qualify it.
+- Branch reconciliation is incomplete: 157 commits ahead / 6 behind `main`, GitHub reports `mergeable:false`; the six commits on `main` after the merge base are documentation-only, but overlapping README/publication documents differ. No force-push or merge into `main` was performed.
+- Real Robokassa Test Mode checkout/callback/email/activation/refund E2E, external ChatGPT token expiry/reconnect, independent security review and owner/legal publication approval remain open. No production release or payment enablement is approved.
+
+This candidate is not an approved production release. The release audit `docs/RELEASE-AUDIT-2026-11-30.md` and [Issue #40](https://github.com/darcreid163/okean-ai-admin/issues/40) are the current release-status sources. PR #232 and older CI evidence are historical only.
+
 ## Reporting a vulnerability
 
 Do not publish credentials, OAuth codes, access/refresh tokens, paired site secrets, PKCE verifiers, private keys, full callback query strings, production database dumps, customer data or reproducible exploit details in a public issue.
