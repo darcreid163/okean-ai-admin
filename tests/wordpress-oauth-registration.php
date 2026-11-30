@@ -27,13 +27,13 @@ $bad=[
 foreach($bad as [$payload,$ip]) oauthRegAssert(oauthRegStatus(oauthRegRequest($payload,$ip))===400,'Invalid OAuth client metadata was accepted: '.$payload['client_name']);
 
 // The existing per-IP limit remains active (20 per fixed 60-second window).
-// Keep all 21 requests inside one window. CI can start this fixture immediately
-// before a wall-clock minute boundary; if that happens, restart with a fresh IP
-// instead of incorrectly treating the new window as a limiter regression.
+// Use a documentation-only subnet distinct from the fixed invalid-metadata IPs
+// above and the concurrent-registration worker IPs below, so this fixture never
+// inherits another test's rate-limit counter. Keep all 21 requests in one window.
 $rateResponse=null;
 for($windowAttempt=0;$windowAttempt<3;$windowAttempt++){
  $rateWindow=(int)floor(time()/60);
- $rateIp='198.51.100.'.random_int(1,254);
+ $rateIp='203.0.113.'.random_int(1,254);
  $windowChanged=false;
  for($i=0;$i<20;$i++){
   if((int)floor(time()/60)!==$rateWindow){$windowChanged=true;break;}
