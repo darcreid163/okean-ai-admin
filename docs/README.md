@@ -28,7 +28,10 @@ PRs #255, #256, #257, #258, #259 and #260 have been squash-merged into the PR #2
 ## WordPress.org publication and legal documentation
 
 - [WordPress.org publication plan](WORDPRESS-ORG-PUBLICATION-PLAN.md) — Native-only package boundaries, directory requirements, review risks and submission sequence.
-- [WordPress.org readme draft](WORDPRESS-ORG-README-DRAFT.txt) — listing copy and external-service/data disclosures; placeholders must be completed.
+- [WordPress.org readme draft](WORDPRESS-ORG-README-DRAFT.txt) — candidate 2.1.18 listing copy and external-service/data disclosures; placeholders must be completed.
+- [Russian user guide — initial draft](USER-DOCUMENTATION-DRAFT-RU.md) — restored from `main`; review against the final UI before publication.
+- [Privacy and data disclosure map](PRIVACY-AND-DATA-DISCLOSURE-DRAFT.md) — restored technical/legal inventory; not a published policy.
+- [Legal compliance and licensing checklist](LEGAL-COMPLIANCE-CHECKLIST.md) — restored submission checklist; owner/legal evidence remains required.
 - [English user guide draft](USER-GUIDE-EN-DRAFT.md) — install, site pairing, OAuth, safe operations, troubleshooting and deletion limitations.
 - [Russian user guide draft](USER-GUIDE-RU-DRAFT.md) — русскоязычная инструкция по установке, подключению, безопасным операциям и удалению данных.
 - [Privacy Policy draft](PRIVACY-POLICY-DRAFT-EN.md) — technical data flows, sealed idempotency responses, recipients, retention and legal placeholders.
@@ -41,7 +44,7 @@ PRs #255, #256, #257, #258, #259 and #260 have been squash-merged into the PR #2
 
 ## Historical evidence
 
-- This index was reconciled on 30 November 2026 against PR #253. The six-commit `main` divergence is still unresolved; do not treat the candidate branch as synchronized with `main`.
+- This index was reconciled on 30 November 2026 against PR #253. The six documentation commits on `main` were reviewed file-by-file. Three missing drafts (Russian user guide, privacy/data-disclosure map and legal/licensing checklist) have been restored to the candidate branch. The overlapping publication plan and readme draft were compared; the candidate versions were retained because they contain newer product/release details, with remaining main-only publication-target guidance to be preserved in the plan. Root README differences are intentionally candidate-specific. Git history is still diverged and GitHub reports `mergeable:false`; this content reconciliation does not yet make the branch synchronized with `main`.
 
 - [Release Control — 18 November 2026](RELEASE-CONTROL-2026-11-18.md) — historical snapshot for PR #232; superseded by the 30 November audit.
 - [Release Integration Status — 25 November 2026](RELEASE-INTEGRATION-STATUS-2026-11-25.md) — historical snapshot for the earlier PR #253 head; refresh exact SHAs and CI before relying on it.
