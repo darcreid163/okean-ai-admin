@@ -336,7 +336,7 @@ class OAI_Admin {
      <p class="oai-kpi-note">Квота тарифа <?php echo esc_html($plan_label);?> ожидает утверждения владельцем. Использовано <?php echo (int)$projection['used'];?>. Платные вызовы приостановлены; чтение, проверки, квитанции и откат доступны.</p>
     <?php else:?>
      <div class="oai-kpi"><?php echo (int)$local_quota['remaining'];?><small> / <?php echo (int)$local_quota['limit'];?></small></div>
-     <p class="oai-kpi-note">Локальный лимит до подключения сайта. После подключения здесь появится серверная квота аккаунта.</p>
+     <p class="oai-kpi-note">Автономный тариф Free до подключения Cloud: до 50 учитываемых действий за календарный день UTC. После подключения сайта тариф и квоту определяет сервер Cloud.</p>
     <?php endif;?>
     <?php if($cloud_usage['state']==='stale'):?><p class="oai-note oai-note-warn">Показаны последние подтверждённые серверные данные; связь с сервером временно недоступна.</p><?php endif;?>
    </section>
@@ -377,7 +377,7 @@ class OAI_Admin {
     <?php if(!empty($cloud_usage['hash'])):?><form method="post"><?php wp_nonce_field('oai_cloud_usage_refresh');?><input type="hidden" name="oai_cloud_usage_refresh" value="1"><button class="button" type="submit">Обновить данные с сервера</button></form><?php endif;?>
    <?php else:?>
     <p>Тариф и лицензия появятся после подключения сайта.<?php if($cloud_usage['state']==='unknown'):?> Серверные данные сейчас недоступны; локальный счётчик не заменяет серверную квоту.<?php endif;?></p>
-    <p class="oai-kpi-note">До подключения действует локальный режим этого сайта: <?php echo esc_html((string)$local_quota['label']);?>, <?php echo (int)$local_quota['limit'];?> вызовов, использовано <?php echo (int)$local_quota['used'];?>.</p>
+    <p class="oai-kpi-note">До подключения Cloud действует автономный тариф <?php echo esc_html((string)$local_quota['label']);?>: <?php echo (int)$local_quota['limit'];?> учитываемых действий за календарный день UTC, использовано <?php echo (int)$local_quota['used'];?>. После подключения Cloud квота определяется сервером.</p>
    <?php endif;?>
    <?php if(!empty($cloud_usage['hash'])):?>
     <div class="oai-licence-block oai-licence-activate">
