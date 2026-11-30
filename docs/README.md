@@ -4,7 +4,7 @@ This directory contains current operating documents and dated historical evidenc
 
 ## Current release authority
 
-1. [Consolidated Beta Release Audit — 30 November 2026](RELEASE-AUDIT-2026-11-30.md) — current source candidate, live read-only observations, open PRs, release blockers, acceptance criteria and execution order.
+1. [Consolidated Beta Release Audit — 30 November 2026](RELEASE-AUDIT-2026-11-30.md) — current integrated source candidate, live read-only observations, final combined CI status, release blockers, acceptance criteria and execution order.
 2. [Issue #40](https://github.com/darcreid163/okean-ai-admin/issues/40) — canonical GitHub release tracker; reconcile it with the current audit before changing release status.
 3. [Issue #212](https://github.com/darcreid163/okean-ai-admin/issues/212) — release freeze and mandatory acceptance contract.
 4. [Issue #203](https://github.com/darcreid163/okean-ai-admin/issues/203) — Robokassa checkout-to-licence end-to-end acceptance.
@@ -14,7 +14,7 @@ This directory contains current operating documents and dated historical evidenc
 ## Current integration PRs
 
 - [PR #253](https://github.com/darcreid163/okean-ai-admin/pull/253) — Native + Cloud Core, tariffs, Robokassa and licence-delivery integration candidate.
-- [PR #254](https://github.com/darcreid163/okean-ai-admin/pull/254) — earlier SECURITY.md-only reconciliation; its content is incorporated and expanded in #258. Close as superseded only after #258 merges.
+- [PR #254](https://github.com/darcreid163/okean-ai-admin/pull/254) — earlier SECURITY.md-only reconciliation; its content is incorporated and expanded in #258; superseded by the merged #258.
 - [PR #255](https://github.com/darcreid163/okean-ai-admin/pull/255) — OAuth discovery metadata aligned with the no-refresh-token / no-`offline_access` policy.
 - [PR #256](https://github.com/darcreid163/okean-ai-admin/pull/256) — Native secret redaction for read responses and operation evidence.
 - [PR #257](https://github.com/darcreid163/okean-ai-admin/pull/257) — refund/email-dispatch race protection.
@@ -22,7 +22,7 @@ This directory contains current operating documents and dated historical evidenc
 - [PR #259](https://github.com/darcreid163/okean-ai-admin/pull/259) — preserve one-time licence reveal after a partial refund.
 - [PR #260](https://github.com/darcreid163/okean-ai-admin/pull/260) — add PHP 8.5 compatibility qualification.
 
-All listed PRs were Draft/open/unmerged at the audit date. CI on separate PR heads does not qualify their combined integration. See the current audit for exact SHAs and workflow evidence.
+PRs #255, #256, #257, #258, #259 and #260 have been squash-merged into the PR #253 integration branch. PR #254 is superseded and should not be merged. PR #253 remains Draft/open and has not been merged into main. Separate component CI does not qualify the combined candidate; see the current audit for the exact integrated SHA and final workflow evidence.
 
 ## Historical evidence
 
