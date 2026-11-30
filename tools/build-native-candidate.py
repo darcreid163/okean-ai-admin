@@ -20,8 +20,8 @@ EXCLUDED = {"includes/class-oai-elementor-schema-save.php"}
 PREFIX = "okean-ai-admin/"
 FORBIDDEN_SUFFIXES = (".zip", ".sql", ".sqlite", ".sqlite3", ".db", ".pem", ".p12", ".pfx", ".crt", ".key", ".env", ".bak", ".log", ".dump", ".cache")
 FORBIDDEN_PACKAGE_REFERENCE_PATTERNS = [
-    re.compile(rb"\\bwpvibe\\b", re.I),
-    re.compile(rb"\\bvibe-ai\\b", re.I),
+    re.compile(rb"\bwpvibe\b", re.I),
+    re.compile(rb"\bvibe-ai\b", re.I),
     re.compile(rb"awesomemotive", re.I),
 ]
 SECRET_PATTERNS = [
