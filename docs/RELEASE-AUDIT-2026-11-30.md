@@ -119,7 +119,7 @@ The following eight PRs were OPEN at the time of the audit:
 | [#256](https://github.com/darcreid163/okean-ai-admin/pull/256) | Nested secret redaction for Native reads and operation evidence | Draft; exact code SHA `8457e1fb...`: Native PASS, Cloud PASS, Secret Scan PASS |
 | [#257](https://github.com/darcreid163/okean-ai-admin/pull/257) | Prevent licence email dispatch racing a full refund | Draft; exact code SHA `741f8e52...`: Native PASS, Cloud PASS, Secret Scan PASS |
 | [#259](https://github.com/darcreid163/okean-ai-admin/pull/259) | Keep the unused one-time licence reveal available after a partial refund | Draft; exact code SHA: Native PASS, Cloud PASS; final combined secret scan still required |
-| [#260](https://github.com/darcreid163/okean-ai-admin/pull/260) | Add PHP 8.5 contract, WordPress smoke, package install and upgrade/restore qualification | Draft; all PHP 8.5-specific jobs PASS incl. Cloud upgrade/restore and Native latest-WP artifact install; overall Native workflow awaits other PHP 8.3 package-install jobs |
+| [#260](https://github.com/darcreid163/okean-ai-admin/pull/260) | Add PHP 8.5 contract, WordPress smoke, package install and upgrade/restore qualification | Draft; Native and Cloud full CI PASS incl. PHP 8.5 contracts, latest-WP smoke, artifact install and upgrade/restore |
 
 Workflow evidence:
 
@@ -128,7 +128,7 @@ Workflow evidence:
 - PR #256 code SHA: [Native 45600151410](https://github.com/darcreid163/okean-ai-admin/actions/runs/45600151410), [Cloud 45600151179](https://github.com/darcreid163/okean-ai-admin/actions/runs/45600151179), [Secret Scan 45600142568](https://github.com/darcreid163/okean-ai-admin/actions/runs/45600142568).
 - PR #257 code SHA: [Native 45600640144](https://github.com/darcreid163/okean-ai-admin/actions/runs/45600640144), [Cloud 45600640132](https://github.com/darcreid163/okean-ai-admin/actions/runs/45600640132), [Secret Scan 45600577859](https://github.com/darcreid163/okean-ai-admin/actions/runs/45600577859).
 - PR #259 code SHA: [Native 46360709582](https://github.com/darcreid163/okean-ai-admin/actions/runs/46360709582), [Cloud 46360709573](https://github.com/darcreid163/okean-ai-admin/actions/runs/46360709573). A separate Secret History Scan is still required on the final integrated SHA.
-- PR #260 code SHA: [Cloud Core 46361055739](https://github.com/darcreid163/okean-ai-admin/actions/runs/46361055739) **SUCCESS**, including PHP 8.5 contract and WordPress upgrade/restore. [Native 46361055758](https://github.com/darcreid163/okean-ai-admin/actions/runs/46361055758) has passed PHP 8.2/8.3/8.4/8.5 lint/contracts and all WordPress smoke profiles, including PHP 8.5 latest-WordPress. Native artifact build has passed; exact artifact install/boot on latest WordPress + PHP 8.5 has passed. Remaining package-install jobs use PHP 8.3 and are still running.
+- PR #260 code SHA: [Cloud Core 46361055739](https://github.com/darcreid163/okean-ai-admin/actions/runs/46361055739) **SUCCESS**, including PHP 8.5 contract and WordPress upgrade/restore. [Native 46361055758](https://github.com/darcreid163/okean-ai-admin/actions/runs/46361055758) has passed PHP 8.2/8.3/8.4/8.5 lint/contracts and all WordPress smoke profiles, including PHP 8.5 latest-WordPress. Native artifact build and exact artifact install/boot on latest WordPress + PHP 8.5 have passed. All other package-install combinations also passed.
 
 **Important integration rule:** green checks on separate PR heads do not qualify their combined result. Integrate/rebase the approved code in dependency order, then run Native, Cloud and secret-history workflows on one exact final integration SHA. Keep all PRs Draft until that combined result and review pass. Do not merge as part of this audit.
 
@@ -145,7 +145,7 @@ A gate is closed only when its evidence is attached to the canonical tracker and
 | BETA-05 | P0 | Staging operation lifecycle and restore | Disposable staging backup; Read → Sandbox → Diff → Approval → Apply → Verify → Receipt/Proof → Rollback → Verify; restore backup and verify site identity, grants, operation ledger and quota. Test default human approval and explicitly enabled automatic/Test Automation approval: setting must reach approve/apply, remain session/site scoped, and reject invalid, expired or replayed approval | OPEN |
 | BETA-06 | P0 | Final release artifacts | Exact approved SHA; Native-only ZIP and separate Cloud package; checksums/provenance; secret scan; dependency/license notices; clean install, upgrade and boot of exact artifacts | OPEN |
 | BETA-07 | P0 | Product/legal release review | Terms, Privacy, data retention/deletion, hosting/subprocessor disclosure, refund policy, support/security contact, IP ownership, third-party notices, WordPress.org contributor identity/readme validation if submitting there | OPEN |
-| BETA-08 | P1 | PHP 8.5 compatibility | Native and Cloud test matrix on PHP 8.5 matching observed live hosts; no warnings/fatals; install/upgrade and critical lifecycle smoke | PASS on PR #260 for all PHP 8.5-specific jobs; final integrated CI still required |
+| BETA-08 | P1 | PHP 8.5 compatibility | Native and Cloud test matrix on PHP 8.5 matching observed live hosts; no warnings/fatals; install/upgrade and critical lifecycle smoke | PASS on PR #260 exact HEAD; repeat in final integrated CI |
 | BETA-09 | Conditional | Windows file replacement ([#233](https://github.com/darcreid163/okean-ai-admin/issues/233)) | Dedicated Windows replacement/failure tests only if Windows hosting is included in the supported deployment promise | DEFERRED; fail-closed behavior remains required |
 
 ### Additional code-review finding — partial-refund key reveal
@@ -158,7 +158,7 @@ The staging acceptance must not stop after one happy-path edit. Explicitly verif
 
 ## 7. Compatibility and coexistence observations
 
-Both observed live sites run PHP 8.5.13, while the baseline Native/Cloud CI matrix for the candidate covered PHP 8.2/8.3/8.4. Draft PR [#260](https://github.com/darcreid163/okean-ai-admin/pull/260) extends Native and Cloud Core contracts to PHP 8.5 and adds PHP 8.5 latest-WordPress smoke, package install and upgrade/restore jobs. The compatibility gate remains OPEN until those exact-head jobs pass.
+Both observed live sites run PHP 8.5.13. Draft PR [#260](https://github.com/darcreid163/okean-ai-admin/pull/260) extended Native and Cloud Core contracts to PHP 8.5 and added PHP 8.5 latest-WordPress smoke, package install and upgrade/restore jobs. Native and Cloud exact-head workflows both passed, including PHP 8.5 package install and upgrade/restore. The PHP 8.5 gate is PASS on PR #260's head; repeat it on the final integrated SHA.
 
 The live sites also have other MCP-related plugins active (including a generic MCP adapter and a WoodMart MCP adapter). They were not used for this audit. Before release, test the supported configuration with WP AI Admin's own Native/Cloud stack and document whether those additional adapters can coexist or should be disabled. Never route tests or production operations through a competing integration.
 
