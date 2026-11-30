@@ -78,7 +78,7 @@ However, the local unpaired path needs an explicit product decision and regressi
 - The Native fallback OAI_Quota::PLANS currently declares Free at 100/day and contains Daily 500, Pro 2,000 and PRO+ 5,000, but does not contain the Cloud catalogue's PRO++ plan.
 - The Cloud catalogue wp-ai-admin-cloud/config/plans.json declares Free 50/day, Daily 500/day, Pro 2,000/day, PRO+ 5,000/day and PRO++ 10,000/day.
 
-This may be an intentional distinction between local standalone use and centrally metered Cloud service, but it must be made explicit. Do not describe the Cloud quotas as limits on standalone Local Owner use. Before publication, confirm whether unlimited local-owner use is an intended free local mode, whether the fallback local quota table is obsolete, and whether user-facing quota displays can show a misleading 100/day value. Do not silently change quota semantics during the documentation task.
+This may be an intentional distinction between local standalone use and centrally metered Cloud service, but it must be made explicit. Tracking issue: https://github.com/darcreid163/okean-ai-admin/issues/261. Do not describe the Cloud quotas as limits on standalone Local Owner use. Before publication, confirm whether unlimited local-owner use is an intended free local mode, whether the fallback local quota table is obsolete, and whether user-facing quota displays can show a misleading 100/day value. Do not silently change quota semantics during the documentation task.
 
 ## Do not claim
 
