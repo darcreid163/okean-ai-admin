@@ -8,9 +8,22 @@ Current candidate (unreleased):
 - WP AI Admin native: **2.1.18** (DB schema 25; build `2.1.18-native-rate-limit-hpos-v1-20261117`)
 - WP AI Admin Cloud Core: **0.3.13-dev** (Gateway schema 4, derived from the recovered 0.3.11 baseline)
 
-This candidate is not an approved production release. The current Draft integration is PR [#232](https://github.com/darcreid163/okean-ai-admin/pull/232). Native 2.1.18, Cloud Store/key-preservation changes (#226/#224) and SSE close-race hardening are integrated in the release branch; exact-head CI passed at `5ae4e9d9f478e289b7cae954d94de5350b3b61ad` (Native [44478492524](https://github.com/darcreid163/okean-ai-admin/actions/runs/44478492524), Cloud [44478492520](https://github.com/darcreid163/okean-ai-admin/actions/runs/44478492520)); the all-ref secret history scan [44478492445](https://github.com/darcreid163/okean-ai-admin/actions/runs/44478492445) also passed after reviewing 1,855 commits. These are CI results for the current candidate only; the Actions artifacts are not signed public releases. External OAuth expiry, two-owner acceptance, staging and artifact freeze remain outstanding. See [#40](https://github.com/darcreid163/okean-ai-admin/issues/40) and [the 18 November release control](docs/RELEASE-CONTROL-2026-11-18.md).
+This candidate is not an approved production release. The active Draft integration is PR [#253](https://github.com/darcreid163/okean-ai-admin/pull/253), branch `codex/robokassa-paid-entitlements-reconciled`, based on `main`. Its recorded HEAD is `ea7d9c89d308694e025a3419c66d62c334419c39`. PR #232 and the CI evidence recorded for it are historical and are not the current release authority.
 
-Quota and per-object Batch accounting are implemented in Cloud Core, but production activation/account migration is a separate gate. Automatic money debits and auto-renewal remain disabled. Do not represent this candidate as a self-service paid service: payment-to-license fulfillment is not qualified.
+The active PR consolidates the approved daily tariff catalogue, Robokassa settlement and refund lifecycle, licence issuance/delivery, reconciliation, HPOS compatibility, OAuth refresh-grant restrictions and deterministic Native packaging. The implementation is present, but the real disposable-shop payment/email/activation E2E and other manual release gates below remain outstanding. Automated test doubles do not establish live gateway qualification.
+
+Exact-HEAD CI for `ea7d9c89d308694e025a3419c66d62c334419c39` completed successfully on 25 November 2026:
+- Native validation [45593426866](https://github.com/darcreid163/okean-ai-admin/actions/runs/45593426866): **SUCCESS**.
+- Cloud Core validation [45593426801](https://github.com/darcreid163/okean-ai-admin/actions/runs/45593426801): **SUCCESS**.
+- Secret history scan [45593426752](https://github.com/darcreid163/okean-ai-admin/actions/runs/45593426752): **SUCCESS**.
+
+These runs qualify the exact PR #253 HEAD for the configured CI suites only. They do not constitute a completed penetration test, independent security review, real Robokassa/email-provider E2E, production approval or public release. The PR remains Draft/open/unmerged. The former PR #232 reference and its earlier CI run IDs are retained only in Git history, not as current candidate evidence.
+
+Security and payment follow-ups are separate Draft PRs: [#255](https://github.com/darcreid163/okean-ai-admin/pull/255) (OAuth discovery), [#256](https://github.com/darcreid163/okean-ai-admin/pull/256) (read-response secret redaction), [#257](https://github.com/darcreid163/okean-ai-admin/pull/257) (refund/email race) and [#259](https://github.com/darcreid163/okean-ai-admin/pull/259) (one-time key reveal after partial refund). Their individual CI results do not qualify a combined integration SHA. The consolidated status and remaining acceptance gates are in [the 30 November Beta Release Audit](docs/RELEASE-AUDIT-2026-11-30.md).
+
+The previous release-control documents [#40](https://github.com/darcreid163/okean-ai-admin/issues/40), [the 18 November release control](docs/RELEASE-CONTROL-2026-11-18.md) and [the documentation index](docs/README.md) are supporting/historical records; where their candidate or CI details differ, the current audit and exact-HEAD workflow runs above are authoritative.
+
+Quota and per-object Batch accounting are implemented in Cloud Core, but production activation/account migration is a separate gate. Automatic money debits and auto-renewal remain disabled. Do not represent this candidate as a self-service paid service until the real Robokassa checkout-to-license acceptance passes.
 
 Current repository visibility and scan limitations are recorded in [the 18 November repository security audit](docs/REPOSITORY-SECURITY-AUDIT-2026-11-18.md). Use the [documentation index](docs/README.md) to distinguish current release authority from historical snapshots.
 
@@ -18,7 +31,7 @@ Current repository visibility and scan limitations are recorded in [the 18 Novem
 
 Do not publish credentials, OAuth codes, access/refresh tokens, paired site secrets, PKCE verifiers, private keys, full callback query strings, production database dumps, customer data or reproducible exploit details in a public issue.
 
-Report a suspected vulnerability privately to the project owner/maintainer through the private repository or the designated private support channel. Include:
+Report a suspected vulnerability privately to the project owner/maintainer through the designated private support channel. Include:
 - affected version/build;
 - component and endpoint/tool;
 - minimal reproduction steps;
@@ -67,7 +80,7 @@ Sanitized error codes, hashes, operation IDs and timing information may be retai
 
 A public release must not be marked ready solely from unit tests. Required evidence includes:
 - multi-tenant isolation;
-- OAuth/replay/revoke boundaries, including refresh after real expiry;
+- OAuth/replay/revoke boundaries, including behavior after real access-token expiry;
 - release artifact provenance and SHA-256 correspondence;
 - secret scanning of repository and artifacts;
 - destructive-operation conflict protection, Verify and rollback;
@@ -77,10 +90,6 @@ A public release must not be marked ready solely from unit tests. Required evide
 
 CI infrastructure failures are treated separately from product test failures and both must be resolved before closing the release gate.
 
-## Scope and visibility of this repository
+## Repository visibility and boundaries
 
-`darcreid163/okean-ai-admin` is currently PUBLIC. Native and Cloud source in any public branch, PR, commit, Actions log or artifact must be treated as disclosed. Never commit production credentials, server keys, customer data, database dumps or private backups. A private visibility change does not make already downloaded copies, public forks or local clones private.
-
-## Scope of this repository
-
-`darcreid163/okean-ai-admin` is temporarily public for development CI and contains both Native and Cloud Core source. Since all committed source is publicly accessible, this repository must never receive production tokens, OAuth secret keys, server key material, payment credentials, customer information, private WordPress backups or database exports. See `AGENTS.md` and `docs/REPOSITORY-BOUNDARIES.md`.
+`darcreid163/okean-ai-admin` is currently PUBLIC and is being used as the development CI repository for both Native and Cloud Core source. Treat every branch, PR, commit, Actions log and artifact as publicly disclosed. Never commit production credentials, server key material, OAuth secrets, payment credentials, customer information, private WordPress backups or database exports. A future visibility change does not retract downloaded copies, public forks or local clones. See `AGENTS.md` and `docs/REPOSITORY-BOUNDARIES.md`.
