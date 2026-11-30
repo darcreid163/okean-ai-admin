@@ -227,7 +227,7 @@ Do not reopen deferred scope during release freeze without a reproducible Beta b
 ## 11. Execution order
 
 1. **Documentation and PR reconciliation:** DONE — #258 is integrated; #254 is closed as superseded; this audit is the current release authority.
-2. **Integrated code candidate:** DONE — #255, #256, #257, #259 and #260 are integrated into #253; executable-code SHA `b39eea758de3c87bc330325d011e3d0713563df1` passed Native, Cloud and Secret History Scan. The current documentation-only PR head has not been separately requalified by Native/Cloud; consult PR #253 checks. The executable-code SHA above is unchanged and remains the last fully completed Native/Cloud qualification.
+2. **Integrated code candidate and exact-head CI:** DONE — #255, #256, #257, #259 and #260 are integrated into #253; exact executable-code SHA `1681bedf19194a01936a806350306b1b1464ea1b` passed Native, Cloud and Secret History Scan (46377171704 / 46377171679 / 46377171699). The following documentation-only commit does not change packaged source or tests.
 3. **Manual security acceptance:** two-owner tenant isolation and external OAuth expiry/reconnect.
 4. **Staging acceptance:** complete supported write-family lifecycle, backup/restore and quota/ledger checks.
 5. **Robokassa acceptance:** complete disposable-shop Test Mode E2E before paid self-service.
