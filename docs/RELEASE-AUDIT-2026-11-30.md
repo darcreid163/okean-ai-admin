@@ -297,7 +297,7 @@ The Native source contains an explicit per-site administrator opt-in for deletin
 
 ### Provenance and third-party references
 
-The current `THIRD-PARTY.md` records WPVibe as a behavioral reference only and explicitly states that no source was copied. This is not a dependency, but the reference remains in the public development repository and the publication-boundary test currently requires that attribution row. Reconcile this with the project's product/branding decision before exporting the Native-only package. Do not remove provenance records or alter the test merely to conceal copied code; verify the source tree and then make a deliberate decision.
+The source repository retains `THIRD-PARTY.md` as development-only provenance and the repository-boundary test continues to require its attribution row; this preserves the history and does not conceal source reuse. Inspection of the previously qualified Native artifact showed that the file, plus WPVibe mentions in two PHP comments and the starter-theme README, had entered the ZIP. No third-party source code was found in the archive. In this candidate, `tools/build-native-candidate.py` now excludes `THIRD-PARTY.md` from the distribution, rejects WPVibe/`vibe-ai`/Awesome Motive references in any packaged file, and the shipped PHP/starter-theme comments have been neutralized. The exact new ZIP has not yet been built or tested, so the old artifact is not suitable for WordPress.org submission; exact-head Native CI and package inspection must confirm the corrected boundary.
 
 ### Test status after this review
 
