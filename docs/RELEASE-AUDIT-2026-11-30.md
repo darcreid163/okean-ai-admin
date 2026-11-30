@@ -103,7 +103,7 @@ Workflow evidence:
 
 - PR #253 exact HEAD: [Native 45593426866](https://github.com/darcreid163/okean-ai-admin/actions/runs/45593426866), [Cloud 45593426801](https://github.com/darcreid163/okean-ai-admin/actions/runs/45593426801), [Secret Scan 45593426752](https://github.com/darcreid163/okean-ai-admin/actions/runs/45593426752).
 - PR #255 code SHA: [Native 45597099300](https://github.com/darcreid163/okean-ai-admin/actions/runs/45597099300), [Cloud 45597099407](https://github.com/darcreid163/okean-ai-admin/actions/runs/45597099407), [Secret Scan 45597065460](https://github.com/darcreid163/okean-ai-admin/actions/runs/45597065460).
-- PR #256 code SHA: [Native 45600151410](https://github.com/darcreid163/okean-ai-admin/actions/runs/45600151410), [Cloud 45600151179](https://github.com/darcreid163/okean-ai-admin/actions/runs/45600142568).
+- PR #256 code SHA: [Native 45600151410](https://github.com/darcreid163/okean-ai-admin/actions/runs/45600151410), [Cloud 45600151179](https://github.com/darcreid163/okean-ai-admin/actions/runs/45600151179), [Secret Scan 45600142568](https://github.com/darcreid163/okean-ai-admin/actions/runs/45600142568).
 - PR #257 code SHA: [Native 45600640144](https://github.com/darcreid163/okean-ai-admin/actions/runs/45600640144), [Cloud 45600640132](https://github.com/darcreid163/okean-ai-admin/actions/runs/45600577859).
 
 The PR #257 description still says Native CI is running, but the recorded workflow run for its exact code SHA is complete and successful. Update that stale status text when reconciling the PR.
