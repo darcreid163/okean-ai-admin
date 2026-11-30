@@ -38,7 +38,7 @@ Site pairing and AI-client OAuth authorization are separate consent steps. Regis
 
 ### Local mode and Cloud quota
 
-When an administrator explicitly approves the browser pairing flow, Native creates a Local Owner licence only if the site does not already have a licence record. Before a valid Cloud pairing exists, this mode bypasses local quota metering; after pairing, Cloud is authoritative for the account plan and usage. The current candidate dashboard can show a finite Free local balance during the unpaired stage even though Local Owner requests bypass that counter. This is a known candidate issue, not a reliable quota promise. Do not use the local display to estimate Cloud usage; check the signed server-side quota after pairing. The product decision and dashboard correction are tracked in issue #261 and must be resolved before final publication.
+When an administrator explicitly approves the browser pairing flow, Native creates a Local Owner licence only if the site does not already have a licence record. While the site is not connected to Cloud, Local Owner uses the Free plan: up to 50 billable tool actions per UTC calendar day. The local counter is enforced by Native and resets at 00:00 UTC. Read-only status, receipt, proof, preview, verification and rollback helpers that the quota policy marks as zero-unit are not deducted. After a valid Cloud pairing, Cloud is authoritative for the account plan and usage; the standalone Local Owner allowance is no longer the source of truth. The dashboard displays the locally enforced Free balance before pairing and the signed server-side balance after pairing. See issue #261 for the implementation and regression coverage.
 
 ## OAuth and reconnect behavior
 
