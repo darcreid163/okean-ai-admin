@@ -1,34 +1,40 @@
 # Documentation index
 
-This directory contains both current operating documents and dated historical evidence. A dated audit is a snapshot of the state at its recorded date; it is not an instruction to use that old version or a statement of current status.
+This directory contains current operating documents and dated historical evidence. Dated snapshots remain available for traceability, but only the current release audit and canonical GitHub tracker define the latest Beta status.
 
 ## Current release authority
 
-1. [Release Control — 18 November 2026](RELEASE-CONTROL-2026-11-18.md) — candidate versions, exact-head CI, artifacts, open release gates and safe release sequence.
-2. [ChatGPT connection contract addendum — 18 November 2026](CHATGPT-CONNECTION-CONTRACT-ADDENDUM-2026-11-18.md) — current Native 2.1.18 / Cloud Core 0.3.13-dev compatibility and OAuth/security invariants.
-3. [ChatGPT token renewal qualification](CHATGPT-TOKEN-RENEWAL-QUALIFICATION.md) — owner-run live expiry/reconnect procedure; remains blocked until real external-client evidence is recorded.
-4. [Repository security audit — 18 November 2026](REPOSITORY-SECURITY-AUDIT-2026-11-18.md) — current visibility, secret-scan scope/limitations and repository hygiene actions.
-5. [Data flow](DATA-FLOW.md) and [data retention](DATA-RETENTION.md) — data boundaries, retention and uninstall behavior.
-6. [Public release readiness](PUBLIC-RELEASE-READINESS.md) — release gate reference; use Release Control and issue #40 for the newest status.
+1. [Consolidated Beta Release Audit — 30 November 2026](RELEASE-AUDIT-2026-11-30.md) — current source candidate, live read-only observations, open PRs, release blockers, acceptance criteria and execution order.
+2. [Issue #40](https://github.com/darcreid163/okean-ai-admin/issues/40) — canonical GitHub release tracker; reconcile it with the current audit before changing release status.
+3. [Issue #212](https://github.com/darcreid163/okean-ai-admin/issues/212) — release freeze and mandatory acceptance contract.
+4. [Issue #203](https://github.com/darcreid163/okean-ai-admin/issues/203) — Robokassa checkout-to-licence end-to-end acceptance.
+5. [Issue #92](https://github.com/darcreid163/okean-ai-admin/issues/92) — real ChatGPT token expiry/reconnect qualification.
+6. [Issue #233](https://github.com/darcreid163/okean-ai-admin/issues/233) — Windows file replacement qualification, conditional on Windows being a supported deployment target.
 
-## Canonical GitHub tracking
+## Current integration PRs
 
-- [Issue #40](https://github.com/darcreid163/okean-ai-admin/issues/40) — canonical release tracker.
-- [Issue #92](https://github.com/darcreid163/okean-ai-admin/issues/92) — ChatGPT token expiry/renewal qualification.
-- [Issue #212](https://github.com/darcreid163/okean-ai-admin/issues/212) — release freeze checklist.
-- [Issue #203](https://github.com/darcreid163/okean-ai-admin/issues/203) — paid checkout-to-license fulfillment.
-- [Issue #233](https://github.com/darcreid163/okean-ai-admin/issues/233) — Windows file replacement and durability qualification.
-- [PR #232](https://github.com/darcreid163/okean-ai-admin/pull/232) — current Draft integration candidate; not merged.
+- [PR #253](https://github.com/darcreid163/okean-ai-admin/pull/253) — Native + Cloud Core, tariffs, Robokassa and licence-delivery integration candidate.
+- [PR #254](https://github.com/darcreid163/okean-ai-admin/pull/254) — SECURITY.md documentation reconciliation; compare with the current audit branch before disposition.
+- [PR #255](https://github.com/darcreid163/okean-ai-admin/pull/255) — OAuth discovery metadata aligned with the no-refresh-token / no-`offline_access` policy.
+- [PR #256](https://github.com/darcreid163/okean-ai-admin/pull/256) — Native secret redaction for read responses and operation evidence.
+- [PR #257](https://github.com/darcreid163/okean-ai-admin/pull/257) — refund/email-dispatch race protection.
 
-## Historical evidence and superseded plans
+All listed PRs were Draft/open/unmerged at the audit date. CI on separate PR heads does not qualify their combined integration. See the current audit for exact SHAs and workflow evidence.
 
-Files named with dates, old Native/Cloud version numbers, or historical audit/recovery labels are retained for traceability and incident review. This includes old capability snapshots, beta-readiness snapshots, recovery notes, old release plans, competitor audits, and QA investigations.
+## Historical evidence
 
-Do not delete historical evidence merely because it describes an old version. If a document is materially misleading, update it with a prominent historical/superseded notice and a link to the current authority. Do not duplicate current release status across multiple dated reports.
+- [Release Control — 18 November 2026](RELEASE-CONTROL-2026-11-18.md) — historical snapshot for PR #232; superseded by the 30 November audit.
+- [Release Integration Status — 25 November 2026](RELEASE-INTEGRATION-STATUS-2026-11-25.md) — historical snapshot for the earlier PR #253 head; refresh exact SHAs and CI before relying on it.
+- [ChatGPT connection contract addendum](CHATGPT-CONNECTION-CONTRACT-ADDENDUM-2026-11-18.md) — versioned protocol and OAuth contract history.
+- [Repository security audit — 18 November 2026](REPOSITORY-SECURITY-AUDIT-2026-11-18.md) — historical visibility and secret-scan evidence.
+- [Data flow](DATA-FLOW.md) and [data retention](DATA-RETENTION.md) — data boundaries, retention and uninstall behavior.
+- [Public release readiness](PUBLIC-RELEASE-READINESS.md) — background gate reference; current status is governed by the 30 November audit.
 
 ## Documentation maintenance rules
 
-- Update Release Control and issue #40 when exact candidate head, CI, artifact, or release gate changes.
-- Keep protocol/security invariants in the historical connection contract and versioned addenda; do not silently overwrite old contract history.
-- Never store tokens, passwords, private keys, production database dumps, customer data, or unredacted OAuth callback data in documentation or issues.
-- Candidate branch documents are not effective on `main` until PR #232 is reviewed and merged. PR #232 remains Draft pending owner acceptance.
+- Update the consolidated audit and issue #40 whenever candidate HEAD, CI, artifact, release gate or live acceptance state changes.
+- Keep historical dated evidence; add a prominent superseded notice rather than silently rewriting old test results.
+- Keep protocol/security invariants in versioned contracts and ensure discovery metadata matches implementation.
+- Never store tokens, passwords, private keys, production database dumps, customer data, payment credentials, licence keys or unredacted OAuth callback data in documentation or issues.
+- Candidate-branch documents are proposals until their PR is reviewed and merged. No merge, tag, publication or deployment is implied by a green CI result.
+- Use only the project's own Native plugin, Cloud Core and MCP Gateway for product operations and qualification. Do not route work through third-party competitor integrations.
