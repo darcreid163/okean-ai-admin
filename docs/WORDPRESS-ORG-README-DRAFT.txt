@@ -81,7 +81,7 @@ No. The current OAuth contract uses Authorization Code with PKCE S256. Access to
 
 = Does uninstall delete my Cloud data? =
 
-No. Deactivation disables autonomous modes but preserves identity and operation/audit evidence. The current plugin has no destructive uninstall routine. Use the published account/data deletion procedure for Cloud records.
+By default, deactivation and uninstall preserve Native data. An administrator may explicitly enable the per-site option to delete selected WP AI Admin-owned local data during uninstall. This does not delete Cloud records. Use the published account/data deletion procedure for Cloud records.
 
 = Where can I get support? =
 
