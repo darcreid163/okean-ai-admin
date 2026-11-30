@@ -99,7 +99,7 @@ The following five PRs were OPEN at the time of the audit:
 | [#255](https://github.com/darcreid163/okean-ai-admin/pull/255) | OAuth discovery metadata aligned with no refresh grants / no `offline_access` | Draft; exact code SHA `4eb1a00e...`: Native PASS, Cloud PASS, Secret Scan PASS |
 | [#256](https://github.com/darcreid163/okean-ai-admin/pull/256) | Nested secret redaction for Native reads and operation evidence | Draft; exact code SHA `8457e1fb...`: Native PASS, Cloud PASS, Secret Scan PASS |
 | [#257](https://github.com/darcreid163/okean-ai-admin/pull/257) | Prevent licence email dispatch racing a full refund | Draft; exact code SHA `741f8e52...`: Native PASS, Cloud PASS, Secret Scan PASS |
-| [#259](https://github.com/darcreid163/okean-ai-admin/pull/259) | Keep the unused one-time licence reveal available after a partial refund | Draft; Cloud PASS, Native still running at audit update |
+| [#259](https://github.com/darcreid163/okean-ai-admin/pull/259) | Keep the unused one-time licence reveal available after a partial refund | Draft; exact code SHA: Native PASS, Cloud PASS; final combined secret scan still required |
 | [#260](https://github.com/darcreid163/okean-ai-admin/pull/260) | Add PHP 8.5 contract, WordPress smoke, package install and upgrade/restore qualification | Draft; CI pending |
 
 Workflow evidence:
