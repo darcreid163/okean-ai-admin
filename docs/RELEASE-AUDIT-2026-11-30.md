@@ -8,8 +8,8 @@
 **Last fully qualified executable-code SHA:** `1681bedf19194a01936a806350306b1b1464ea1b`. The subsequent documentation-only HEAD `a00d3f6fc949e888f64aabde72574924d0bb10e6` separately passed Native, Cloud Core and Secret History Scan. The latest executable-code candidate SHA is `59229a7d6454a01bbf2f51ef8c523a16a82ad86e`; it includes the Local Owner Free 50/day enforcement, UTC daily accounting, five-tier fallback catalogue, dashboard corrections and a real WordPress/MySQL 50/51 acceptance test wired into Native smoke. A subsequent audit-only documentation commit updates this release record without changing packaged runtime code. The latest test-fixture changes make the acceptance test fail closed if a Free ledger already exists, rather than deleting pre-existing quota rows, and assert HTTP 429 for the 51st billable action. No workflow runs or commit statuses have been returned for this exact HEAD; Native, Cloud Core and Secret History Scan qualification remains pending. See [PR #253](https://github.com/darcreid163/okean-ai-admin/pull/253).  
 **Merge base:** `32fa28ca2edb3e66dbdc2c24fde09fe36e49237f`  
 **Latest observed main HEAD:** `a06c68e52ad17f52bb16902e2f75211500a30163`  
-**Current PR branch HEAD:** `f1465deb2eeeb4b327a55eea297ae6b238210b85` (audit/documentation-only follow-up; verify the branch ref again before release).  
-**Current comparison:** 157 commits ahead / 6 behind; GitHub reports `mergeable: false`.
+**Branch state:** diverged from `main`, 6 commits behind; GitHub reports `mergeable: false`. The exact ahead count changes with documentation commits; use live PR metadata for that count.  
+**Current comparison:** diverged / 6 commits behind; GitHub reports `mergeable: false`.
 
 > This is the current consolidated audit snapshot. It supersedes the release-status conclusions in earlier dated snapshots, but does not erase their historical evidence. Re-run checks before treating any SHA or CI result as current after the candidate changes.
 
@@ -33,7 +33,7 @@ No merge into main, tag, publication, production deployment, payment enablement,
 
 ### Candidate reconciliation
 
-PR #253 remains OPEN and Draft. The follow-up PRs #255–#260 were integrated into the candidate branch, not into `main`. Current comparison against `main` is **157 commits ahead / 6 behind**, with `mergeable: false`; merge base is `32fa28ca2edb3e66dbdc2c24fde09fe36e49237f` and observed `main` HEAD is `a06c68e52ad17f52bb16902e2f75211500a30163`. The six commits on `main` after the merge base are WordPress.org preparation/documentation commits. They overlap with candidate-branch README/publication documents, and those versions differ. The divergence has been audited and documented but **not reconciled**. Do not claim synchronization is complete. No force-push, PR-to-main merge, tag or deployment was performed.
+PR #253 remains OPEN and Draft. The follow-up PRs #255–#260 were integrated into the candidate branch, not into `main`. Current comparison against `main` is **157 commits ahead / 6 behind**, with `mergeable: false`; merge base is `32fa28ca2edb3e66dbdc2c24fde09fe36e49237f` and observed `main` HEAD is `a06c68e52ad17f52bb16902e2f75211500a30163`. The six commits on `main` after the merge base are WordPress.org preparation/documentation commits. They overlap with candidate-branch README/publication documents, and those versions differ. The candidate-side documentation has now been refreshed, but this does not itself integrate the six commits or make the PR mergeable. The divergence has been audited and documented but **not reconciled**. Do not claim synchronization is complete. No force-push, PR-to-main merge, tag or deployment was performed.
 
 The current candidate is not the same as the installed production files merely because the version strings match. Installed file hashes have not been compared with the candidate artifacts.
 
@@ -314,3 +314,19 @@ The source repository retains `THIRD-PARTY.md` as development-only provenance an
 The last exact-SHA executable-code qualification remains `1681bedf19194a01936a806350306b1b1464ea1b` with Native, Cloud Core and Secret History Scan PASS. The subsequent docs-only HEAD `a00d3f6fc949e888f64aabde72574924d0bb10e6` also passed all three workflows. The current candidate also includes executable Local Owner quota enforcement and a real WordPress/MySQL 50/51 acceptance test; the latest fixture safety change is test-only. No workflow runs have yet been returned for HEAD `59229a7d6454a01bbf2f51ef8c523a16a82ad86e`. Do not mark the latest head requalified until the three workflows are observed as successful.
 
 No merge, tag, SVN submission, publication, production deployment, payment enablement or live data mutation was performed.
+
+
+## 15. Documentation reconciliation — 30 November 2026
+
+The following candidate-branch documents were refreshed to remove stale release claims and align with the current source-of-truth audit:
+
+- Root `README.md`: corrected repository visibility to PUBLIC, current Native/Cloud candidate versions, approved five-tier tariff table, Local Owner vs paired Cloud quota authority, PR #253 state, exact-head CI limitation and remaining Beta blockers. Removed obsolete tariff values and old main-branch descriptions.
+- `docs/README.md`: current release authority, candidate status, historical snapshot warnings and navigation to the current legal/publication pack.
+- `SECURITY.md`: current repository visibility, candidate SHA, baseline-vs-current CI distinction, branch divergence and external security/payment gates.
+- `docs/WORDPRESS-ORG-PUBLICATION-PLAN.md`: current candidate qualification and branch status; publication remains blocked by missing owner/legal facts and external acceptance.
+- `docs/RELEASE-INTEGRATION-STATUS-2026-11-25.md`: prominently marked as a superseded historical snapshot; its old SHAs, artifact IDs and ahead/behind counts must not be treated as current.
+
+The PR branch remains diverged from `main` by six documentation commits after merge base `32fa28ca2edb3e66dbdc2c24fde09fe36e49237f`. GitHub reports `mergeable:false`. Updating candidate-branch documentation does not resolve this Git divergence. No force-push, merge into `main`, tag, publication or deployment was performed.
+
+The latest executable/test candidate remains `59229a7d6454a01bbf2f51ef8c523a16a82ad86e`; its exact-head Native, Cloud Core and Secret History Scan results remain unobserved. The documentation changes do not alter packaged runtime code, but the resulting current PR head must still receive the required workflow checks before release qualification.
+
