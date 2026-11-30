@@ -102,9 +102,16 @@ try {
     // must use the scoped sandbox lifecycle and restore its baseline.
     $matrix = OAI_Regression_Matrix::run(array('iterations'=>1), $client, $admin_id);
     taLifecycleAssert(!is_wp_error($matrix), 'Scoped regression matrix failed to start: '.(is_wp_error($matrix) ? $matrix->get_error_code() : ''));
+    $matrix_failures = array_values(array_filter((array)($matrix['tools'] ?? array()), static function($item) {
+        return is_array($item) && ($item['status'] ?? '') === 'FAIL';
+    }));
     taLifecycleAssert(($matrix['status'] ?? '') === 'PASS' && !empty($matrix['baseline_restored'])
         && absint($matrix['summary']['FAIL'] ?? -1) === 0,
-        'Scoped regression matrix did not pass with all baselines restored: '.wp_json_encode($matrix['summary'] ?? array()));
+        'Scoped regression matrix did not pass with all baselines restored: '.wp_json_encode(array(
+            'summary'=>$matrix['summary'] ?? array(),
+            'failures'=>$matrix_failures,
+            'mutation_runs'=>$matrix['mutation_runs'] ?? array(),
+        ), JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES));
     $matrix_tools = array();
     foreach ((array)($matrix['tools'] ?? array()) as $tool_result) {
         if (is_array($tool_result) && !empty($tool_result['tool'])) $matrix_tools[(string)$tool_result['tool']] = (string)($tool_result['status'] ?? '');
