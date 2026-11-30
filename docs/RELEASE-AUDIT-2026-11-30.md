@@ -190,7 +190,16 @@ Until Beta acceptance:
 - No direct live writes, real charges, production licence mutation, tariff migration, customer-data mutation, merge, tag, publication or deployment without separate explicit approval.
 - Never put secrets, licence keys, payment credentials, customer PII or raw OAuth callback data in issues, logs or docs.
 
-## 10. Execution order
+## 10. Deferred scope — not Beta blockers unless advertised
+
+- WooCommerce shipping zones and tax settings ([#168](https://github.com/darcreid163/okean-ai-admin/issues/168), [#169](https://github.com/darcreid163/okean-ai-admin/issues/169)): defer until after Beta unless the product is explicitly sold as a complete WooCommerce store-settings suite.
+- First-party Application Password provisioning ([#200](https://github.com/darcreid163/okean-ai-admin/issues/200)): defer unless the release promises Native-managed credential creation; current external pairing flow remains the supported path.
+- Additional page-builder adapters, expanded Skills catalogue and broad integrations: post-Beta.
+- Windows atomic file replacement/power-loss guarantees ([#233](https://github.com/darcreid163/okean-ai-admin/issues/233)): conditional on Windows being an advertised supported host; fail-closed file behavior remains mandatory.
+
+Do not reopen deferred scope during release freeze without a reproducible Beta blocker and an explicit acceptance test.
+
+## 11. Execution order
 
 1. **Documentation and PR reconciliation:** make this file the current audit authority; fix stale README/index and SECURITY references; reconcile #254; update stale #257 CI text.
 2. **Integrated code candidate:** review and integrate #253/#255/#256/#257 in dependency order on a release branch; preserve PR history; run all three CI workflows on one exact SHA.
@@ -200,7 +209,7 @@ Until Beta acceptance:
 6. **Compatibility and release review:** PHP 8.5 evidence, legal/privacy/support and exact package provenance.
 7. **Beta freeze:** owner chooses closed/free or paid self-service Beta; only then prepare separate merge, tag, publication and deployment approvals.
 
-## 11. Final release decision rule
+## 12. Final release decision rule
 
 WP AI Admin may be marked **Beta Ready** only when:
 
