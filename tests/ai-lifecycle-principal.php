@@ -75,10 +75,13 @@ class OAI_REST {
 }
 class OAI_Test_Automation {
  public static $active=false;
+ public static $configured=false;
  public static $calls=array();
  public static function is_active(){return self::$active;}
+ public static function has_session(){return self::$configured;}
  public static function perform($id,$action,$client_id,$user_id){
   self::$calls[]=array('id'=>(int)$id,'action'=>(string)$action,'client_id'=>(string)$client_id,'user_id'=>(int)$user_id);
+  if(!self::$active)return new WP_Error('oai_test_inactive','Configured test session is no longer active');
   return array('ok'=>true,'mode'=>'test_automation','action'=>(string)$action);
  }
 }
@@ -208,6 +211,7 @@ check(!OAI_AI_Lifecycle_Control::request_authorized(42,'apply'),'MCP dispatch cl
 // When both settings are active, the narrower temporary Test Automation
 // session must take precedence over the broader administrator lifecycle flag.
 OAI_Test_Automation::$active=true;
+OAI_Test_Automation::$configured=true;
 OAI_Test_Automation::$calls=array();
 OAI_DB::$row=array(
  'id'=>43,
@@ -228,5 +232,28 @@ $scoped_apply=$dispatch->invoke(null,'mcp-apply-scoped',array('name'=>'operation
 check(count(OAI_Test_Automation::$calls)===2,'active Test Automation receives both approve and apply before broad lifecycle');
 check(OAI_Test_Automation::$calls[0]['action']==='approve'&&OAI_Test_Automation::$calls[1]['action']==='apply','Test Automation receives the exact requested lifecycle actions');
 check(OAI_DB::$row['status']==='pending','broad AI Lifecycle Control cannot bypass the active scoped Test Automation session');
+
+// An expired configured test session must fail closed even if the
+// broader administrator AI Lifecycle Control setting remains enabled.
+OAI_Test_Automation::$active=false;
+OAI_Test_Automation::$configured=true;
+OAI_DB::$row=array(
+ 'id'=>44,
+ 'operation_id'=>'op_expired_test_automation_precedence',
+ 'status'=>'pending',
+ 'type'=>'post_content',
+ 'target'=>'page:99',
+ 'before_data'=>'"before"',
+ 'after_data'=>'"after"',
+ 'diff_data'=>'{"changed":true}',
+ 'rollback_data'=>'{"restore":"before"}',
+ 'workspace_id'=>'',
+ 'expires_at'=>'2099-01-01 00:00:00',
+ 'meta_data'=>'{}',
+);
+$expired_response=$dispatch->invoke(null,'mcp-approve-expired',array('name'=>'operation.approve','arguments'=>array('id'=>44)));
+$expired_payload=$expired_response instanceof WP_REST_Response?$expired_response->get_data():array();
+check(strpos(wp_json_encode($expired_payload),'oai_test_inactive')!==false,'expired configured Test Automation session fails closed');
+check(OAI_DB::$row['status']==='pending','expired test session cannot fall through to broad AI Lifecycle Control');
 
 echo "All lifecycle principal regression tests passed.\n";
