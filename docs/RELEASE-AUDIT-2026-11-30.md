@@ -127,7 +127,7 @@ References: [official Robokassa plugin source](https://github.com/robokassa/cms-
 | PRO++ / 1 month | 166 | `WPAI-PROPLUSPLUS-1M` | 8,999 | 50 |
 | PRO++ / 1 year | 526 | `WPAI-PROPLUSPLUS-1Y` | 105,999 | 50 |
 
-The candidate contract requires exactly one recognized line item, quantity one, exact configured SKU/price, RUB currency and a registered customer. Shipping, fees, discounts and mixed carts are rejected. Verify every ID/SKU/price against the disposable shop before enabling paid checkout.
+The live `wpaiadmin.ru` product search returned all 9 candidate IDs/SKUs/prices exactly as configured; each was published and in stock at audit time. The candidate contract requires exactly one recognized line item, quantity one, exact configured SKU/price, RUB currency and a registered customer. Shipping, fees, discounts and mixed carts are rejected. Recheck the same mapping in the disposable HPOS test shop before enabling paid checkout.
 
 **Do not use the older Daily 800 proposal or older tariff tables as current policy.** Do not silently reprice or migrate historical accounts.
 
