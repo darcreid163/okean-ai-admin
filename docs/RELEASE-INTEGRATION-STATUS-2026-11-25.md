@@ -1,5 +1,7 @@
 # Release integration status — 25 November 2026
 
+> **SUPERSEDED HISTORICAL SNAPSHOT (25 November 2026).** Do not use the SHAs, ahead/behind counts, CI status or artifact IDs below as current. The authoritative status is [the consolidated 30 November audit](RELEASE-AUDIT-2026-11-30.md). On 30 November PR #253 is still Draft/open/unmerged, 157 commits ahead / 6 behind `main`, and GitHub reports `mergeable:false`. The latest executable candidate is `59229a7d6454a01bbf2f51ef8c523a16a82ad86e`; exact-head CI is pending. This file is retained only as historical evidence.
+
 > Current status snapshot for the canonical WP AI Admin source repository. Historical notes are retained for audit, not as current instructions.
 
 ## Source-of-truth boundaries
