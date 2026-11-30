@@ -139,6 +139,8 @@ Exact code/documentation heads reviewed:
 - PR #259 code SHA: [Native 46360709582](https://github.com/darcreid163/okean-ai-admin/actions/runs/46360709582), [Cloud 46360709573](https://github.com/darcreid163/okean-ai-admin/actions/runs/46360709573). A separate Secret History Scan is still required on the final integrated SHA.
 - PR #260 code SHA: [Cloud Core 46361055739](https://github.com/darcreid163/okean-ai-admin/actions/runs/46361055739) **SUCCESS**, including PHP 8.5 contract and WordPress upgrade/restore. [Native 46361055758](https://github.com/darcreid163/okean-ai-admin/actions/runs/46361055758) has passed PHP 8.2/8.3/8.4/8.5 lint/contracts and all WordPress smoke profiles, including PHP 8.5 latest-WordPress. Native artifact build and exact artifact install/boot on latest WordPress + PHP 8.5 have passed. All other package-install combinations also passed.
 
+**Review status:** GitHub currently shows no submitted review approvals or review threads on PRs #253 and #255–#260. Passing CI is not a substitute for independent code review. Request and record review for the payment, OAuth, secret-redaction and refund-race changes before merging.
+
 **Important integration rule:** green checks on separate PR heads do not qualify their combined result. Integrate/rebase the approved code in dependency order, then run Native, Cloud and secret-history workflows on one exact final integration SHA. Keep all PRs Draft until that combined result and review pass. Do not merge as part of this audit.
 
 ## 6. Release blockers and acceptance evidence
