@@ -65,7 +65,7 @@ Use of Cloud is also governed by the final Privacy Policy at [URL] and, where ap
 
 ## 10. Suspension and termination
 
-The operator may suspend access to protect accounts, sites, users or the service, subject to the final legal requirements. Current account suspension revokes access and active site credentials but preserves some request ledger, audit and balance evidence. Suspension is not the same as permanent data deletion.
+The operator may suspend access to protect accounts, sites, users or the service, subject to the final legal requirements. The Native plugin has a separate, optional per-site setting for deleting selected Native-owned local data on uninstall. It does not delete Cloud records. Current Cloud account suspension revokes access and active site credentials but preserves some request ledger, audit and balance evidence. Suspension is not the same as permanent data deletion.
 
 The final agreement must describe notice, appeal, account closure, data export, deletion and retained records.
 
