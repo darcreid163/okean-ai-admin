@@ -9,6 +9,7 @@ This directory contains current operating documents and dated historical evidenc
 3. [Issue #212](https://github.com/darcreid163/okean-ai-admin/issues/212) — release freeze and mandatory acceptance contract.
 4. [Issue #203](https://github.com/darcreid163/okean-ai-admin/issues/203) — Robokassa checkout-to-licence end-to-end acceptance.
 5. [Issue #92](https://github.com/darcreid163/okean-ai-admin/issues/92) — real ChatGPT token expiry/reconnect qualification.
+7. [Issue #261](https://github.com/darcreid163/okean-ai-admin/issues/261) — reconcile standalone Local Owner mode and Cloud tariff/quota behavior before publication.
 6. [Issue #233](https://github.com/darcreid163/okean-ai-admin/issues/233) — Windows file replacement qualification, conditional on Windows being a supported deployment target.
 
 ## Current integration PRs
