@@ -69,6 +69,11 @@ Update through the WordPress Plugins screen or install a newer official ZIP. Bac
 
 == Frequently Asked Questions ==
 
+= What is the standalone Local Owner quota? =
+
+Before a site is connected to WP AI Admin Cloud, an administrator-approved Local Owner site uses the Native Free plan, limited to 50 billable tool actions per UTC calendar day. Service helpers designated as zero-unit by the quota policy are not deducted. After a valid Cloud connection, the Cloud account plan and signed server quota are authoritative.
+
+
 = Can an AI assistant change my live site without review? =
 
 The normal workflow prepares a sandbox operation and sends it through the configured approval policy before Apply. Manual approval is the safe default. Optional automation controls are administrator-managed; enable them only after reviewing their scope and risks.
