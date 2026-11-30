@@ -44,11 +44,15 @@ class OAI_MCP {
  private static function perform_operation_lifecycle($id,$action){
   $client_id=(string)(self::$auth_context['client_id']??'');
   $user_id=absint(self::$auth_context['user_id']??0);
-  if(class_exists('OAI_AI_Lifecycle_Control')&&OAI_AI_Lifecycle_Control::is_active()){
-   return OAI_AI_Lifecycle_Control::perform(absint($id),$action,$client_id,$user_id);
-  }
+  // An active temporary Test Automation session is the narrower authority:
+  // enforce its owner/client/session/operation allowlist before considering the
+  // broader administrator-enabled AI Lifecycle Control. Otherwise enabling
+  // both settings could let an untagged operation bypass the test-session gate.
   if(class_exists('OAI_Test_Automation')&&OAI_Test_Automation::is_active()){
    return OAI_Test_Automation::perform(absint($id),$action,$client_id,$user_id);
+  }
+  if(class_exists('OAI_AI_Lifecycle_Control')&&OAI_AI_Lifecycle_Control::is_active()){
+   return OAI_AI_Lifecycle_Control::perform(absint($id),$action,$client_id,$user_id);
   }
   return new WP_Error('oai_human_approval_required','Human wp-admin '.$action.' is required. Enable AI Lifecycle Control for this authenticated administrator to authorize AI lifecycle actions.',array('status'=>403,'ai_lifecycle_enabled'=>false,'human_approval_required'=>true));
  }
