@@ -51,7 +51,7 @@ The readme and plugin UI must explain the Cloud connection before the user conne
 
 ### 3.3 Privacy, retention and deletion
 
-The candidate intentionally preserves Native identity, operation evidence and audit history on deactivation. It has no destructive uninstall routine. Cloud account suspension revokes access and clears active sealed site credentials but retains request ledger, audit and balance evidence. It is not permanent data erasure.
+The candidate preserves Native identity, operation evidence and audit history on deactivation and upgrade. It also contains an explicit per-site administrator opt-in to delete a reviewed allowlist of Native-owned local tables, options and transients during uninstall. The option is off by default, does not run on deactivation or upgrade, does not delete WordPress content or other plugins' data, and is checked separately for each site in Multisite. This Native uninstall option does not erase Cloud account records. Cloud account suspension revokes access and active site credentials but retains request ledger, audit and balance evidence. It is not permanent data erasure.
 
 Before public commercial launch, publish a lawful account/site deletion process, retention schedule, subprocessors, processing regions, privacy contact and applicable data-subject request process. Do not claim uninstall deletes Cloud data.
 
