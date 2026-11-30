@@ -67,6 +67,7 @@ $GLOBALS['test_options']['oai_pair_credential_' . str_repeat('a', 64)] = array('
 $reset();
 check(OAI_Gateway_Pairing::is_connected(), 'legacy pairing credential is detected without a flag option');
 check(!OAI_Quota::is_engineering_access(), 'paired site cannot use an unlimited engineering plan');
+check(OAI_Quota::current_plan() === 'businesspro', 'after pairing the connected Cloud plan is not overridden by standalone Local Owner Free');
 check(!empty($GLOBALS['test_options']['oai_gateway_paired']), 'pairing detection persists the connection flag');
 
 unset($GLOBALS['test_options']['oai_pair_credential_' . str_repeat('a', 64)]);
