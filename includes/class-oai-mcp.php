@@ -48,7 +48,10 @@ class OAI_MCP {
   // enforce its owner/client/session/operation allowlist before considering the
   // broader administrator-enabled AI Lifecycle Control. Otherwise enabling
   // both settings could let an untagged operation bypass the test-session gate.
-  if(class_exists('OAI_Test_Automation')&&OAI_Test_Automation::is_active()){
+  // A configured Test Automation session remains the narrower authority
+  // until explicitly disabled. Expiry/build mismatch/action exhaustion must
+  // fail closed; never fall through to the broader AI Lifecycle Control flag.
+  if(class_exists('OAI_Test_Automation')&&OAI_Test_Automation::has_session()){
    return OAI_Test_Automation::perform(absint($id),$action,$client_id,$user_id);
   }
   if(class_exists('OAI_AI_Lifecycle_Control')&&OAI_AI_Lifecycle_Control::is_active()){
