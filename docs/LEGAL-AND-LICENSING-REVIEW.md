@@ -8,6 +8,7 @@
 - [ ] Confirm GPL-2.0-or-later is declared in the main plugin header and readme.
 - [ ] Include the complete GPL license text in the package.
 - [ ] Inventory every PHP/JS/CSS dependency, font, icon, image and bundled asset.
+- [ ] Verify the exact Native ZIP excludes development-only provenance documents and contains no competitor/reference branding; retain source provenance in the development repository without concealing any copied code.
 - [ ] Record source, version, license and required notices for each dependency.
 - [ ] Remove or replace assets with unknown, incompatible or proprietary redistribution terms.
 - [ ] Confirm the plugin name and any logos/trademarks may be used.
