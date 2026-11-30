@@ -49,7 +49,7 @@ The operator must insert the approved plan names, pricing, quota units, quota pe
 
 [INSERT CURRENT APPROVED PLAN TABLE AND PRICING.]
 
-The service must explain how successful actions, failed calls, retries, rollbacks, idempotent replays and batch operations are counted. No charge or paid entitlement should be represented as active until the payment state has been verified under the published payment terms.
+The service must explain how successful actions, failed calls, retries, rollbacks, idempotent replays and batch operations are counted. Cloud quotas apply to sites with a valid Cloud pairing and are authoritative for the connected account. The Native candidate also initializes a Local Owner licence after explicit administrator pairing consent when no licence exists; while unpaired, this path bypasses local metering. The current dashboard can display a finite Free balance during this unpaired stage even though that counter is not enforced. This mismatch is tracked in issue #261 and must be resolved before these Terms state any standalone local quota or promise a Free limit. Do not describe the current pre-pairing dashboard value as an enforceable quota. No charge or paid entitlement should be represented as active until the payment state has been verified under the published payment terms.
 
 The Robokassa real Test Mode checkout-to-licence E2E remains an open release acceptance gate. Do not publish these Terms as a paid self-service agreement until the gate is complete and the operator approves payment activation.
 
