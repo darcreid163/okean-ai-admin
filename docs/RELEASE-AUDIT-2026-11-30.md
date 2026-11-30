@@ -61,7 +61,26 @@ The earlier `secret_binding_failed` incident did not reproduce during this audit
 
 ### Current account quota observation
 
-Cloud usage returned plan `businesspro` / PRO++, `tariffs_v3`, limit 10,000 actions for the UTC day, 6 used, 9,994 remaining, 0 reserved. The six charged units are the two `wp.get_site`, two `wp.list_plugins` and two `wp.execution_readiness` audit reads. This is an observation of the current account, not proof of all plan entitlements or payment settlement.
+Cloud usage returned plan `businesspro` / PRO++, `tariffs_v3`, limit 10,000 actions for the UTC day, 17 used, 9,983 remaining, 0 reserved. The seventeen charged units are the two `wp.get_site`, two `wp.list_plugins`, two `wp.execution_readiness`, and eleven additional read-only theme/product/page/Gutenberg/layout/QA inspections on `wpaiadmin.ru`. This is an observation of the current account, not proof of all plan entitlements or payment settlement.
+
+### Additional seven-point Native smoke — `wpaiadmin.ru`
+
+The previously requested read-only smoke was advanced on the live site:
+
+| Check | Result |
+|---|---|
+| Site info | PASS |
+| Installed plugins | PASS |
+| Installed themes | PASS — Woodmart Child 1.0.0 active; Woodmart 8.6.7 parent; Twenty Twenty-Five inactive |
+| Public home page inspection | PASS — page ID 453; 41 headings, 74 links, 34 landmarks, 3 forms |
+| Gutenberg structure | PASS — one freeform HTML block; no native Gutenberg blocks |
+| Elementor page layout | PASS — template `elementor_canvas` |
+| Elementor widget structure | NOT APPLICABLE on pages 453 and 431 — both have no `_elementor_data`; the structure tool correctly rejected missing/invalid Elementor data. A real Elementor-authored page is still needed to qualify widget-tree inspection |
+| WooCommerce product search | PASS — 9 published/in-stock WP AI Admin products; all IDs, SKUs and prices match the PR #253 candidate catalogue |
+
+The homepage and Features page use the Elementor Canvas template but store their page content as raw HTML, not Elementor widget data. This is a content-authoring choice, not a connection failure. Do not claim that the Elementor widget-tree adapter was proven by these two pages.
+
+A static page QA run on homepage ID 453 returned **WARN**: one heading jump (H2 → H4) and one duplicate SVG ID (`lg`). It found no missing image alt text, unnamed controls, empty links, unsafe links or broken fragments. Browser viewport QA remains pending; the signed probe URL/token was not copied into logs or documentation. These marketing-page polish findings are not Native/Cloud P0 release blockers.
 
 ### Limits of the live check
 
