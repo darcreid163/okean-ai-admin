@@ -81,7 +81,8 @@ try {
         $executed = true;
         return true;
     }, 1);
-    $assert(is_wp_error($blocked) && $blocked->get_error_code() === 'oai_quota_exceeded', '51st billable action was not rejected with quota exceeded');
+    $blockedData = is_wp_error($blocked) ? $blocked->get_error_data() : null;
+    $assert(is_wp_error($blocked) && $blocked->get_error_code() === 'oai_quota_exceeded' && is_array($blockedData) && (int) ($blockedData['status'] ?? 0) === 429, '51st billable action was not rejected with HTTP 429 quota exceeded');
     $assert($executed === false, '51st action callback executed despite quota rejection');
 
     $beforeFreeHelper = OAI_Quota::status()['used'];
