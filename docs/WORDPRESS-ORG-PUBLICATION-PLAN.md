@@ -66,7 +66,7 @@ Robokassa settlement and automatic licence-issuance code is present in PR #253 a
 - [ ] Main PHP plugin header with verified version, minimum WordPress, tested WordPress, PHP requirement, author, text domain and GPL fields.
 - [ ] Root readme.txt, official validator PASS.
 - [ ] GPL-2.0-or-later license file and copyright notices.
-- [ ] Third-party notices and dependency/license inventory.
+- [ ] Third-party notices and dependency/license inventory. The development-only `THIRD-PARTY.md` is intentionally excluded from the Native ZIP; verify the exact artifact contains no third-party behavioral-reference text and no unlicensed bundled code.
 - [ ] Privacy policy, terms of service and subprocessor disclosure URLs.
 - [ ] Accurate local/Cloud feature matrix.
 - [ ] User guide, installation and upgrade instructions, FAQ and support route.
