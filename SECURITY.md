@@ -8,7 +8,7 @@ Current candidate (unreleased):
 - WP AI Admin native: **2.1.18** (DB schema 25; build `2.1.18-native-rate-limit-hpos-v1-20261117`)
 - WP AI Admin Cloud Core: **0.3.13-dev** (Gateway schema 4, derived from the recovered 0.3.11 baseline)
 
-This candidate is not an approved production release. The active Draft integration is PR [#253](https://github.com/darcreid163/okean-ai-admin/pull/253), branch `codex/robokassa-paid-entitlements-reconciled`, based on `main`. The current integrated candidate HEAD is `a5cc9e2816d170c9e96f89ebdfbf45e209170305` (51 commits ahead / 0 behind main). PR #232 and the CI evidence recorded for it are historical and are not the current release authority.
+This candidate is not an approved production release. The active Draft integration is PR [#253](https://github.com/darcreid163/okean-ai-admin/pull/253), branch `codex/robokassa-paid-entitlements-reconciled`, based on `main`. The last fully qualified executable-code SHA is `1681bedf19194a01936a806350306b1b1464ea1b`. The latest separately requalified documentation-only HEAD at the time of this audit was `a00d3f6fc949e888f64aabde72574924d0bb10e6`; subsequent publication-documentation commits do not change executable source and are being requalified. PR #232 and its CI evidence are historical, not current release authority.
 
 The active PR consolidates the approved daily tariff catalogue, Robokassa settlement and refund lifecycle, licence issuance/delivery, reconciliation, HPOS compatibility, OAuth refresh-grant restrictions and deterministic Native packaging. The implementation is present, but the real disposable-shop payment/email/activation E2E and other manual release gates below remain outstanding. Automated test doubles do not establish live gateway qualification.
 
@@ -19,7 +19,7 @@ Exact-HEAD CI for the earlier base candidate `ea7d9c89d308694e025a3419c66d62c334
 
 These runs qualify only the earlier base SHA for the configured CI suites. They do not qualify the current integrated candidate and do not constitute a completed penetration test, independent security review, real Robokassa/email-provider E2E, production approval or public release. PR #253 remains Draft/open/unmerged. The former PR #232 reference and its earlier CI run IDs are retained only in Git history, not as current candidate evidence.
 
-Security and payment follow-ups [#255](https://github.com/darcreid163/okean-ai-admin/pull/255) (OAuth discovery), [#256](https://github.com/darcreid163/okean-ai-admin/pull/256) (read-response secret redaction), [#257](https://github.com/darcreid163/okean-ai-admin/pull/257) (refund/email race), [#259](https://github.com/darcreid163/okean-ai-admin/pull/259) (one-time key reveal after partial refund) and [#260](https://github.com/darcreid163/okean-ai-admin/pull/260) (PHP 8.5 qualification), plus consolidated audit #258, have been squash-merged into the PR #253 integration branch. PR #254 is superseded by #258. Exact-head Native validation [46368691786](https://github.com/darcreid163/okean-ai-admin/actions/runs/46368691786), Cloud Core validation [46368691702](https://github.com/darcreid163/okean-ai-admin/actions/runs/46368691702) and Secret History Scan [46368691718](https://github.com/darcreid163/okean-ai-admin/actions/runs/46368691718) all passed on `a5cc9e2816d170c9e96f89ebdfbf45e209170305`. This is integrated CI qualification, not completion of manual Beta acceptance. The consolidated status and remaining acceptance gates are in [the 30 November Beta Release Audit](docs/RELEASE-AUDIT-2026-11-30.md).
+Security and payment follow-ups [#255](https://github.com/darcreid163/okean-ai-admin/pull/255) (OAuth discovery), [#256](https://github.com/darcreid163/okean-ai-admin/pull/256) (read-response secret redaction), [#257](https://github.com/darcreid163/okean-ai-admin/pull/257) (refund/email race), [#259](https://github.com/darcreid163/okean-ai-admin/pull/259) (one-time key reveal after partial refund) and [#260](https://github.com/darcreid163/okean-ai-admin/pull/260) (PHP 8.5 qualification), plus consolidated audit #258, have been squash-merged into the PR #253 integration branch. PR #254 is superseded by #258. Exact executable-code qualification on `1681bedf19194a01936a806350306b1b1464ea1b` passed Native validation [46377171704](https://github.com/darcreid163/okean-ai-admin/actions/runs/46377171704), Cloud Core validation [46377171679](https://github.com/darcreid163/okean-ai-admin/actions/runs/46377171679) and Secret History Scan [46377171699](https://github.com/darcreid163/okean-ai-admin/actions/runs/46377171699). The following docs-only HEAD `a00d3f6fc949e888f64aabde72574924d0bb10e6` also passed Native [46377958036](https://github.com/darcreid163/okean-ai-admin/actions/runs/46377958036), Cloud Core [46377958758](https://github.com/darcreid163/okean-ai-admin/actions/runs/46377958758) and Secret History Scan [46377958104](https://github.com/darcreid163/okean-ai-admin/actions/runs/46377958104). These runs do not complete manual Beta acceptance. Later documentation-only publication-pack changes are pending their own CI confirmation. The consolidated status and remaining acceptance gates are in [the 30 November Beta Release Audit](docs/RELEASE-AUDIT-2026-11-30.md).
 
 The previous release-control documents [#40](https://github.com/darcreid163/okean-ai-admin/issues/40), [the 18 November release control](docs/RELEASE-CONTROL-2026-11-18.md) and [the documentation index](docs/README.md) are supporting/historical records; where their candidate or CI details differ, the current audit and exact-HEAD workflow runs above are authoritative.
 
@@ -53,7 +53,7 @@ Production defaults:
 - Test Automation disabled unless an administrator explicitly enables a bounded session;
 - site and installation identity preserved across normal upgrades;
 - plugin deactivation disables automation modes;
-- OAuth uses Authorization Code + PKCE S256 with explicit per-site selection;
+- OAuth uses Authorization Code + PKCE S256 with explicit per-site selection; access tokens expire after 3600 seconds; refresh tokens are not issued, and the `refresh_token` grant plus `offline_access` scope are rejected;
 - access is tenant/site/scope bound;
 - site credentials and OAuth credentials are distinct;
 - secrets are stored hashed or sealed where applicable;
@@ -65,7 +65,7 @@ Production defaults:
 Never log or intentionally expose:
 - WordPress passwords or Application Passwords;
 - raw MCP/site pairing credentials;
-- OAuth access or refresh tokens;
+- OAuth access tokens (the current contract does not issue refresh tokens);
 - authorization codes;
 - PKCE verifiers;
 - private keys;
