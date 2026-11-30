@@ -32,13 +32,23 @@ $period = gmdate('Y-m-d');
 $quotaTable = OAI_DB::quota_table();
 $eventsTable = OAI_DB::quota_events_table();
 
-// This is a clean disposable smoke site. Start this isolated quota scenario
-// from a known empty Free balance, then remove only its test ledger/balance.
-$wpdb->query($wpdb->prepare("DELETE FROM {$eventsTable} WHERE plan=%s AND period_key=%s", 'free', $period));
-$wpdb->query($wpdb->prepare("DELETE FROM {$quotaTable} WHERE plan=%s AND period_key=%s", 'free', $period));
+// This test must never erase pre-existing quota history, even on a disposable
+// runner. Require a clean Free ledger for the current UTC day and fail closed
+// if another fixture has already written to it.
+$existingEvents = (int) $wpdb->get_var($wpdb->prepare(
+    "SELECT COUNT(*) FROM {$eventsTable} WHERE plan=%s AND period_key=%s",
+    'free',
+    $period
+));
+$existingBalance = (int) $wpdb->get_var($wpdb->prepare(
+    "SELECT COUNT(*) FROM {$quotaTable} WHERE plan=%s AND period_key=%s",
+    'free',
+    $period
+));
 if ($wpdb->last_error !== '') {
-    throw new RuntimeException('Unable to reset disposable Free quota fixture: ' . $wpdb->last_error);
+    throw new RuntimeException('Unable to inspect disposable Free quota fixture: ' . $wpdb->last_error);
 }
+$assert($existingEvents === 0 && $existingBalance === 0, 'disposable fixture must start with an empty Free ledger');
 
 try {
     update_option('oai_plan', 'businesspro', false); // stale paid value must not override Local Owner Free.
