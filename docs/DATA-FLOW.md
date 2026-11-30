@@ -163,7 +163,7 @@ Native plugin deactivation:
 - disables autonomous AI/Test modes;
 - does not erase identities, credentials, operation history or audit evidence.
 
-The current release candidate has no automatic destructive uninstall/data-erasure routine. See `docs/DATA-RETENTION.md`.
+By default, uninstall preserves Native data. The dashboard offers an explicit, off-by-default per-site administrator opt-in to delete a reviewed allowlist of Native-owned tables, options and transients during uninstall. This does not delete WordPress content, Cloud account records or Cloud request/audit evidence. See `docs/DATA-RETENTION.md`.
 
 A final public Privacy Policy must define:
 - legal basis/purpose;
