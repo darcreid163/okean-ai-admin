@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php: ['8.2', '8.3', '8.4']
+        php: ['8.2', '8.3', '8.4', '8.5']
     steps:
       - uses: actions/checkout@v4
       - name: Require tag to match Native source version
@@ -95,23 +95,33 @@ jobs:
       matrix:
         include:
           - profile: pinned-compat
+            php: '8.3'
             image_editor: WP_Image_Editor_GD
             wp: '7.0.6'
             elementor: '4.3.3'
             woo: '11.1.2'
             hpos: '0'
           - profile: latest-compat
+            php: '8.3'
             image_editor: WP_Image_Editor_Imagick
             wp: latest
             elementor: latest
             woo: latest
             hpos: '0'
           - profile: hpos-11.3
+            php: '8.3'
             image_editor: WP_Image_Editor_GD
             wp: latest
             elementor: latest
             woo: '11.3.0'
             hpos: '1'
+          - profile: php85-latest
+            php: '8.5'
+            image_editor: WP_Image_Editor_Imagick
+            wp: latest
+            elementor: latest
+            woo: latest
+            hpos: '0'
     services:
       mysql:
         image: mysql:8.0
@@ -128,7 +138,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.3'
+          php-version: ${{ matrix.php }}
           extensions: mysqli, pdo_mysql, curl, sodium, gd, imagick
           coverage: none
       - name: Real WordPress + Elementor, WooCommerce and Gutenberg acceptance
@@ -169,7 +179,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        wp: ['7.0.6', latest]
+        include:
+          - wp: '7.0.6'
+            php: '8.3'
+          - wp: latest
+            php: '8.3'
+          - wp: latest
+            php: '8.5'
     services:
       mysql:
         image: mysql:8.0
@@ -186,7 +202,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.3'
+          php-version: ${{ matrix.php }}
           extensions: mysqli, pdo_mysql, curl, sodium, gd, imagick
           coverage: none
       - uses: actions/download-artifact@v4
