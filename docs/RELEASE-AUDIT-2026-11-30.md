@@ -1,11 +1,11 @@
 # WP AI Admin — consolidated Beta release audit
 
 **Audit date:** 30 November 2026  
-**Status:** INTEGRATED EXACT-HEAD CI PASS / MANUAL BETA ACCEPTANCE PENDING  
+**Status:** INTEGRATED EXACT-HEAD CI PASS / AUTOMATED TENANT, HPOS, RATE-LIMIT, UNINSTALL AND ARTIFACT GATES PASS / EXTERNAL ACCEPTANCE PENDING  
 **Canonical development repository:** `darcreid163/okean-ai-admin`  
 **Canonical integration candidate:** PR [#253](https://github.com/darcreid163/okean-ai-admin/pull/253)  
 **Candidate branch:** `codex/robokassa-paid-entitlements-reconciled`  
-**Current integrated candidate HEAD:** `a5cc9e2816d170c9e96f89ebdfbf45e209170305`  
+**Current integrated candidate HEAD:** `b39eea758de3c87bc330325d011e3d0713563df1`  
 **Main base:** `32fa28ca2edb3e66dbdc2c24fde09fe36e49237f`
 
 > This is the current consolidated audit snapshot. It supersedes the release-status conclusions in earlier dated snapshots, but does not erase their historical evidence. Re-run checks before treating any SHA or CI result as current after the candidate changes.
@@ -160,11 +160,11 @@ PR [#254](https://github.com/darcreid163/okean-ai-admin/pull/254) contains only 
 No independent GitHub review approvals or inline review threads were recorded on PRs #255–#260 before integration. The repository owner explicitly authorized integration into the candidate branch. This authorization is not represented as an independent security review.
 
 **Exact integrated candidate CI — PASS on one SHA:**
-- Native validation [46368691786](https://github.com/darcreid163/okean-ai-admin/actions/runs/46368691786): SUCCESS. PHP 8.2/8.3/8.4/8.5, pinned/latest WordPress smoke, HPOS 11.3 smoke, artifact build and install on PHP 8.5 all passed. Release publication was skipped by PR policy.
-- Cloud Core validation [46368691702](https://github.com/darcreid163/okean-ai-admin/actions/runs/46368691702): SUCCESS. Contracts on PHP 8.2/8.3/8.4/8.5, browser contracts, Cloud artifact and WordPress upgrade/restore on PHP 8.3/8.5 passed.
-- Secret History Scan [46368691718](https://github.com/darcreid163/okean-ai-admin/actions/runs/46368691718): SUCCESS. Full fetched Git refs/history and working tree scanned.
+- Native validation [46371089193](https://github.com/darcreid163/okean-ai-admin/actions/runs/46371089193): SUCCESS. PHP 8.2/8.3/8.4/8.5, pinned/latest WordPress smoke, HPOS 11.3 smoke, artifact build and install on PHP 8.5 all passed. Release publication was skipped by PR policy.
+- Cloud Core validation [46371089200](https://github.com/darcreid163/okean-ai-admin/actions/runs/46371089200): SUCCESS. Contracts on PHP 8.2/8.3/8.4/8.5, browser contracts, Cloud artifact and WordPress upgrade/restore on PHP 8.3/8.5 passed.
+- Secret History Scan [46371089182](https://github.com/darcreid163/okean-ai-admin/actions/runs/46371089182): SUCCESS. Full fetched Git refs/history and working tree scanned.
 
-All three runs target exact SHA `a5cc9e2816d170c9e96f89ebdfbf45e209170305`. This closes BETA-01 and the integrated PHP 8.5 gate BETA-08. It does not replace manual Beta acceptance. Keep PR #253 Draft and do not merge it into `main` until remaining P0 gates and independent review are complete.
+All three runs target exact SHA `b39eea758de3c87bc330325d011e3d0713563df1`. This closes BETA-01 and the integrated PHP 8.5 gate BETA-08. The same SHA also includes a new MCP dispatcher regression proving the configured AI Lifecycle Control setting reaches both `operation.approve` and `operation.apply`; the test checks persisted approved/applied states and cleanup of the temporary authorization context. This is code-level regression evidence, not a live staging acceptance. Keep PR #253 Draft and do not merge it into `main` until remaining external acceptance and independent review are complete.
 
 ## 6. Release blockers and acceptance evidence
 
@@ -172,14 +172,14 @@ A gate is closed only when its evidence is attached to the canonical tracker and
 
 | ID | Priority | Gate | PASS criteria | Current state |
 |---|---|---|---|---|
-| BETA-01 | P0 | Final integrated exact-head qualification | Follow-ups #255, #256, #257, #259, #260 and audit #258 integrated; Native + Cloud + Secret Scan all pass on the same exact SHA | PASS — `a5cc9e2816d170c9e96f89ebdfbf45e209170305`; runs 46368691786 / 46368691702 / 46368691718 |
+| BETA-01 | P0 | Final integrated exact-head qualification | Follow-ups #255, #256, #257, #259, #260 and audit #258 integrated; Native + Cloud + Secret Scan all pass on the same exact SHA | PASS — `b39eea758de3c87bc330325d011e3d0713563df1`; runs 46371089193 / 46371089200 / 46371089182 |
 | BETA-02 | P0 paid / P1 closed beta | Robokassa checkout-to-licence E2E ([#203](https://github.com/darcreid163/okean-ai-admin/issues/203)) | Disposable WooCommerce HPOS shop, Test Mode checkout, valid signed ResultURL, invalid signature/amount rejection, duplicate/delayed callback idempotency, one-time reveal/replay denial, registered email, retry, Native activation, full/partial refunds and concurrency | OPEN; CI uses test doubles, not real gateway/browser/email |
-| BETA-03 | P0 | Two-owner tenant/site isolation | Two independently owned accounts; negative cross-owner/site access, forged IDs, selected-site enforcement, revoke/replay denial and no cross-tenant quota/side effects | OPEN |
+| BETA-03 | P0 | Two-owner tenant/site isolation | Two independently owned accounts; negative cross-owner/site access, forged IDs, selected-site enforcement, revoke/replay denial and no cross-tenant quota/side effects | PASS — 32 cross-account isolation assertions on SQLite and MySQL in Cloud exact-head workflow 46371089200; independent alpha/beta/gamma owners, site/token scopes, gateway denial before upstream call, idempotency, quota/ledger isolation, revocation and disconnect |
 | BETA-04 | P0 | External OAuth expiry/reconnect ([#92](https://github.com/darcreid163/okean-ai-admin/issues/92)) | Clean external ChatGPT client; wait for actual access-token expiry; prove safe reconnect/renewal behavior, unchanged scopes/site selection, revocation and replay denial; no token values in evidence | OPEN |
 | BETA-05 | P0 | Staging operation lifecycle and restore | Disposable staging backup; Read → Sandbox → Diff → Approval → Apply → Verify → Receipt/Proof → Rollback → Verify; restore backup and verify site identity, grants, operation ledger and quota. Test default human approval and explicitly enabled automatic/Test Automation approval: setting must reach approve/apply, remain session/site scoped, and reject invalid, expired or replayed approval | OPEN |
-| BETA-06 | P0 | Final release artifacts | Exact approved SHA; Native-only ZIP and separate Cloud package; checksums/provenance; secret scan; dependency/license notices; clean install, upgrade and boot of exact artifacts | OPEN |
+| BETA-06 | P0 | Final release artifacts | Exact approved SHA; Native-only ZIP and separate Cloud package; checksums/provenance; secret scan; dependency/license notices; clean install, upgrade and boot of exact artifacts | PASS — exact SHA `b39eea758de3c87bc330325d011e3d0713563df1`; Native ZIP artifact 15353998549 (SHA-256 `9beef4473739bcbf1b45d19f13d71366007000ef2eba204aba9db492aa492715`), Cloud ZIP artifact 15354686153 (SHA-256 `3ba0cc7c86ccd104952f8c6d4ec74923499ebde1076950d2d4db5d2dd36ee68e`); internal package checksums/ZIP integrity passed, Native exact-package install/boot on WP 7.0.6/latest + PHP 8.3/8.5 passed, Cloud artifact source-file hashes + checksum + ZIP integrity passed, upgrade/restore passed |
 | BETA-07 | P0 | Product/legal release review | Terms, Privacy, data retention/deletion, hosting/subprocessor disclosure, refund policy, support/security contact, IP ownership, third-party notices, WordPress.org contributor identity/readme validation if submitting there | OPEN |
-| BETA-08 | P1 | PHP 8.5 compatibility | Native and Cloud test matrix on PHP 8.5 matching observed live hosts; no warnings/fatals; install/upgrade and critical lifecycle smoke | PASS — exact integrated SHA `a5cc9e2816d170c9e96f89ebdfbf45e209170305`; Native and Cloud runs 46368691786 / 46368691702 |
+| BETA-08 | P1 | PHP 8.5 compatibility | Native and Cloud test matrix on PHP 8.5 matching observed live hosts; no warnings/fatals; install/upgrade and critical lifecycle smoke | PASS — exact integrated SHA `b39eea758de3c87bc330325d011e3d0713563df1`; Native and Cloud runs 46371089193 / 46371089200 |
 | BETA-09 | Conditional | Windows file replacement ([#233](https://github.com/darcreid163/okean-ai-admin/issues/233)) | Dedicated Windows replacement/failure tests only if Windows hosting is included in the supported deployment promise | DEFERRED; fail-closed behavior remains required |
 
 ### Additional code-review finding — partial-refund key reveal
@@ -227,7 +227,7 @@ Do not reopen deferred scope during release freeze without a reproducible Beta b
 ## 11. Execution order
 
 1. **Documentation and PR reconciliation:** DONE — #258 is integrated; #254 is closed as superseded; this audit is the current release authority.
-2. **Integrated code candidate and exact-head CI:** DONE — #255, #256, #257, #259 and #260 are integrated into #253; Native, Cloud and Secret History Scan all PASS on exact SHA `a5cc9e2816d170c9e96f89ebdfbf45e209170305`.
+2. **Integrated code candidate and exact-head CI:** DONE — #255, #256, #257, #259 and #260 are integrated into #253; Native, Cloud and Secret History Scan all PASS on exact SHA `b39eea758de3c87bc330325d011e3d0713563df1`.
 3. **Manual security acceptance:** two-owner tenant isolation and external OAuth expiry/reconnect.
 4. **Staging acceptance:** complete supported write-family lifecycle, backup/restore and quota/ledger checks.
 5. **Robokassa acceptance:** complete disposable-shop Test Mode E2E before paid self-service.
@@ -247,4 +247,4 @@ WP AI Admin may be marked **Beta Ready** only when:
 - legal/product documentation matches the shipped functionality;
 - the owner has explicitly approved the release mode.
 
-Until then the correct status is **GREEN INTEGRATED CI / MANUAL BETA ACCEPTANCE INCOMPLETE**.
+Until then the correct status is **GREEN INTEGRATED CI / AUTOMATED SECURITY AND ARTIFACT GATES PASS / EXTERNAL BETA ACCEPTANCE INCOMPLETE**.
