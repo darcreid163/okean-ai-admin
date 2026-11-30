@@ -231,6 +231,11 @@ final class WooCommercePayments {
             ->getTimestamp();
     }
 
+    /** A partial refund keeps the paid entitlement and its unused one-time reveal valid. */
+    public static function canRevealForPaymentStatus(string $status): bool {
+        return in_array($status, ['settled', 'partially_refunded'], true);
+    }
+
     public static function settle(Store $store, array $policy, \WC_Order $order, Vault $vault): array {
         if (!$order->is_paid()) throw new Fault('payment_not_confirmed',409);
         if ((string)$order->get_currency()!=='RUB') throw new Fault('payment_currency_mismatch',409);
