@@ -5,7 +5,7 @@
 **Canonical development repository:** `darcreid163/okean-ai-admin`  
 **Canonical integration candidate:** PR [#253](https://github.com/darcreid163/okean-ai-admin/pull/253)  
 **Candidate branch:** `codex/robokassa-paid-entitlements-reconciled`  
-**Integrated candidate HEAD after PR #255–#260 and #258:** `86cb8c10397b9f255c5b29a010f1cdddb5224551`  
+**Integrated candidate HEAD after PR #255–#260 and #258:** `66bf16e70b75b4a57fa8398a33ede2355c7fe818`  
 **Main base:** `32fa28ca2edb3e66dbdc2c24fde09fe36e49237f`
 
 > This is the current consolidated audit snapshot. It supersedes the release-status conclusions in earlier dated snapshots, but does not erase their historical evidence. Re-run checks before treating any SHA or CI result as current after the candidate changes.
@@ -30,7 +30,7 @@ No merge into main, tag, publication, production deployment, payment enablement,
 
 ### Candidate reconciliation
 
-GitHub comparison after integration reports PR #253 as **44 commits ahead / 0 behind** `main`. PR #253 remains OPEN and Draft; its current candidate HEAD is `86cb8c10397b9f255c5b29a010f1cdddb5224551`. The approved follow-up PRs were squash-merged into this branch; `main` was not changed.
+GitHub comparison after integration reports PR #253 as **47 commits ahead / 0 behind** `main`. PR #253 remains OPEN and Draft; its current candidate HEAD is `86cb8c10397b9f255c5b29a010f1cdddb5224551`. The approved follow-up PRs were squash-merged into this branch; `main` was not changed.
 
 The current candidate is not the same as the installed production files merely because the version strings match. Installed file hashes have not been compared with the candidate artifacts.
 
