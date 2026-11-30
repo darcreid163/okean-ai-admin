@@ -2,7 +2,7 @@
 
 **Status:** working publication checklist, 30 November 2026. Not an approval or a statement that the candidate is ready to submit.
 
-**Current candidate control:** PR #253 is OPEN/Draft/unmerged. The executable candidate SHA is `59229a7d6454a01bbf2f51ef8c523a16a82ad86e`; exact-head CI is pending. The branch is diverged and 6 commits behind `main` and GitHub reports `mergeable:false`. The six commits on `main` are WordPress.org documentation-preparation changes. File-by-file review found three missing drafts, now restored to this branch; overlapping publication-plan/readme files were compared and the newer candidate versions retained. This content reconciliation does not resolve Git ancestry or `mergeable:false`. See [the 30 November Release Audit](RELEASE-AUDIT-2026-11-30.md). The canonical development repository is currently **PUBLIC**; treat its contents as disclosed.
+**Current candidate control:** PR #253 is OPEN/Draft/unmerged. The executable candidate SHA is `59229a7d6454a01bbf2f51ef8c523a16a82ad86e`; exact-head CI is pending. The branch is diverged and 6 commits behind `main` and GitHub reports `mergeable:false`. The six commits on `main` were WordPress.org documentation-preparation changes. File-by-file review restored three missing drafts and reconciled overlapping publication-plan/readme files. They were integrated into the candidate branch with merge commit `0c7884777c1149f8eb35055ab7f90b2383c3f791`; GitHub compare reports 0 behind and `mergeable:true`. PR #253 remains Draft/open/unmerged. See [the 30 November Release Audit](RELEASE-AUDIT-2026-11-30.md). The canonical development repository is currently **PUBLIC**; treat its contents as disclosed.
 
 
 ## 1. Publication target and repository boundaries
@@ -122,7 +122,7 @@ The six documentation-only commits on `main` were inspected against the candidat
 - `docs/WORDPRESS-ORG-README-DRAFT.txt` exists in both branches. The candidate version is retained because it targets Native 2.1.18 and includes the current Cloud consent, data/retention, OAuth, safety, Local Owner and uninstall disclosures. Its placeholders and factual claims still require final validation against the exact ZIP and operator configuration.
 - Root `README.md` was deliberately kept candidate-specific and refreshed; it is not overwritten with the short main-branch link-only change.
 
-This is a content-level reconciliation only. The PR branch still has six commits behind `main`; no merge commit or ancestry synchronization has been created. Re-run GitHub compare and mergeability after a reviewed Git merge/rebase becomes available. No force-push, merge into `main`, tag, SVN submission or deployment was performed.
+The content and Git ancestry reconciliation are complete for these six documentation commits. The merge was performed only from `main` into the candidate feature branch; PR #253 was not merged into `main`. No force-push, tag, SVN submission or deployment was performed.
 
 
 ## 9. Consolidation note — avoid duplicate publication documents
