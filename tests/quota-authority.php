@@ -42,8 +42,8 @@ require dirname(__DIR__) . '/includes/class-oai-gateway-pairing.php';
 require dirname(__DIR__) . '/includes/class-oai-quota.php';
 
 function check($condition, $message) {
-    if (!$condition) { fwrite(STDERR, "FAIL: {$message}\\n"); exit(1); }
-    echo "PASS: {$message}\\n";
+    if (!$condition) { fwrite(STDERR, "FAIL: {$message}\n"); exit(1); }
+    echo "PASS: {$message}\n";
 }
 
 $reset = static function () {
@@ -75,4 +75,4 @@ check(!OAI_Gateway_Pairing::is_connected(), 'site without credentials is not mar
 check(!OAI_Quota::is_engineering_access(), 'removing Cloud pairing never restores unlimited Local Owner access');
 check(OAI_Quota::current_plan() === 'free', 'unpaired Local Owner remains on Free after Cloud disconnect');
 
-echo "All quota authority regression tests passed.\\n";
+echo "All quota authority regression tests passed.\n";
