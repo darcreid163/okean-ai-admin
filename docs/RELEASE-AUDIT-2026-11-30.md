@@ -98,6 +98,7 @@ The following five PRs were OPEN at the time of the audit:
 | [#255](https://github.com/darcreid163/okean-ai-admin/pull/255) | OAuth discovery metadata aligned with no refresh grants / no `offline_access` | Draft; exact code SHA `4eb1a00e...`: Native PASS, Cloud PASS, Secret Scan PASS |
 | [#256](https://github.com/darcreid163/okean-ai-admin/pull/256) | Nested secret redaction for Native reads and operation evidence | Draft; exact code SHA `8457e1fb...`: Native PASS, Cloud PASS, Secret Scan PASS |
 | [#257](https://github.com/darcreid163/okean-ai-admin/pull/257) | Prevent licence email dispatch racing a full refund | Draft; exact code SHA `741f8e52...`: Native PASS, Cloud PASS, Secret Scan PASS |
+| [#259](https://github.com/darcreid163/okean-ai-admin/pull/259) | Keep the unused one-time licence reveal available after a partial refund | Draft; targeted fix prepared; exact-head CI pending |
 
 Workflow evidence:
 
@@ -125,6 +126,10 @@ A gate is closed only when its evidence is attached to the canonical tracker and
 | BETA-07 | P0 | Product/legal release review | Terms, Privacy, data retention/deletion, hosting/subprocessor disclosure, refund policy, support/security contact, IP ownership, third-party notices, WordPress.org contributor identity/readme validation if submitting there | OPEN |
 | BETA-08 | P1 | PHP 8.5 compatibility | Native and Cloud test matrix on PHP 8.5 matching observed live hosts; no warnings/fatals; install/upgrade and critical lifecycle smoke | OPEN |
 | BETA-09 | Conditional | Windows file replacement ([#233](https://github.com/darcreid163/okean-ai-admin/issues/233)) | Dedicated Windows replacement/failure tests only if Windows hosting is included in the supported deployment promise | DEFERRED; fail-closed behavior remains required |
+
+### Additional code-review finding — partial-refund key reveal
+
+The candidate's refund ledger changes a payment status to `partially_refunded` while preserving the entitlement, but the one-time reveal endpoint originally accepted only `settled`. This could block an unused key reveal after a partial refund. Targeted fix and status-contract test are in Draft PR [#259](https://github.com/darcreid163/okean-ai-admin/pull/259). It is not accepted until exact-head Native, Cloud and Secret Scan pass, review is complete, and the fix is included in the final integrated SHA.
 
 ### Required operation families
 
