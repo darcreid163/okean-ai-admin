@@ -68,6 +68,18 @@
 - Native deactivation disables AI Lifecycle Control and Test Automation but preserves identities and operation/audit evidence.
 - Cloud suspension revokes access and active site credentials but retains some request ledger, audit and balance evidence. Permanent deletion workflow remains to be finalized.
 
+## Additional source-level finding — plan/quota separation
+
+The current Native source has one common feature set across public entitlements: OAI_Entitlements::features() returns the full feature list and OAI_Entitlements::can() does not hide features by plan. This is positive evidence against feature-level trialware.
+
+However, the local unpaired path needs an explicit product decision and regression evidence before publishing plan/price claims:
+- A fresh Native OAuth administrator-consent flow can activate a signed Local Owner licence with the full feature set.
+- OAI_Quota::is_engineering_access() bypasses local metering for a valid Local Owner licence while the site is not Cloud-paired.
+- The Native fallback OAI_Quota::PLANS currently declares Free at 100/day and contains Daily 500, Pro 2,000 and PRO+ 5,000, but does not contain the Cloud catalogue's PRO++ plan.
+- The Cloud catalogue wp-ai-admin-cloud/config/plans.json declares Free 50/day, Daily 500/day, Pro 2,000/day, PRO+ 5,000/day and PRO++ 10,000/day.
+
+This may be an intentional distinction between local standalone use and centrally metered Cloud service, but it must be made explicit. Do not describe the Cloud quotas as limits on standalone Local Owner use. Before publication, confirm whether unlimited local-owner use is an intended free local mode, whether the fallback local quota table is obsolete, and whether user-facing quota displays can show a misleading 100/day value. Do not silently change quota semantics during the documentation task.
+
 ## Do not claim
 
 Do not claim WordPress.org approval, GDPR compliance, zero retention, complete data erasure on uninstall, no data processing by Cloud, complete rollback for every operation, production-ready paid checkout, or independent security certification unless separately proven and approved.
