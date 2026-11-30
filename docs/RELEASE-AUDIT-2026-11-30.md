@@ -88,6 +88,12 @@ This was a bounded read-only connectivity check, not the previously requested se
 
 The PR #253 candidate's `wp-ai-admin-cloud/config/plans.json` declares these prices and quotas, UTC daily accounting, Robokassa, and automatic renewal/debits disabled. Its product map includes the WooCommerce product IDs and SKUs. These are source-candidate facts; live product mapping and checkout behavior must still be rechecked in the disposable test shop.
 
+### Robokassa adapter source compatibility check
+
+The official Robokassa WooCommerce 1.9.2 source was checked read-only in `robokassa/cms-wordpress`. Its `wp_robokassa.php` defines the exact helper functions used by the candidate preflight: `robokassa_payment_get_callback_password()`, `robokassa_payment_is_valid_callback_signature()` and `robokassa_payment_is_result_url2_request()`. The official handler registers `parse_request` and processes classic ResultURL through `ClassicResultNotification`; its successful path calls WooCommerce `payment_complete()`. The candidate preflight uses Password #2, skips ResultUrl2 JSON/JWS requests, verifies the official callback signature and compares signed `OutSum` with the immutable order total before the official handler runs.
+
+References: [official Robokassa plugin source](https://github.com/robokassa/cms-wordpress/blob/master/wp_robokassa.php), [official plugin README](https://github.com/robokassa/cms-wordpress/blob/master/README.md), [Robokassa ResultURL documentation](https://docs.robokassa.ru/ru/notifications-and-redirects). This source-level compatibility check reduces uncertainty but does not replace the real Test Mode callback E2E in BETA-02.
+
 ### Candidate WooCommerce product map
 
 | Plan / term | Product ID | SKU | Price RUB | Site limit |
