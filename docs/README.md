@@ -24,6 +24,17 @@ This directory contains current operating documents and dated historical evidenc
 
 PRs #255, #256, #257, #258, #259 and #260 have been squash-merged into the PR #253 integration branch. PR #254 is superseded and should not be merged. PR #253 remains Draft/open and has not been merged into main. Native, Cloud Core and Secret History Scan all passed on exact executable-code SHA `1681bedf19194a01936a806350306b1b1464ea1b`. Automated tenant isolation, full scoped Test Automation lifecycle/restore, PHP 8.5 and exact package artifact/install gates are closed. External Robokassa Test Mode E2E, actual ChatGPT OAuth expiry/reconnect, independent security review and legal/product publication remain open. The public Privacy Policy and Refund Policy pages are draft/sample templates and no published Terms of Service page was found in the read-only 30 Nov review; owner/legal review and publication are launch blockers. See the current audit for run IDs and remaining evidence.
 
+## WordPress.org publication and legal documentation
+
+- [WordPress.org publication plan](WORDPRESS-ORG-PUBLICATION-PLAN.md) — Native-only package boundaries, directory requirements, review risks and submission sequence.
+- [WordPress.org readme draft](WORDPRESS-ORG-README-DRAFT.txt) — listing copy and external-service/data disclosures; placeholders must be completed.
+- [English user guide draft](USER-GUIDE-EN-DRAFT.md) — install, site pairing, OAuth, safe operations, troubleshooting and deletion limitations.
+- [Privacy Policy draft](PRIVACY-POLICY-DRAFT-EN.md) — technical data flows, sealed idempotency responses, recipients, retention and legal placeholders.
+- [Terms of Service draft](TERMS-OF-SERVICE-DRAFT-EN.md) — hosted service terms, quotas, payments, refunds and consumer-law placeholders.
+- [Legal and licensing review](LEGAL-AND-LICENSING-REVIEW.md) — GPL inventory, WordPress.org policy, privacy, payments, security and support checklist.
+
+**Publication warning:** these are internal drafts. Do not publish or submit them while placeholders remain or before owner/legal approval. The WordPress.org readme must be finalized from the exact Native release ZIP and validated with the official validator.
+
 ## Historical evidence
 
 - [Release Control — 18 November 2026](RELEASE-CONTROL-2026-11-18.md) — historical snapshot for PR #232; superseded by the 30 November audit.
