@@ -74,3 +74,15 @@ OAuth/site/tenant, квот, повторов и неопределённых и
 слиянием. Кандидат 0.3.13-dev не получает статус production из-за зелёного CI.
 Платежи, миграция тарифов, публикация релиза и установка требуют отдельного
 разрешения. Исторический SHA-манифест Cloud 0.3.11 сохраняется без изменения.
+
+
+## WordPress.org publication documentation (30 November 2026)
+
+The initial WordPress.org preparation pack is being drafted separately from release qualification:
+
+- [Publication plan and submission gates](docs/WORDPRESS-ORG-PUBLICATION-PLAN.md)
+- [Russian user guide draft](docs/USER-DOCUMENTATION-DRAFT-RU.md)
+- [Privacy and data disclosure audit draft](docs/PRIVACY-AND-DATA-DISCLOSURE-DRAFT.md)
+- [Legal and licensing compliance checklist](docs/LEGAL-COMPLIANCE-CHECKLIST.md)
+
+These are working drafts, not final legal policies or proof of WordPress.org compliance. The Native release ZIP, actual network/data flows, dependency licenses and operator details must be audited before submission.
