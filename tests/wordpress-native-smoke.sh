@@ -33,6 +33,9 @@ wp_test eval '$r=OAI_Platform::self_test(); if(!is_array($r)||($r["failed"]??-1)
 OAI_DISPOSABLE_WP_TEST=1 wp_test eval-file "$GITHUB_WORKSPACE/tests/wordpress-oauth-no-refresh.php"
 # Exercise the durable administrator principal across MCP pairing identity rotation in real WordPress.
 OAI_DISPOSABLE_WP_TEST=1 wp_test eval-file "$GITHUB_WORKSPACE/tests/wordpress-lifecycle-principal.php"
+# Test Automation is the narrower authority when both lifecycle settings are
+# enabled; prove tagged apply/rollback and fail-closed expiry in real WordPress.
+OAI_DISPOSABLE_WP_TEST=1 wp_test eval-file "$GITHUB_WORKSPACE/tests/wordpress-test-automation-lifecycle.php"
 
 # Register the disposable Ability before the compatibility test; WordPress
 # freezes the registry after wp_abilities_api_init.
