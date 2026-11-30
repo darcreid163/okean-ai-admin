@@ -8,7 +8,7 @@ Current candidate (unreleased):
 - WP AI Admin native: **2.1.18** (DB schema 25; build `2.1.18-native-rate-limit-hpos-v1-20261117`)
 - WP AI Admin Cloud Core: **0.3.13-dev** (Gateway schema 4, derived from the recovered 0.3.11 baseline)
 
-This candidate is not an approved production release. The active Draft integration is PR [#253](https://github.com/darcreid163/okean-ai-admin/pull/253), branch `codex/robokassa-paid-entitlements-reconciled`, based on `main`. The current integrated candidate HEAD is `66bf16e70b75b4a57fa8398a33ede2355c7fe818` (47 commits ahead / 0 behind main). PR #232 and the CI evidence recorded for it are historical and are not the current release authority.
+This candidate is not an approved production release. The active Draft integration is PR [#253](https://github.com/darcreid163/okean-ai-admin/pull/253), branch `codex/robokassa-paid-entitlements-reconciled`, based on `main`. The integrated code candidate HEAD after the follow-up merges was `86cb8c10397b9f255c5b29a010f1cdddb5224551` (44 commits ahead / 0 behind main); subsequent commits reconcile audit-only documentation. PR #232 and the CI evidence recorded for it are historical and are not the current release authority.
 
 The active PR consolidates the approved daily tariff catalogue, Robokassa settlement and refund lifecycle, licence issuance/delivery, reconciliation, HPOS compatibility, OAuth refresh-grant restrictions and deterministic Native packaging. The implementation is present, but the real disposable-shop payment/email/activation E2E and other manual release gates below remain outstanding. Automated test doubles do not establish live gateway qualification.
 
