@@ -6,7 +6,10 @@
 **Canonical integration candidate:** PR [#253](https://github.com/darcreid163/okean-ai-admin/pull/253)  
 **Candidate branch:** `codex/robokassa-paid-entitlements-reconciled`  
 **Last fully qualified executable-code SHA:** `1681bedf19194a01936a806350306b1b1464ea1b`. The subsequent documentation-only HEAD `a00d3f6fc949e888f64aabde72574924d0bb10e6` separately passed Native, Cloud Core and Secret History Scan. The latest executable-code candidate SHA is `59229a7d6454a01bbf2f51ef8c523a16a82ad86e`; it includes the Local Owner Free 50/day enforcement, UTC daily accounting, five-tier fallback catalogue, dashboard corrections and a real WordPress/MySQL 50/51 acceptance test wired into Native smoke. A subsequent audit-only documentation commit updates this release record without changing packaged runtime code. The latest test-fixture changes make the acceptance test fail closed if a Free ledger already exists, rather than deleting pre-existing quota rows, and assert HTTP 429 for the 51st billable action. No workflow runs or commit statuses have been returned for this exact HEAD; Native, Cloud Core and Secret History Scan qualification remains pending. See [PR #253](https://github.com/darcreid163/okean-ai-admin/pull/253).  
-**Main base:** `32fa28ca2edb3e66dbdc2c24fde09fe36e49237f`
+**Merge base:** `32fa28ca2edb3e66dbdc2c24fde09fe36e49237f`  
+**Latest observed main HEAD:** `a06c68e52ad17f52bb16902e2f75211500a30163`  
+**Current PR branch HEAD:** `f1465deb2eeeb4b327a55eea297ae6b238210b85` (audit/documentation-only follow-up; verify the branch ref again before release).  
+**Current comparison:** 157 commits ahead / 6 behind; GitHub reports `mergeable: false`.
 
 > This is the current consolidated audit snapshot. It supersedes the release-status conclusions in earlier dated snapshots, but does not erase their historical evidence. Re-run checks before treating any SHA or CI result as current after the candidate changes.
 
@@ -30,7 +33,7 @@ No merge into main, tag, publication, production deployment, payment enablement,
 
 ### Candidate reconciliation
 
-At the code-integration point, PR #253 was **44 commits ahead / 0 behind** `main`. The follow-up PRs were squash-merged into this branch; `main` was not changed. Subsequent commits update this audit, the documentation index and SECURITY.md only. PR #253 remains OPEN and Draft.
+PR #253 remains OPEN and Draft. The follow-up PRs #255–#260 were integrated into the candidate branch, not into `main`. Current comparison against `main` is **157 commits ahead / 6 behind**, with `mergeable: false`; merge base is `32fa28ca2edb3e66dbdc2c24fde09fe36e49237f` and observed `main` HEAD is `a06c68e52ad17f52bb16902e2f75211500a30163`. The six commits on `main` after the merge base are WordPress.org preparation/documentation commits. They overlap with candidate-branch README/publication documents, and those versions differ. The divergence has been audited and documented but **not reconciled**. Do not claim synchronization is complete. No force-push, PR-to-main merge, tag or deployment was performed.
 
 The current candidate is not the same as the installed production files merely because the version strings match. Installed file hashes have not been compared with the candidate artifacts.
 
@@ -226,7 +229,7 @@ Do not reopen deferred scope during release freeze without a reproducible Beta b
 
 ## 11. Execution order
 
-1. **Documentation and PR reconciliation:** DONE — #258 is integrated; #254 is closed as superseded; this audit is the current release authority.
+1. **Documentation and PR reconciliation:** PARTIAL — #258 is integrated and #254 is superseded; current docs are being aligned to the latest candidate. The six-doc-commit main-branch divergence remains unresolved (157 ahead / 6 behind; `mergeable:false`).
 2. **Integrated code candidate and prior exact-head CI baseline:** BASELINE PASS — #255, #256, #257, #259 and #260 are integrated into #253; executable-code SHA `1681bedf19194a01936a806350306b1b1464ea1b` passed Native, Cloud and Secret History Scan (46377171704 / 46377171679 / 46377171699). Subsequent changes include Local Owner quota runtime enforcement and its real WordPress acceptance test; those changes remain unqualified until the current exact HEAD passes.
 3. **Manual security acceptance:** two-owner tenant isolation and external OAuth expiry/reconnect.
 4. **Staging acceptance:** complete supported write-family lifecycle, backup/restore and quota/ledger checks.
@@ -247,7 +250,7 @@ WP AI Admin may be marked **Beta Ready** only when:
 - legal/product documentation matches the shipped functionality;
 - the owner has explicitly approved the release mode.
 
-Until then the correct status is **GREEN EXACT-HEAD CI / AUTOMATED TENANT, TEST-AUTOMATION LIFECYCLE, RESTORE AND ARTIFACT GATES PASS / EXTERNAL BETA ACCEPTANCE INCOMPLETE**.
+Until then the correct status is **PRIOR INTEGRATED BASELINE CI PASS / LATEST LOCAL-OWNER QUOTA CANDIDATE NOT YET EXACT-HEAD QUALIFIED / EXTERNAL BETA ACCEPTANCE AND BRANCH RECONCILIATION INCOMPLETE**.
 
 
 ## 13. WordPress.org publication and legal documentation — 30 November 2026
@@ -269,7 +272,7 @@ The retention note now states that uninstall/deactivation does not erase Cloud d
 
 - Executable code SHA `1681bedf19194a01936a806350306b1b1464ea1b`: Native [46377171704](https://github.com/darcreid163/okean-ai-admin/actions/runs/46377171704), Cloud Core [46377171679](https://github.com/darcreid163/okean-ai-admin/actions/runs/46377171679) and Secret History Scan [46377171699](https://github.com/darcreid163/okean-ai-admin/actions/runs/46377171699) all SUCCESS.
 - Documentation-only HEAD `a00d3f6fc949e888f64aabde72574924d0bb10e6`: Native [46377958036](https://github.com/darcreid163/okean-ai-admin/actions/runs/46377958036), Cloud Core [46377958758](https://github.com/darcreid163/okean-ai-admin/actions/runs/46377958758) and Secret History Scan [46377958104](https://github.com/darcreid163/okean-ai-admin/actions/runs/46377958104) all SUCCESS.
-- The current candidate contains executable Local Owner quota enforcement and a new WordPress/MySQL 50/51 acceptance test; exact-head Native, Cloud Core and Secret History Scan confirmation is still pending.
+- The latest executable candidate SHA `59229a7d6454a01bbf2f51ef8c523a16a82ad86e` contains Local Owner quota enforcement and a WordPress/MySQL 50/51 acceptance test. Its fixture now fails closed when a Free ledger already exists and asserts that action 51 returns `oai_quota_exceeded` with HTTP status 429 before the callback runs. Exact-head Native, Cloud Core and Secret History Scan confirmation is still pending; no workflow run or commit status was returned for this SHA.
 - External Robokassa Test Mode E2E, actual ChatGPT expiry/reconnect, independent security review and owner/legal publication approval remain open.
 
 No main merge, release tag, SVN submission, publication, production deployment, payment enablement or customer-data mutation is authorized by this documentation update.
