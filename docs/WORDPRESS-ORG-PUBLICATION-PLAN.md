@@ -2,7 +2,7 @@
 
 **Status:** working publication checklist, 30 November 2026. Not an approval or a statement that the candidate is ready to submit.
 
-**Current candidate control:** PR #253 is OPEN/Draft/unmerged. The executable candidate SHA is `59229a7d6454a01bbf2f51ef8c523a16a82ad86e`; exact-head CI is pending. The branch is 157 commits ahead / 6 behind `main` and GitHub reports `mergeable:false`. The six commits on `main` are WordPress.org documentation-preparation changes; candidate-branch documentation overlaps and must be reconciled before merge. See [the 30 November Release Audit](RELEASE-AUDIT-2026-11-30.md). The canonical development repository is currently **PUBLIC**; treat its contents as disclosed.
+**Current candidate control:** PR #253 is OPEN/Draft/unmerged. The executable candidate SHA is `59229a7d6454a01bbf2f51ef8c523a16a82ad86e`; exact-head CI is pending. The branch is 163 commits ahead / 6 behind `main` and GitHub reports `mergeable:false`. The six commits on `main` are WordPress.org documentation-preparation changes; candidate-branch documentation overlaps and must be reconciled before merge. See [the 30 November Release Audit](RELEASE-AUDIT-2026-11-30.md). The canonical development repository is currently **PUBLIC**; treat its contents as disclosed.
 
 
 ## 1. Publication target and repository boundaries
