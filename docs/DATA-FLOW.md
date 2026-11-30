@@ -34,18 +34,16 @@ Stored centrally:
 - explicit selected-site grant;
 - granted scopes;
 - access-token hash;
-- refresh-token hash / rotation state;
 - authorization-code hash;
 - expiry/revocation metadata.
 
 Not stored in plaintext by design:
 - access tokens;
-- refresh tokens;
 - authorization codes;
 - PKCE verifier;
 - OAuth state.
 
-OAuth site consent is separate from WordPress site pairing. Adding a new WordPress site does not silently add it to an old OAuth grant. Access tokens are short-lived; token and grant lifecycle is enforced on every request, not only at issue time.
+OAuth site consent is separate from WordPress site pairing. Adding a new WordPress site does not silently add it to an old OAuth grant. The supported grant is Authorization Code with PKCE S256. Access tokens expire after 3600 seconds; the user must authorize again after expiry. The server does not issue refresh tokens and rejects the `refresh_token` grant and `offline_access` scope.
 
 ## MCP tool requests
 
@@ -139,8 +137,8 @@ Cloud Core stores:
 The Gateway Ledger is the sole authority for quota/charging decisions; the native plugin does not keep a second local ledger for central-mode charging. Failed calls, rollback and idempotent replay are not charged again; every successful Batch object is one action when Batch is enabled.
 
 For the current beta:
-- automatic payment activation is not complete;
-- commercial client entitlement enforcement is not complete;
+- Robokassa settlement and automatic licence-issuance code is present in the integration candidate and its SQLite/MySQL lifecycle contract tests pass; real Robokassa Test Mode callback, email, one-time reveal, Native activation and refund E2E remains open, so paid self-service is not approved;
+- production payment enablement and commercial client entitlement enforcement are not approved;
 - Batch receipt accounting is not enabled;
 - the public health contract intentionally reports those capabilities as disabled.
 
@@ -150,7 +148,7 @@ Sensitive values must not be intentionally written to logs:
 - WordPress passwords;
 - Application Passwords;
 - site pairing credentials;
-- OAuth access/refresh tokens;
+- OAuth access tokens;
 - authorization codes;
 - PKCE verifiers;
 - private keys;
@@ -183,7 +181,7 @@ Implemented release gates cover:
 - token expiry/revoke;
 - canonical site ownership;
 - SSRF/public-DNS restrictions;
-- PKCE and refresh rotation;
+- PKCE, access-token expiry and revocation;
 - sealed credentials/responses/evidence;
 - stale apply/rollback conflicts;
 - request-size and JSON-RPC boundaries;
