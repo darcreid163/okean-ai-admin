@@ -5,7 +5,7 @@
 **Canonical development repository:** `darcreid163/okean-ai-admin`  
 **Canonical integration candidate:** PR [#253](https://github.com/darcreid163/okean-ai-admin/pull/253)  
 **Candidate branch:** `codex/robokassa-paid-entitlements-reconciled`  
-**Current integrated executable-code SHA:** `1681bedf19194a01936a806350306b1b1464ea1b`. The latest audit/index commit after this code SHA changes documentation only; see [PR #253](https://github.com/darcreid163/okean-ai-admin/pull/253) for the live branch HEAD.  
+**Last fully qualified executable-code SHA:** `1681bedf19194a01936a806350306b1b1464ea1b`. The subsequent documentation-only HEAD `a00d3f6fc949e888f64aabde72574924d0bb10e6` separately passed Native, Cloud Core and Secret History Scan. The current branch contains further documentation-only publication-pack updates; their exact-head CI is pending. See [PR #253](https://github.com/darcreid163/okean-ai-admin/pull/253) for the live branch HEAD.  
 **Main base:** `32fa28ca2edb3e66dbdc2c24fde09fe36e49237f`
 
 > This is the current consolidated audit snapshot. It supersedes the release-status conclusions in earlier dated snapshots, but does not erase their historical evidence. Re-run checks before treating any SHA or CI result as current after the candidate changes.
@@ -248,3 +248,28 @@ WP AI Admin may be marked **Beta Ready** only when:
 - the owner has explicitly approved the release mode.
 
 Until then the correct status is **GREEN EXACT-HEAD CI / AUTOMATED TENANT, TEST-AUTOMATION LIFECYCLE, RESTORE AND ARTIFACT GATES PASS / EXTERNAL BETA ACCEPTANCE INCOMPLETE**.
+
+
+## 13. WordPress.org publication and legal documentation — 30 November 2026
+
+A Native-only publication plan, English user guide draft, WordPress.org readme draft, Privacy Policy draft, Terms of Service draft and legal/licensing review checklist have been added to this candidate branch. The documentation index links all six documents.
+
+The technical data-flow document was reconciled with the current OAuth implementation:
+- Authorization Code + PKCE S256 only.
+- Access-token lifetime: 3600 seconds.
+- No refresh tokens are issued.
+- The refresh_token grant and offline_access scope are rejected.
+- Completed idempotent tool results may be stored in sealed Cloud response storage; the service is not described as zero-retention.
+
+The retention note now states that uninstall/deactivation does not erase Cloud data and that account suspension is not permanent data erasure.
+
+**These documents are drafts, not final legal notices.** Operator identity, privacy/support contact, subprocessors, processing regions, retention periods, data-subject request process, account deletion workflow, governing law, payment/refund terms and public policy URLs remain unconfirmed. The readme placeholders for WordPress.org usernames, minimum WP/PHP versions, tested version, exact release tag, support URL and screenshots must be replaced from the final Native package.
+
+### Current test evidence and remaining manual gates
+
+- Executable code SHA `1681bedf19194a01936a806350306b1b1464ea1b`: Native [46377171704](https://github.com/darcreid163/okean-ai-admin/actions/runs/46377171704), Cloud Core [46377171679](https://github.com/darcreid163/okean-ai-admin/actions/runs/46377171679) and Secret History Scan [46377171699](https://github.com/darcreid163/okean-ai-admin/actions/runs/46377171699) all SUCCESS.
+- Documentation-only HEAD `a00d3f6fc949e888f64aabde72574924d0bb10e6`: Native [46377958036](https://github.com/darcreid163/okean-ai-admin/actions/runs/46377958036), Cloud Core [46377958758](https://github.com/darcreid163/okean-ai-admin/actions/runs/46377958758) and Secret History Scan [46377958104](https://github.com/darcreid163/okean-ai-admin/actions/runs/46377958104) all SUCCESS.
+- The new publication documentation changes are docs-only and await exact-head workflow confirmation.
+- External Robokassa Test Mode E2E, actual ChatGPT expiry/reconnect, independent security review and owner/legal publication approval remain open.
+
+No main merge, release tag, SVN submission, publication, production deployment, payment enablement or customer-data mutation is authorized by this documentation update.
