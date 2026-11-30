@@ -22,7 +22,7 @@ This directory contains current operating documents and dated historical evidenc
 - [PR #259](https://github.com/darcreid163/okean-ai-admin/pull/259) — preserve one-time licence reveal after a partial refund.
 - [PR #260](https://github.com/darcreid163/okean-ai-admin/pull/260) — add PHP 8.5 compatibility qualification.
 
-PRs #255, #256, #257, #258, #259 and #260 have been squash-merged into the PR #253 integration branch. PR #254 is superseded and should not be merged. PR #253 remains Draft/open and has not been merged into main. Separate component CI does not qualify the combined candidate; see the current audit for the exact integrated SHA and final workflow evidence.
+PRs #255, #256, #257, #258, #259 and #260 have been squash-merged into the PR #253 integration branch. PR #254 is superseded and should not be merged. PR #253 remains Draft/open and has not been merged into main. Exact-head Native, Cloud Core and Secret History Scan all passed on `a5cc9e2816d170c9e96f89ebdfbf45e209170305`; manual Beta acceptance gates remain open. See the current audit for run IDs and remaining evidence.
 
 ## Historical evidence
 
