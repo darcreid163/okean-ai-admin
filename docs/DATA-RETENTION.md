@@ -32,11 +32,13 @@ Creation claims are retained until an operator reconciles them. They are not del
 
 ## Uninstall
 
-The current release candidate intentionally has no automatic destructive uninstall routine.
+By default, uninstall preserves WP AI Admin data. The dashboard provides an explicit administrator opt-in named 'Allow deletion of WP AI Admin local data when uninstalling the plugin'. The option is disabled by default and is saved with a WordPress nonce after an administrator action.
 
-Reason: automatically deleting identities, operation receipts, audit/recovery evidence, OAuth registrations, creation claims or license/accounting state could make incident investigation, rollback evidence or reconnection unsafe.
+When the option is enabled, the uninstall hook deletes only the reviewed Native-owned tables, an explicit allowlist of Native options, reviewed plugin-specific dynamic option prefixes and short-lived plugin transients. It does not delete WordPress pages, products, media, users, themes or data belonging to other plugins. In Multisite, each site is checked independently; only sites with their own opt-in are cleaned. The operation is irreversible.
 
-Before a future uninstall/data-erasure feature is implemented, it must define:
+This local uninstall option does not delete Cloud Core account records, site registrations, request ledger, sealed responses, audit or balance evidence. Cloud account suspension is a separate revoke-first action and is not permanent data erasure.
+
+The uninstall deletion option itself must remain explicit and off by default. Before extending its scope, review and test:
 - exact native tables/options to remove;
 - exact Cloud Core records to remove;
 - ownership/authorization requirements;
@@ -50,7 +52,7 @@ Before a future uninstall/data-erasure feature is implemented, it must define:
 
 ## User-requested erasure
 
-Public commercial release must provide a documented account/site deletion process consistent with the final Privacy Policy and Terms. Until that legal/product workflow is finalized, do not represent uninstall as complete data erasure.
+Public commercial release must provide a documented Cloud account/site deletion process consistent with the final Privacy Policy and Terms. Local Native data removal is available only through the explicit per-site uninstall opt-in described above. Neither action alone should be described as complete deletion of all Cloud, backup, payment or third-party records.
 
 ## Secrets
 
