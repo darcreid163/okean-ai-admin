@@ -273,3 +273,32 @@ The retention note now states that uninstall/deactivation does not erase Cloud d
 - External Robokassa Test Mode E2E, actual ChatGPT expiry/reconnect, independent security review and owner/legal publication approval remain open.
 
 No main merge, release tag, SVN submission, publication, production deployment, payment enablement or customer-data mutation is authorized by this documentation update.
+
+
+## 14. WordPress.org source-level review findings — 30 November 2026
+
+### Metadata and readme
+
+The Native entry point is `okean-ai-admin.php` with Version 2.1.18, Requires at least 6.4, Requires PHP 8.2, Tested up to 7.1, WooCommerce minimum 8.0 and WooCommerce tested up to 11.3.0. The current root `README.txt` matches the plugin version and has five tags. The disposable metadata test checks header presence, tag count, stable-tag/version match and required section structure; it is **not** the official WordPress.org readme validator. The official validator remains a submission gate.
+
+The existing readme describes Cloud as optional and gives a general privacy disclosure, but it does not yet link to published Cloud Privacy Policy and Terms URLs or provide a complete subprocessor/processing-region disclosure. Those public documents are not ready; do not submit the current readme until they are published and linked.
+
+### Local Owner and Cloud quota separation
+
+Source review found that Native Local Owner mode can be initialized by explicit administrator consent during local OAuth or Cloud pairing. It grants the complete feature set. For an unpaired site, `OAI_Quota::is_engineering_access()` treats a valid Local Owner licence as engineering access and bypasses local metering. The Native fallback quota table still shows Free 100/day, Daily 500/day, Pro 2,000/day and PRO+ 5,000/day, with no PRO++ tier. The Cloud plan catalogue uses Free 50/day, Daily 500/day, Pro 2,000/day, PRO+ 5,000/day and PRO++ 10,000/day.
+
+This may be an intentional standalone local mode versus centrally metered Cloud service, but the owner must confirm. It is tracked in [issue #261](https://github.com/darcreid163/okean-ai-admin/issues/261). Public copy must not imply that Cloud quota limits apply to standalone Local Owner use, or show an inaccurate local quota balance. No quota/runtime semantics were changed in this documentation pass.
+
+### Uninstall behavior corrected in documentation
+
+The Native source contains an explicit per-site administrator opt-in for deleting a reviewed allowlist of Native-owned local tables/options/transients during uninstall. The option is off by default, does not run on deactivation or upgrade, does not delete WordPress content or other plugins' data, and is checked separately per Multisite site. This local deletion option does not erase Cloud account records or Cloud ledger/audit evidence. The data-flow, retention, user guide, privacy, terms and readme drafts have been aligned to this behavior.
+
+### Provenance and third-party references
+
+The current `THIRD-PARTY.md` records WPVibe as a behavioral reference only and explicitly states that no source was copied. This is not a dependency, but the reference remains in the public development repository and the publication-boundary test currently requires that attribution row. Reconcile this with the project's product/branding decision before exporting the Native-only package. Do not remove provenance records or alter the test merely to conceal copied code; verify the source tree and then make a deliberate decision.
+
+### Test status after this review
+
+The last exact-SHA executable-code qualification remains `1681bedf19194a01936a806350306b1b1464ea1b` with Native, Cloud Core and Secret History Scan PASS. The subsequent docs-only HEAD `a00d3f6fc949e888f64aabde72574924d0bb10e6` also passed all three workflows. The current publication pack includes documentation updates and a wording-only change to the metadata test; no workflow runs have yet been returned for the newest branch HEAD. Do not mark the latest head requalified until the three workflows are observed as successful.
+
+No merge, tag, SVN submission, publication, production deployment, payment enablement or live data mutation was performed.
