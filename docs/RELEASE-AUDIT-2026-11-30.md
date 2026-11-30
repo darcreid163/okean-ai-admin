@@ -1,11 +1,11 @@
 # WP AI Admin — consolidated Beta release audit
 
 **Audit date:** 30 November 2026  
-**Status:** GREEN COMPONENT CI / INTEGRATED BETA ACCEPTANCE NOT COMPLETE  
+**Status:** FOLLOW-UP PRs INTEGRATED / FINAL COMBINED CI AND BETA ACCEPTANCE PENDING  
 **Canonical development repository:** `darcreid163/okean-ai-admin`  
 **Canonical integration candidate:** PR [#253](https://github.com/darcreid163/okean-ai-admin/pull/253)  
 **Candidate branch:** `codex/robokassa-paid-entitlements-reconciled`  
-**Candidate HEAD at audit:** `ea7d9c89d308694e025a3419c66d62c334419c39`  
+**Integrated candidate HEAD after PR #255–#260 and #258:** `86cb8c10397b9f255c5b29a010f1cdddb5224551`  
 **Main base:** `32fa28ca2edb3e66dbdc2c24fde09fe36e49237f`
 
 > This is the current consolidated audit snapshot. It supersedes the release-status conclusions in earlier dated snapshots, but does not erase their historical evidence. Re-run checks before treating any SHA or CI result as current after the candidate changes.
@@ -16,7 +16,7 @@ WP AI Admin is a technically substantial Beta candidate. Native 2.1.18 and Cloud
 
 **The project is not yet approved for public release or paid self-service.** The remaining blockers are integrated exact-head qualification and real external acceptance: Robokassa checkout-to-entitlement, two-owner tenant isolation, ChatGPT token expiry/reconnect, full staging operation/restore lifecycle, final artifact freeze, and legal/product release review.
 
-No merge, tag, publication, production deployment, payment enablement, tariff migration, licence mutation or customer-data operation is authorized by this audit.
+No merge into main, tag, publication, production deployment, payment enablement, tariff migration, licence mutation or customer-data operation is authorized by this audit.
 
 ## 2. Source-of-truth and repository boundaries
 
@@ -30,7 +30,7 @@ No merge, tag, publication, production deployment, payment enablement, tariff mi
 
 ### Candidate reconciliation
 
-GitHub comparison at audit time reports PR #253 as **38 commits ahead / 0 behind** its `main` base. The candidate contains 39 changed files (2,299 additions / 254 deletions) according to its current PR description. PR #253 is OPEN, Draft and unmerged.
+GitHub comparison after integration reports PR #253 as **44 commits ahead / 0 behind** `main`. PR #253 remains OPEN and Draft; its current candidate HEAD is `86cb8c10397b9f255c5b29a010f1cdddb5224551`. The approved follow-up PRs were squash-merged into this branch; `main` was not changed.
 
 The current candidate is not the same as the installed production files merely because the version strings match. Installed file hashes have not been compared with the candidate artifacts.
 
@@ -84,7 +84,7 @@ A static page QA run on homepage ID 453 returned **WARN**: one heading jump (H2 
 
 ### Limits of the live check
 
-This was a bounded read-only connectivity check, not the previously requested seven-point functional smoke test or full acceptance. It did not run theme listing, sample-page inspection, Gutenberg block structure, Elementor page structure or WooCommerce product search; it did not execute all 128 tools, change site content, run approval/apply/rollback, validate the external ChatGPT OAuth lifecycle, or test a real Robokassa callback. Those remain explicit test tasks. No claim is made that every live plugin file matches the candidate source.
+This was a bounded read-only connectivity and seven-point smoke check, not full acceptance. It did not execute all 128 tools, change site content, run approval/apply/rollback, validate the external ChatGPT OAuth lifecycle, or test a real Robokassa callback. Those remain explicit test tasks. No claim is made that every live plugin file matches the candidate source.
 
 ## 4. Candidate versions, tariffs and commerce contract
 
@@ -131,42 +131,35 @@ The live `wpaiadmin.ru` product search returned all 9 candidate IDs/SKUs/prices 
 
 **Do not use the older Daily 800 proposal or older tariff tables as current policy.** Do not silently reprice or migrate historical accounts.
 
-## 5. Open integration and security PRs
+## 5. Integrated follow-up PRs and review status
 
-The following eight PRs were OPEN at the time of the audit:
+The following approved follow-ups have been squash-merged into the PR #253 candidate branch. These merges changed only `codex/robokassa-paid-entitlements-reconciled`; they did not merge #253 into `main`.
 
-| PR | Scope | Observed CI / disposition |
+| PR | Scope | Integration result |
 |---|---|---|
-| [#253](https://github.com/darcreid163/okean-ai-admin/pull/253) | Main Native + Cloud, tariffs, Robokassa and licence delivery integration | Draft; exact HEAD `ea7d9c89...`: Native PASS, Cloud PASS, Secret Scan PASS |
-| [#254](https://github.com/darcreid163/okean-ai-admin/pull/254) | SECURITY.md candidate-reference correction | Draft; its content is incorporated and expanded in #258; close as superseded only after #258 merges |
-| [#258](https://github.com/darcreid163/okean-ai-admin/pull/258) | Consolidated audit, documentation index and security policy reconciliation | Draft; docs-only, CI pending on latest documentation head |
-| [#255](https://github.com/darcreid163/okean-ai-admin/pull/255) | OAuth discovery metadata aligned with no refresh grants / no `offline_access` | Draft; exact code SHA `4eb1a00e...`: Native PASS, Cloud PASS, Secret Scan PASS |
-| [#256](https://github.com/darcreid163/okean-ai-admin/pull/256) | Nested secret redaction for Native reads and operation evidence | Draft; exact code SHA `8457e1fb...`: Native PASS, Cloud PASS, Secret Scan PASS |
-| [#257](https://github.com/darcreid163/okean-ai-admin/pull/257) | Prevent licence email dispatch racing a full refund | Draft; exact code SHA `741f8e52...`: Native PASS, Cloud PASS, Secret Scan PASS |
-| [#259](https://github.com/darcreid163/okean-ai-admin/pull/259) | Keep the unused one-time licence reveal available after a partial refund | Draft; exact code SHA: Native PASS, Cloud PASS; final combined secret scan still required |
-| [#260](https://github.com/darcreid163/okean-ai-admin/pull/260) | Add PHP 8.5 contract, WordPress smoke, package install and upgrade/restore qualification | Draft; Native and Cloud full CI PASS incl. PHP 8.5 contracts, latest-WP smoke, artifact install and upgrade/restore |
+| [#255](https://github.com/darcreid163/okean-ai-admin/pull/255) | OAuth discovery metadata: no refresh-token grant and no `offline_access` | Merged; merge commit `30e5369d94dcc795653d5a9f3e37cb35bca6b980` |
+| [#256](https://github.com/darcreid163/okean-ai-admin/pull/256) | Nested Native secret redaction for CLI, Elementor and public operation evidence | Merged; merge commit `49b6171574435e0fbbd3c039a7480200541e0673` |
+| [#257](https://github.com/darcreid163/okean-ai-admin/pull/257) | Prevent licence email dispatch racing a full refund | Merged; merge commit `edd981536488d6404a8eb7d238cae3a730f486aa` |
+| [#259](https://github.com/darcreid163/okean-ai-admin/pull/259) | Keep unused one-time reveal available after partial refund | Merged; merge commit `f62054e8f79fcf8db2cb49780d27f6fb80756ec2` |
+| [#260](https://github.com/darcreid163/okean-ai-admin/pull/260) | PHP 8.5 CI, latest-WordPress smoke, artifact install and upgrade/restore | Merged; merge commit `13000cc38f10fe746d16442612402eceab5420cc` |
+| [#258](https://github.com/darcreid163/okean-ai-admin/pull/258) | Consolidated release audit, documentation index and SECURITY.md reconciliation | Merged; merge commit `86cb8c10397b9f255c5b29a010f1cdddb5224551` |
 
-Workflow evidence:
+PR [#254](https://github.com/darcreid163/okean-ai-admin/pull/254) contains only the SECURITY.md reconciliation now incorporated and expanded by #258. It is superseded and should be closed as such; it must not be merged separately.
 
-Exact code/documentation heads reviewed:
-- PR #253 integration: `ea7d9c89d308694e025a3419c66d62c334419c39`.
-- PR #255 OAuth discovery: `4eb1a00e583baa0aefc553ef5610d0ee5498578c`.
-- PR #256 Native redaction: `8457e1fbbb3cac38e36d8c05144056a061e48823`.
-- PR #257 refund/email race: `741f8e52e7a1981ad20abb31972247c3ee0d091d`.
-- PR #258 documentation branch: Draft and updated as this audit is reconciled; use the live PR head SHA at merge time.
-- PR #259 partial-refund reveal: `92dbc6ac706d19a2fa4fe3674904c2c7e3559779`.
-- PR #260 PHP 8.5 matrix: `8661ad02b08a1b5ac9a42cd346e8443b9d22e262`.
+### Exact component CI evidence retained
 
-- PR #253 exact HEAD: [Native 45593426866](https://github.com/darcreid163/okean-ai-admin/actions/runs/45593426866), [Cloud 45593426801](https://github.com/darcreid163/okean-ai-admin/actions/runs/45593426801), [Secret Scan 45593426752](https://github.com/darcreid163/okean-ai-admin/actions/runs/45593426752).
-- PR #255 code SHA: [Native 45597099300](https://github.com/darcreid163/okean-ai-admin/actions/runs/45597099300), [Cloud 45597099407](https://github.com/darcreid163/okean-ai-admin/actions/runs/45597099407), [Secret Scan 45597065460](https://github.com/darcreid163/okean-ai-admin/actions/runs/45597065460).
-- PR #256 code SHA: [Native 45600151410](https://github.com/darcreid163/okean-ai-admin/actions/runs/45600151410), [Cloud 45600151179](https://github.com/darcreid163/okean-ai-admin/actions/runs/45600151179), [Secret Scan 45600142568](https://github.com/darcreid163/okean-ai-admin/actions/runs/45600142568).
-- PR #257 code SHA: [Native 45600640144](https://github.com/darcreid163/okean-ai-admin/actions/runs/45600640144), [Cloud 45600640132](https://github.com/darcreid163/okean-ai-admin/actions/runs/45600640132), [Secret Scan 45600577859](https://github.com/darcreid163/okean-ai-admin/actions/runs/45600577859).
-- PR #259 code SHA: [Native 46360709582](https://github.com/darcreid163/okean-ai-admin/actions/runs/46360709582), [Cloud 46360709573](https://github.com/darcreid163/okean-ai-admin/actions/runs/46360709573). A separate Secret History Scan is still required on the final integrated SHA.
-- PR #260 code SHA: [Cloud Core 46361055739](https://github.com/darcreid163/okean-ai-admin/actions/runs/46361055739) **SUCCESS**, including PHP 8.5 contract and WordPress upgrade/restore. [Native 46361055758](https://github.com/darcreid163/okean-ai-admin/actions/runs/46361055758) has passed PHP 8.2/8.3/8.4/8.5 lint/contracts and all WordPress smoke profiles, including PHP 8.5 latest-WordPress. Native artifact build and exact artifact install/boot on latest WordPress + PHP 8.5 have passed. All other package-install combinations also passed.
+- PR #255 OAuth discovery: Native [45597099300](https://github.com/darcreid163/okean-ai-admin/actions/runs/45597099300), Cloud [45597099407](https://github.com/darcreid163/okean-ai-admin/actions/runs/45597099407), Secret Scan [45597065460](https://github.com/darcreid163/okean-ai-admin/actions/runs/45597065460) — PASS.
+- PR #256 Native redaction: Native [45600151410](https://github.com/darcreid163/okean-ai-admin/actions/runs/45600151410), Cloud [45600151179](https://github.com/darcreid163/okean-ai-admin/actions/runs/45600151179), Secret Scan [45600142568](https://github.com/darcreid163/okean-ai-admin/actions/runs/45600142568) — PASS.
+- PR #257 refund/email race: Native [45600640144](https://github.com/darcreid163/okean-ai-admin/actions/runs/45600640144), Cloud [45600640132](https://github.com/darcreid163/okean-ai-admin/actions/runs/45600640132), Secret Scan [45600577859](https://github.com/darcreid163/okean-ai-admin/actions/runs/45600577859) — PASS.
+- PR #259 partial-refund reveal: Native [46360709582](https://github.com/darcreid163/okean-ai-admin/actions/runs/46360709582), Cloud [46360709573](https://github.com/darcreid163/okean-ai-admin/actions/runs/46360709573) — PASS. Final combined Secret History Scan remains mandatory.
+- PR #260 PHP 8.5: Cloud [46361055739](https://github.com/darcreid163/okean-ai-admin/actions/runs/46361055739), Native [46361055758](https://github.com/darcreid163/okean-ai-admin/actions/runs/46361055758) — PASS, including PHP 8.5 latest-WordPress smoke, package install/boot and upgrade/restore.
+- PR #258 docs-only checks must be superseded by combined CI on the current integrated candidate SHA.
 
-**Review status:** GitHub currently shows no submitted review approvals or review threads on PRs #253 and #255–#260. Passing CI is not a substitute for independent code review. Request and record review for the payment, OAuth, secret-redaction and refund-race changes before merging.
+### Review status and integration qualification
 
-**Important integration rule:** green checks on separate PR heads do not qualify their combined result. Integrate/rebase the approved code in dependency order, then run Native, Cloud and secret-history workflows on one exact final integration SHA. Keep all PRs Draft until that combined result and review pass. Do not merge as part of this audit.
+No independent GitHub review approvals or inline review threads were recorded on PRs #255–#260 before integration. The repository owner explicitly authorized integration into the candidate branch. This authorization is not represented as an independent security review.
+
+**The individual component CI runs do not qualify the combined candidate.** Run Native validation, Cloud Core validation and Secret History Scan against the exact current candidate SHA after the documentation reconciliation. Keep PR #253 Draft and do not merge it into `main` until the combined CI and all applicable manual acceptance gates pass.
 
 ## 6. Release blockers and acceptance evidence
 
@@ -174,7 +167,7 @@ A gate is closed only when its evidence is attached to the canonical tracker and
 
 | ID | Priority | Gate | PASS criteria | Current state |
 |---|---|---|---|---|
-| BETA-01 | P0 | Integrate #253, #255, #256, #257, #259 and #260 | Reviewed dependency order; one exact integrated SHA; Native + Cloud + Secret Scan all green on that SHA | OPEN |
+| BETA-01 | P0 | Final integrated exact-head qualification | Follow-ups #255, #256, #257, #259, #260 and audit #258 are integrated into #253; Native + Cloud + Secret Scan must all pass on the same final SHA | IN PROGRESS — combined run pending |
 | BETA-02 | P0 paid / P1 closed beta | Robokassa checkout-to-licence E2E ([#203](https://github.com/darcreid163/okean-ai-admin/issues/203)) | Disposable WooCommerce HPOS shop, Test Mode checkout, valid signed ResultURL, invalid signature/amount rejection, duplicate/delayed callback idempotency, one-time reveal/replay denial, registered email, retry, Native activation, full/partial refunds and concurrency | OPEN; CI uses test doubles, not real gateway/browser/email |
 | BETA-03 | P0 | Two-owner tenant/site isolation | Two independently owned accounts; negative cross-owner/site access, forged IDs, selected-site enforcement, revoke/replay denial and no cross-tenant quota/side effects | OPEN |
 | BETA-04 | P0 | External OAuth expiry/reconnect ([#92](https://github.com/darcreid163/okean-ai-admin/issues/92)) | Clean external ChatGPT client; wait for actual access-token expiry; prove safe reconnect/renewal behavior, unchanged scopes/site selection, revocation and replay denial; no token values in evidence | OPEN |
@@ -186,7 +179,7 @@ A gate is closed only when its evidence is attached to the canonical tracker and
 
 ### Additional code-review finding — partial-refund key reveal
 
-The candidate's refund ledger changes a payment status to `partially_refunded` while preserving the entitlement, but the one-time reveal endpoint originally accepted only `settled`. This could block an unused key reveal after a partial refund. Targeted fix and status-contract test are in Draft PR [#259](https://github.com/darcreid163/okean-ai-admin/pull/259). It is not accepted until exact-head Native, Cloud and Secret Scan pass, review is complete, and the fix is included in the final integrated SHA.
+The candidate's refund ledger changes a payment status to `partially_refunded` while preserving the entitlement, but the one-time reveal endpoint originally accepted only `settled`. This could block an unused key reveal after a partial refund. Targeted fix and status-contract test from [#259](https://github.com/darcreid163/okean-ai-admin/pull/259) are integrated into the #253 candidate. Its component Native and Cloud checks passed; the combined final SHA still requires Native, Cloud and Secret Scan.
 
 ### Required operation families
 
@@ -228,8 +221,8 @@ Do not reopen deferred scope during release freeze without a reproducible Beta b
 
 ## 11. Execution order
 
-1. **Documentation and PR reconciliation:** make this file the current audit authority; fix stale README/index and SECURITY references; reconcile #254; update stale #257 CI text.
-2. **Integrated code candidate:** review and integrate #253/#255/#256/#257 in dependency order on a release branch; preserve PR history; run all three CI workflows on one exact SHA.
+1. **Documentation and PR reconciliation:** DONE — #258 is integrated; #254 is superseded and must be closed; this audit is the current release authority.
+2. **Integrated code candidate:** DONE — #255, #256, #257, #259 and #260 are integrated into #253. Run Native, Cloud and Secret History Scan on one exact current SHA.
 3. **Manual security acceptance:** two-owner tenant isolation and external OAuth expiry/reconnect.
 4. **Staging acceptance:** complete supported write-family lifecycle, backup/restore and quota/ledger checks.
 5. **Robokassa acceptance:** complete disposable-shop Test Mode E2E before paid self-service.
