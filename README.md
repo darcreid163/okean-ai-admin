@@ -16,7 +16,7 @@
 
 **Не выполнять** force-push, merge PR #253 в `main`, tag, публикацию, production deployment, включение платных платежей или изменение production-данных без отдельного подтверждения и прохождения релизных ворот.
 
-Актуальный статус, подтвержденные тесты, ограничения и блокеры: [Consolidated Beta Release Audit](docs/RELEASE-AUDIT-2026-11-30.md). Текущий release tracker: [Issue #40](https://github.com/darcreid163/okean-ai-admin/issues/40). Навигация по документации: [docs/README.md](docs/README.md).
+Актуальный статус, подтвержденные тесты, ограничения и блокеры: [Consolidated Beta Release Audit](docs/RELEASE-AUDIT-2026-11-30.md). Текущий release tracker: [Issue #40](https://github.com/darcreid163/okean-ai-admin/issues/40). Навигация по документации: [docs/README.md](docs/README.md). Ветка также содержит [руководство пользователя на русском](docs/USER-DOCUMENTATION-DRAFT-RU.md), [карту данных и черновик Privacy](docs/PRIVACY-AND-DATA-DISCLOSURE-DRAFT.md) и [юридический чек-лист](docs/LEGAL-COMPLIANCE-CHECKLIST.md); это внутренние черновики, не готовые к публикации.
 
 ## Коммерческая модель
 
