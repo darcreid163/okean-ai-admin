@@ -283,13 +283,19 @@ The Native entry point is `okean-ai-admin.php` with Version 2.1.18, Requires at 
 
 The existing readme describes Cloud as optional and gives a general privacy disclosure, but it does not yet link to published Cloud Privacy Policy and Terms URLs or provide a complete subprocessor/processing-region disclosure. Those public documents are not ready; do not submit the current readme until they are published and linked.
 
-### Local Owner and Cloud quota separation
+### Local Owner and Cloud quota separation — owner decision and implementation
 
-Source review found that Native Local Owner mode can be initialized by explicit administrator consent during local OAuth or Cloud pairing. It grants the complete feature set. For an unpaired site, `OAI_Quota::is_engineering_access()` treats a valid Local Owner licence as engineering access and bypasses local metering. The Native fallback quota table still shows Free 100/day, Daily 500/day, Pro 2,000/day and PRO+ 5,000/day, with no PRO++ tier. The Cloud plan catalogue uses Free 50/day, Daily 500/day, Pro 2,000/day, PRO+ 5,000/day and PRO++ 10,000/day.
+The owner confirmed that autonomous Local Owner without a valid Cloud pairing must be limited to the Native Free plan: **50 billable tool actions per UTC calendar day**. Existing zero-unit service helpers (status, receipts, proofs, preview, verification and rollback) remain non-deductible; no feature is removed from the Free feature set.
 
-This may be an intentional standalone local mode versus centrally metered Cloud service, but the owner must confirm. It is tracked in [issue #261](https://github.com/darcreid163/okean-ai-admin/issues/261). Public copy must not imply that Cloud quota limits apply to standalone Local Owner use, or show an inaccurate local quota balance. No quota/runtime semantics were changed in this documentation pass.
+The implementation in this candidate:
+- OAI_Quota::PLANS now matches the Cloud tariff catalogue: Free 50, Daily 500, Pro 2,000, PRO+ 5,000 and PRO++ 10,000 per day.
+- A valid unpaired Local Owner licence resolves to the free plan even if a stale paid oai_plan option exists.
+- The engineering/unmetered bypass has been retired; is_engineering_access() remains as a deprecated compatibility method returning false, and quota admission paths no longer skip Local Owner metering.
+- Local daily period keys and reset timestamps use UTC, matching Cloud's calendar_day_utc tariff policy.
+- Dashboard displays the enforced local Free balance only while unpaired. If Cloud is paired but signed server usage is unavailable, it shows unavailable server data rather than a local counter.
+- tests/quota-authority.php now covers Local Owner Free selection, exact 50/day status, UTC day boundary, complete Native PRO++ fallback tier, Cloud-plan precedence after pairing and the absence of unlimited engineering access. The Native validation workflow already invokes this test.
 
-**Additional exact UI/source trace:** `OAI_Gateway_Pairing::issue_code()` creates the Local Owner licence only after an administrator explicitly chooses “Подключить сайт” and only when no licence record exists. `OAI_Quota::is_engineering_access()` then bypasses local metering while the site has no valid Cloud pairing. However, `OAI_Quota::status()` converts the internal engineering plan to `public_status('free')`, and `OAI_Admin` renders that result as the local quota before pairing. Therefore the dashboard can display a finite Free balance (currently 100/day) while actual local enforcement bypasses that counter. This is a user-visible accounting mismatch, not just stale tariff metadata. The UI needs an explicit Local Owner/unmetered state (or an owner-approved finite local quota); do not merely change 100 to 50 or add PRO++ to the fallback table, because that would still display a quota that is not enforced. Add tests covering pairing consent, unpaired Local Owner status/display, and the transition to Cloud-authoritative quota after successful pairing.
+Exact-head workflow and full disposable WordPress execution are still required before treating this as qualified. Tracking issue: [#261](https://github.com/darcreid163/okean-ai-admin/issues/261).
 
 ### Uninstall behavior corrected in documentation
 
