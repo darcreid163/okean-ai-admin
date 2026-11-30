@@ -180,7 +180,7 @@ final class WordPress {
         $owner=(string)get_current_user_id();
         $payment=$store->row('SELECT status,owner,license_id FROM '.$store->table('commerce_payments').' WHERE gateway_order_id=?',[(string)$order->get_id()]);
         $delivery=$store->row('SELECT plan,license_id,reveal_consumed FROM '.$store->table('license_deliveries').' WHERE order_id=? AND owner=?',[(string)$order->get_id(),$owner]);
-        if (!$payment || $payment['status']!=='settled' || $payment['owner']!==$owner || !$delivery || $payment['license_id']==='' || $payment['license_id']!==$delivery['license_id'] || !str_starts_with((string)$order->get_payment_method(),'robokassa')) { status_header(404); exit('Заказ не найден.'); }
+        if (!$payment || !WooCommercePayments::canRevealForPaymentStatus((string)$payment['status']) || $payment['owner']!==$owner || !$delivery || $payment['license_id']==='' || $payment['license_id']!==$delivery['license_id'] || !str_starts_with((string)$order->get_payment_method(),'robokassa')) { status_header(404); exit('Заказ не найден.'); }
         $key=null; $message='';
         if ($_SERVER['REQUEST_METHOD']==='POST' && isset($_POST['wpai_reveal_nonce'],$_POST['wpai_order_key']) && is_string($_POST['wpai_order_key']) && hash_equals((string)$order->get_order_key(),(string)sanitize_text_field(wp_unslash($_POST['wpai_order_key']))) && wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['wpai_reveal_nonce'])),'wpai_reveal_'.$orderId)) {
             try { $key=LicenseDelivery::reveal($store,new Vault(Settings::keys()['vault']),(string)$orderId,$owner,time()); }
