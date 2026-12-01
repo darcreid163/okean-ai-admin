@@ -44,6 +44,7 @@ jobs:
           php tests/recovered-runtime-hashes.php
           php ../tests/current-tariff-catalogue.php
           php tests/oauth-discovery-contract.php
+          php tests/surface-connection-diagnostics.php
           php tests/woocommerce-hpos-compatibility.php
           php tests/license-reveal-refund-status.php
           php tests/key-preservation-export.php
