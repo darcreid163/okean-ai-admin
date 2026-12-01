@@ -31,6 +31,10 @@ class TestWpdb {
 $GLOBALS['wpdb'] = new TestWpdb();
 $GLOBALS['test_options'] = array();
 
+class OAI_DB {
+    public static function quota_table() { return 'wp_oai_quota'; }
+}
+
 class OAI_Cloud_Usage {
     public static $state = 'verified';
     public static $projection = array('plan'=>'businesspro','plan_label'=>'PRO++','limit'=>10000,'used'=>125,'reserved'=>5,'remaining'=>9870,'period'=>'2026-12-01','period_kind'=>'calendar_day_utc','period_end_utc'=>'2026-12-02T00:00:00Z','quota_status'=>'approved');
