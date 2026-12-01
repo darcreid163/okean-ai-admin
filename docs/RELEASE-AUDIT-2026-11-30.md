@@ -366,3 +366,10 @@ Both test causes were corrected in the candidate. New exact-head runs for `c75f8
 Do not mark this candidate qualified until all three exact-head workflows pass. Inspect the new tariff contract output and full WordPress smoke logs, then build and inspect the exact Native ZIP and run clean package install/upgrade acceptance.
 
 PR #264 remains a separate older implementation of signed Cloud plan resolution. PR #253 now contains the newer tariff-verifier and MCP synchronization path tracked under #265; compare the exact behavior and regression coverage before closing #264 as superseded. No PR merge, tag, production deployment, tariff/account migration, customer-data deletion or payment enablement was performed.
+
+
+### Follow-up after first WordPress smoke matrix
+
+The first exact-head Native matrix exposed one remaining assertion mismatch in `tests/wordpress-pending-intent.php`: an exact retry with the same JSON-RPC ID and identical arguments correctly replays the original successful MCP response, while the test incorrectly expected a second duplicate-intent error. The fixture now asserts that the retry returns the original operation ID and does not create another SQL row. Different payloads retain different JSON-RPC IDs; a new request ID after the original operation reaches a terminal state remains a new intent. This preserves the transport's idempotent replay contract rather than weakening the production replay guard.
+
+The pinned-compat Smoke job failed at this assertion; the other PHP-version matrix jobs passed, and the remaining Smoke profiles were still running when this correction was committed. New exact-head CI is required for the corrected test. Historical `tariffs_v2` and `legacy_monthly_v1` are explicitly documented as migration-only inputs for existing accounts; Cloud resolves them to current `tariffs_v3` daily terms. They are not active offers or new-licence inputs.
