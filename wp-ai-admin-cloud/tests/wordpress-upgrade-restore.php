@@ -155,6 +155,13 @@ if($phase==='seed') {
     cloudUpgradeAssert(cloudUpgradeSame($actualOptions,$state['options']),'Gateway keys/settings or sentinel changed outside the additive quota cutover marker');
     $actualTables=$wpdb->get_col('SHOW TABLES');
     $expectedTables=$state['tables'];
+    if (WPAI_CLOUD_VERSION==='0.3.13-dev') {
+        // Candidate provisioning now materializes the bound server licence
+        // schema for every account; these three additive tables are expected.
+        $expectedTables[]=$wpdb->prefix.'wpai_gateway_licenses';
+        $expectedTables[]=$wpdb->prefix.'wpai_gateway_license_activations';
+        $expectedTables[]=$wpdb->prefix.'wpai_gateway_license_events';
+    }
     if ($expectBatch) {
         $expectedTables[]=$wpdb->prefix.'wpai_gateway_sse_sessions';
         $expectedTables[]=$wpdb->prefix.'wpai_gateway_sse_queue';
