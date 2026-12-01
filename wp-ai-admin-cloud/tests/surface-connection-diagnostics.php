@@ -8,7 +8,8 @@ if (!is_string($source)) {
 $required = [
     "connection_surface_failure incident=%s type=%s code=%s location=%s",
     "wpai-'.str_replace('-','',wp_generate_uuid4())",
-    "basename($e->getFile()).':'.$e->getLine()",
+    '$e->getFile()',
+    '$e->getLine()',
     "Сервис подключения временно недоступен.",
     "Код обращения: <code>",
 ];
