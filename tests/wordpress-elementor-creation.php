@@ -64,6 +64,7 @@ foreach($workers as [$proc,$pipes]){
 ecAssert($wins===1&&$denied===5,'Expected one concurrent Elementor draft: '.$wins.'/'.$denied);
 ecAssert(ecCount()===$initial+5&&OAI_DB::count_all()===$ops+5,'Concurrent Elementor duplicate page/operation');
 wp_set_current_user(0);
-ecErr(ecCreate('WP AI Anonymous Elementor','elementor-anonymous-1234567'),'oai_page_permission');
+// Without a paired Cloud entitlement, anonymous direct writes fail at the server-authority boundary before page capability checks.
+ecErr(ecCreate('WP AI Anonymous Elementor','elementor-anonymous-1234567'),'oai_cloud_pairing_required');
 ecAssert(ecCount()===$initial+5,'Anonymous page created');
 echo "PASS Elementor page creation admission: ".ECounters::$count." assertions and six separate WP workers\n";
