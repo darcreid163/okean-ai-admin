@@ -36,14 +36,14 @@ namespace {
     $now = time();
 
     $wpdb->row = ['plan'=>'free','status'=>'active','starts_at'=>$now-60,'expires_at'=>null];
-    $check(!\\WPAICloudGateway\\Settings::eligible('42'), 'A subscriber without a provisioned gateway marker must remain blocked');
-    \\WPAICloudGateway\\Settings::grantGatewayAccess('42');
-    $check(\\WPAICloudGateway\\Settings::eligible('42'), 'A newly provisioned Free account receives least-privilege gateway access');
-    \\WPAICloudGateway\\Settings::roleChanged(42, 'subscriber', ['administrator']);
-    $check(!\\WPAICloudGateway\\Settings::eligible('42'), 'Demoting an administrator revokes the gateway marker');
+    $check(!\WPAICloudGateway\Settings::eligible('42'), 'A subscriber without a provisioned gateway marker must remain blocked');
+    \WPAICloudGateway\Settings::grantGatewayAccess('42');
+    $check(\WPAICloudGateway\Settings::eligible('42'), 'A newly provisioned Free account receives least-privilege gateway access');
+    \WPAICloudGateway\Settings::roleChanged(42, 'subscriber', ['administrator']);
+    $check(!\WPAICloudGateway\Settings::eligible('42'), 'Demoting an administrator revokes the gateway marker');
     $gatewayAccessRevoked = null;
-    \\WPAICloudGateway\\Settings::grantGatewayAccess('42');
-    $check(!\\WPAICloudGateway\\Settings::eligible('42'), 'A revoked gateway marker is not automatically re-granted');
+    \WPAICloudGateway\Settings::grantGatewayAccess('42');
+    $check(!\WPAICloudGateway\Settings::eligible('42'), 'A revoked gateway marker is not automatically re-granted');
     $gatewayAccess = '1'; $gatewayAccessRevoked = null;
     $check(\WPAICloudGateway\Settings::eligible('42'), 'An active server-issued Free baseline must make a new authenticated account eligible');
 
