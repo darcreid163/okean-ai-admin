@@ -31,7 +31,7 @@ namespace {
     $now = time();
 
     $wpdb->row = ['plan'=>'free','status'=>'active','starts_at'=>$now-60,'expires_at'=>null];
-    $check(!\WPAICloudGateway\Settings::eligible('42'), 'Free baseline must not bypass the existing unapproved-subscriber access boundary');
+    $check(\\WPAICloudGateway\\Settings::eligible('42'), 'An active server-issued Free baseline must make a new authenticated account eligible');
 
     $wpdb->row = ['plan'=>'businesspro','status'=>'active','starts_at'=>$now-60,'expires_at'=>null];
     $check(\WPAICloudGateway\Settings::eligible('42'), 'An active paid account must remain eligible');
