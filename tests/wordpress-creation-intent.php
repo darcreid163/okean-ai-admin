@@ -16,9 +16,12 @@ function ciRestAliasCreate($title,array $data){
  $request->set_param('data_b64',base64_encode(wp_json_encode($data)));
  return OAI_REST::elementor_create_page($request);
 }
-function ciMcpCreate($token,$title,array $data){
+function ciMcpCreate($token,$title,array $data,$requestId=null){
  $_SERVER['HTTP_AUTHORIZATION']='Bearer '.$token;
- $body=array('jsonrpc'=>'2.0','id'=>1,'method'=>'tools/call','params'=>array(
+ // A JSON-RPC id identifies one request for quota replay. Keep it unique
+ // across distinct calls, even when the same MCP token is reused by the suite.
+ if(!is_string($requestId)||$requestId==='')$requestId='creation-intent-'.wp_generate_uuid4();
+ $body=array('jsonrpc'=>'2.0','id'=>$requestId,'method'=>'tools/call','params'=>array(
   'name'=>'elementor.create_draft','arguments'=>array('title'=>$title,'data'=>$data)
  ));
  return OAI_MCP::handle(new CreationIntentMcpRequest($body));
