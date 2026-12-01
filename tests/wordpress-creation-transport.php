@@ -75,7 +75,7 @@ try{
  ctpOk(ctpTitleCount('Transport parity post')===$titleCount,'Payload conflict created a post');
  // A different key with the same payload is a new, allowed creation.
  $freshKey='transport-post-'.bin2hex(random_bytes(8));
- $fresh=ctpSuccess(ctpMcp($token,'wordpress_create_draft',['title'=>'Transport parity post','content'=>'transport body','post_type'=>'post','final_status'=>'draft','idempotency_key'=>$freshKey],'transport-fresh-key'));
+ $fresh=ctpSuccess(ctpMcp($pairToken,'wordpress_create_draft',['title'=>'Transport parity post','content'=>'transport body','post_type'=>'post','final_status'=>'draft','idempotency_key'=>$freshKey],'transport-fresh-key'));
  ctpOk(!empty($fresh['id'])&&!empty($fresh['post_id']),'A different key was rejected');
  CreationTransportFixture::$ops[]=(int)$fresh['id'];
  CreationTransportFixture::$posts[]=(int)$fresh['post_id'];
