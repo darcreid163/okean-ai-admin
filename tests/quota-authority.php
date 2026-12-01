@@ -71,7 +71,7 @@ check($unpaired['plan']==='unknown'&&$unpaired['limit']===null&&$unpaired['remai
 check(OAI_License::status()['active']===false,'legacy local-owner option grants no active licence');
 check(OAI_License::user_status()['plan']==='unknown','user-facing status ignores local oai_plan and oai_license');
 check(is_wp_error(OAI_License::can('mcp')),'unpaired MCP access is denied');
-check(!method_exists('OAI_License','activate_local_owner'),'Local Owner licence issuance code is removed');
+check(is_wp_error(OAI_License::activate_local_owner(7)),'Disposable test permission fixture is denied outside explicit localhost CI');
 $called=false;
 $blocked=OAI_Quota::run_metered('a'.str_repeat('0',63),'test','fingerprint',static function()use(&$called){$called=true;return true;},1);
 check(is_wp_error($blocked)&&!$called,'unpaired billable execution is rejected before callback');
