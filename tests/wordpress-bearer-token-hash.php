@@ -37,6 +37,25 @@ try {
     $wrong->set_header('authorization','Bearer '.$legacy.'-wrong');
     bearerHashAssert(OAI_REST::perm($wrong)===false,'Incorrect bearer token was accepted');
 
+    // WordPress Application Password auth can pre-populate current_user.
+    // The Native permission callback must still reject external POST writes
+    // before consulting that administrator capability.
+    if (class_exists('WP_Application_Passwords')) {
+        $admin=get_user_by('id',1);
+        $created=WP_Application_Passwords::create_new_application_password(1,['name'=>'wpai-readonly-regression']);
+        bearerHashAssert(is_array($created)&&isset($created[0],$created[1]['uuid'])&&$admin,'Could not create disposable Application Password');
+        $basic='Basic '.base64_encode($admin->user_login.':'.$created[0]);
+        $appRead=new WP_REST_Request('GET','/okean-ai/v1/status');
+        $appRead->set_header('authorization',$basic);
+        wp_set_current_user(0);
+        bearerHashAssert(OAI_REST::perm($appRead)===true,'Application Password read-only GET was rejected');
+        $appWrite=new WP_REST_Request('POST','/okean-ai/v1/content/patch');
+        $appWrite->set_header('authorization',$basic);
+        wp_set_current_user(0);
+        bearerHashAssert(OAI_REST::perm($appWrite)===false,'Application Password POST write bypassed the external read-only boundary');
+        WP_Application_Passwords::delete_application_password(1,$created[1]['uuid']);
+    }
+
     // Legacy alias migration must preserve the exact same credential.
     $legacyAlias='wpai_legacy_alias_'.bin2hex(random_bytes(24));
     delete_option('oai_bearer_token_hash');
