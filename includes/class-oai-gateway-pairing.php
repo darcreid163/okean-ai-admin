@@ -27,9 +27,19 @@ class OAI_Gateway_Pairing {
  }
  private static function has_credentials(){
   global $wpdb;
-  if(!is_object($wpdb)||!method_exists($wpdb,'get_var')||!method_exists($wpdb,'esc_like')||!isset($wpdb->options))return false;
+  if(!is_object($wpdb)||!method_exists($wpdb,'get_col')||!method_exists($wpdb,'esc_like')||!isset($wpdb->options))return false;
   $like=$wpdb->esc_like(self::CREDENTIAL_PREFIX).'%';
-  return (bool)$wpdb->get_var($wpdb->prepare("SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s LIMIT 1",$like));
+  $names=$wpdb->get_col($wpdb->prepare("SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s LIMIT 100",$like));
+  if(!is_array($names))return false;
+  foreach($names as $name){
+   $record=get_option((string)$name,array());
+   if(!is_array($record))continue;
+   if(($record['usage_projection']??null)!=='wpai-site-usage-v1')continue;
+   if(!self::valid_public_key($record['signing_public_key']??null))continue;
+   if(!is_string($record['signing_key_id']??null)||!preg_match('/^[a-f0-9]{16}$/D',$record['signing_key_id']))continue;
+   return true;
+  }
+  return false;
  }
  /**
   * A paired site must not fall back to unlimited local usage. Scanning the
