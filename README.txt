@@ -146,7 +146,7 @@ For security issues, follow the private reporting instructions in the project's 
 == Upgrade Notice ==
 
 = 2.1.19 =
-Cloud now owns all plan and quota decisions. Paired sites display the signed server entitlement; unpaired or unverified sites no longer receive a local Free fallback. Reconnect a site if its existing pairing does not provide a current signed usage projection.
+Cloud now owns all plan and quota decisions. Paired sites display the signed server entitlement; unpaired or unverified sites no longer receive a local Free fallback. Reconnect a site if its existing pairing does not provide a current signed usage projection. As a safety measure, the build update disables AI Lifecycle Control and Test Automation sessions; an administrator must review and re-enable them if still required.
 
 = 2.1.18 =
 Security and compatibility update. Rate-limit admission is now atomic across concurrent requests. The database upgrade adds a dedicated counter table and preserves existing operation, connection and quota records.
