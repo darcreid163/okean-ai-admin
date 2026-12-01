@@ -156,11 +156,18 @@ if($phase==='seed') {
     $actualTables=$wpdb->get_col('SHOW TABLES');
     $expectedTables=$state['tables'];
     if (WPAI_CLOUD_VERSION==='0.3.13-dev') {
-        // Candidate provisioning now materializes the bound server licence
-        // schema for every account; these three additive tables are expected.
-        $expectedTables[]=$wpdb->prefix.'wpai_gateway_licenses';
-        $expectedTables[]=$wpdb->prefix.'wpai_gateway_license_activations';
-        $expectedTables[]=$wpdb->prefix.'wpai_gateway_license_events';
+        // Bound-license storage is lazy on historical databases. If bootstrap
+        // has materialized it, require the complete three-table schema; otherwise
+        // keep the pristine legacy table set and let first account provisioning add it.
+        $licenseTables=[
+            $wpdb->prefix.'wpai_gateway_licenses',
+            $wpdb->prefix.'wpai_gateway_license_activations',
+            $wpdb->prefix.'wpai_gateway_license_events',
+        ];
+        $licensePresent=array_values(array_intersect($licenseTables,$actualTables));
+        cloudUpgradeAssert($licensePresent===[] || count($licensePresent)===count($licenseTables),
+            'Partial bound-license schema appeared during upgrade: '.json_encode($licensePresent));
+        if(count($licensePresent)===count($licenseTables)) $expectedTables=array_merge($expectedTables,$licenseTables);
     }
     if ($expectBatch) {
         $expectedTables[]=$wpdb->prefix.'wpai_gateway_sse_sessions';
