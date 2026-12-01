@@ -5,6 +5,8 @@ namespace WPAICloudGateway;
 /** Pilot configuration. Keys never appear in HTML, REST, logs or autoloaded options. */
 final class Settings {
     private const KEY_OPTION='wpai_gateway_wrapped_keys_v1';
+    private const ACCESS_META='wpai_gateway_access';
+    private const REVOKED_META='wpai_gateway_access_revoked';
     public static function endpoint(): string {
         $url=defined('WP_AI_CLOUD_PUBLIC_MCP_URL')?WP_AI_CLOUD_PUBLIC_MCP_URL:'https://wpaiadmin.ru/mcp';
         $p=is_string($url)?parse_url($url):false;
@@ -21,6 +23,7 @@ final class Settings {
         $user=get_user_by('id',(int)$owner);
         if(!$user||!user_can($user,'read'))return false;
         if (user_can($user,'manage_options') || in_array((int)$owner,get_option('wpai_gateway_beta_users',[]),true)) return true;
+        if (get_user_meta((int)$owner,self::ACCESS_META,true)!=='1') return false;
 
         // Every authenticated WordPress account receives a server-issued Free baseline.
         // Paid upgrades are still derived exclusively from the authoritative licence registry.
@@ -38,9 +41,10 @@ final class Settings {
             // Missing/inaccessible Cloud licence tables must never grant access.
             return false;
         }
-        // Every authenticated WordPress account receives the server-issued
-        // Free baseline. Active Free and paid entitlements are both eligible;
-        // missing, disabled, suspended, expired and future rows still fail closed.
+        // The per-user gateway marker is granted when a Cloud account is first
+        // provisioned. It is not an administrator capability and is revoked
+        // when an administrator is demoted. Active Free and paid entitlements
+        // are both eligible; invalid server licences still fail closed.
         if (!is_array($row) || ($row['status']??'')!==Licenses::ACTIVE) return false;
         $now=time();
         return (int)($row['starts_at']??0)<=$now
@@ -105,6 +109,16 @@ final class Settings {
         QuotaPolicy::validate($policy);
         return $policy;
     }
+    public static function grantGatewayAccess(string $owner): void {
+        $user=get_user_by('id',(int)$owner);
+        if(!$user||user_can($user,'manage_options')||get_user_meta((int)$owner,self::REVOKED_META,true)==='1')return;
+        update_user_meta((int)$owner,self::ACCESS_META,'1');
+    }
+    public static function roleChanged(int $userId,string $role,array $oldRoles): void {
+        if(!in_array('administrator',$oldRoles,true)||$role==='administrator')return;
+        delete_user_meta($userId,self::ACCESS_META);
+        update_user_meta($userId,self::REVOKED_META,'1');
+    }
     public static function account(string $owner): void {
         global $wpdb;
         $table=\WPAI_Cloud_DB::table('accounts');
@@ -115,5 +129,6 @@ final class Settings {
             $row=$wpdb->get_row($wpdb->prepare("SELECT id,status FROM $table WHERE wp_user_id=%d",(int)$owner),ARRAY_A);
         }
         if (!$row || $row['status']!=='active') throw new Fault('core_account_unavailable',403);
+        self::grantGatewayAccess($owner);
     }
 }
