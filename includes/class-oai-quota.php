@@ -4,9 +4,10 @@ if (!defined('ABSPATH')) exit;
 
 class OAI_Quota {
  private static $central_dispatch_depth=0;
+ private const READ_ONLY_LOCAL_TOOLS=array('wp_get_site','wp_list_plugins','wp_list_themes','wp_read_post','gutenberg_get_blocks','elementor_get_structure','woocommerce_search_products');
 
- /** Legacy compatibility only: Native does not decide which operations are billable. */
- public static function units($tool){return 1;}
+ /** Direct Native MCP may expose only explicitly read-only tools without Cloud metering. */
+ public static function units($tool){return in_array(str_replace('.','_',strtolower((string)$tool)),self::READ_ONLY_LOCAL_TOOLS,true)?0:1;}
  public static function plans(){return array();}
  public static function is_engineering_access(){return false;}
 
@@ -66,7 +67,7 @@ class OAI_Quota {
   return new WP_Error('oai_cloud_gateway_required','Usage is metered only by the WP AI Admin Cloud Gateway',array('status'=>409));
  }
  public static function run_metered($key,$channel,$fingerprint,$callback,$amount=1,$legacy_key=''){
-  if(self::$central_dispatch_depth>0)return $callback();
+  if(self::$central_dispatch_depth>0||absint($amount)===0)return $callback();
   return new WP_Error('oai_cloud_gateway_required','Billable operations must be dispatched and metered by the WP AI Admin Cloud Gateway',array('status'=>409));
  }
  public static function without_local_metering($callback){
