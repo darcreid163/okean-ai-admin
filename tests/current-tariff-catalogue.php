@@ -72,16 +72,11 @@ $assert(($data['automatic_money_debits'] ?? true) === false, 'automatic money de
 
 // Native verifies the server signature and contract shape; it must not ship
 // its own plan catalogue, plan-to-limit mapping or standalone Free fallback.
-$nativeFiles = array(
-    dirname(__DIR__) . '/includes/class-oai-quota.php',
-    dirname(__DIR__) . '/includes/class-oai-cloud-usage.php',
-    dirname(__DIR__) . '/includes/class-oai-control-plane.php',
-    dirname(__DIR__) . '/includes/class-oai-license.php',
-);
+$nativeFiles = glob(dirname(__DIR__) . '/includes/*.php') ?: array();
+$assert(count($nativeFiles)>0, 'Native source directory is empty');
 foreach ($nativeFiles as $nativeFile) {
-    $assert(is_file($nativeFile), 'Native entitlement source file is missing');
     $source = (string) file_get_contents($nativeFile);
-    $assert(!preg_match('/\\b(?:PLAN_LIMITS|PLAN_LABELS|plan_limits|local_plan|LOCAL_PLAN|LOCAL_MODE)\\b/', $source),
+    $assert(!preg_match('/\\b(?:PLAN_LIMITS|PLAN_LABELS|plan_limits|local_plan|LOCAL_PLAN|LOCAL_MODE|activate_local_owner|set_local_license|deactivate_local_owner|oai_plan)\\b/', $source),
         'Native still contains a local tariff/plan authority in ' . basename($nativeFile));
 }
 $nativeQuota = (string) file_get_contents(dirname(__DIR__) . '/includes/class-oai-quota.php');
