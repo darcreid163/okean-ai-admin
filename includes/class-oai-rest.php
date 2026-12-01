@@ -21,7 +21,12 @@ class OAI_REST {
   if(!$auth && isset($_SERVER['HTTP_AUTHORIZATION'])) $auth=(string)wp_unslash($_SERVER['HTTP_AUTHORIZATION']);
   return trim($auth);
  }
+ private static function external_read_only($req){
+  $method=strtoupper((string)$req->get_method());
+  return in_array($method,array('GET','HEAD'),true);
+ }
  public static function application_password_user($req){
+  if(!self::external_read_only($req))return new WP_Error('oai_cloud_gateway_required','External AI write requests must use the centrally metered WP AI Admin Cloud Gateway',array('status'=>409));
   if(!function_exists('wp_authenticate_application_password')) return new WP_Error('oai_app_password_unavailable','WordPress Application Passwords are unavailable',array('status'=>501));
   $auth=self::authorization_header($req);
   if($auth==='' || stripos($auth,'basic ')!==0) return new WP_Error('oai_app_password_required','Basic Application Password authorization required',array('status'=>401));
@@ -41,13 +46,10 @@ class OAI_REST {
   $p=preg_split('/\s+/',trim($auth));
   if(count($p)!==2 || strtolower($p[0])!=='bearer' || self::token_hash()==='' || !hash_equals(self::token_hash(),hash('sha256',$p[1]))) return false;
   // Bearer auth is a WordPress API credential, not a logged-in browser session.
-  // Bind it to the local-owner administrator so callbacks that use current_user_can()
-  // see the same security principal that authenticated the request.
+  // Bind the read-only token to its original administrator. A legacy licence
+  // record may supply only this historical user ID; its plan/active fields are ignored.
   $uid=absint(get_option('oai_bearer_user_id',0));
-  if(!$uid){
-   $license=OAI_License::status();
-   $uid=absint($license['owner_user_id']??0);
-  }
+  if(!$uid){$legacy_license=get_option('oai_license',array());$uid=is_array($legacy_license)?absint($legacy_license['owner_user_id']??0):0;}
   if($uid && user_can($uid,'manage_options')) wp_set_current_user($uid);
   return (bool)$uid && user_can($uid,'manage_options');
  }
@@ -507,7 +509,7 @@ class OAI_REST {
   $url=add_query_arg(array('preview_token'=>$token,'expires'=>$expires),rest_url('okean-ai/v1/preview/'.$id));
   return array('ok'=>true,'id'=>$id,'operation_id'=>$r['operation_id'],'status'=>$r['status'],'expires'=>$expires,'expires_in'=>$ttl,'url'=>$url);
  }
- public static function site(){ $theme=wp_get_theme(); $quota=class_exists('OAI_Quota')?OAI_Quota::status():array(); return array('name'=>get_bloginfo('name'),'description'=>get_bloginfo('description'),'url'=>home_url('/'),'wp_version'=>get_bloginfo('version'),'php_version'=>PHP_VERSION,'theme'=>$theme->get('Name').' '.$theme->get('Version'),'woocommerce'=>class_exists('WooCommerce'),'elementor'=>defined('ELEMENTOR_VERSION')?ELEMENTOR_VERSION:null,'memory_limit'=>ini_get('memory_limit'),'plan'=>array('slug'=>(string)($quota['plan']??'unknown'),'name'=>(string)($quota['label']??'Тариф не подтверждён'),'source'=>(string)($quota['source']??'local'),'state'=>(string)($quota['state']??'local')),'quota'=>$quota); }
+ public static function site(){ $theme=wp_get_theme(); $quota=class_exists('OAI_Quota')?OAI_Quota::status():array(); return array('name'=>get_bloginfo('name'),'description'=>get_bloginfo('description'),'url'=>home_url('/'),'wp_version'=>get_bloginfo('version'),'php_version'=>PHP_VERSION,'theme'=>$theme->get('Name').' '.$theme->get('Version'),'woocommerce'=>class_exists('WooCommerce'),'elementor'=>defined('ELEMENTOR_VERSION')?ELEMENTOR_VERSION:null,'memory_limit'=>ini_get('memory_limit'),'plan'=>array('slug'=>(string)($quota['plan']??'unknown'),'name'=>(string)($quota['label']??'Тариф не подтверждён'),'source'=>(string)($quota['source']??'cloud'),'state'=>(string)($quota['state']??'unknown')),'quota'=>$quota); }
  public static function plugins(){ require_once ABSPATH.'wp-admin/includes/plugin.php'; $out=array(); foreach(get_plugins() as $file=>$p){$out[]=array('plugin'=>$file,'name'=>$p['Name'],'version'=>$p['Version'],'active'=>is_plugin_active($file));} return $out; }
  private static function redact_elementor_data($data){return OAI_Read::option_value('_elementor_data',$data);}
  private static function elementor_meta($id){
