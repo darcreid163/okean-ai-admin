@@ -73,8 +73,13 @@ final class Surface {
         status_header(200);header('Content-Type: text/html; charset=utf-8');header('X-Frame-Options: DENY');header('Referrer-Policy: no-referrer');header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
         echo '<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>WP AI Admin — подключение</title><style>body{font:16px system-ui;max-width:700px;margin:50px auto;padding:20px;background:#f5f7fc;color:#14234a}main{background:#fff;padding:32px;border-radius:20px}input,button{font:inherit;padding:10px;margin:8px 0}button{background:#234bd9;color:white;border:0;border-radius:8px}label{display:block}code{overflow-wrap:anywhere}</style><main><h1>WP AI Admin</h1>';
         try {
+            // Provision the server-owned Free baseline before checking access.
+            // New users therefore receive the same signed entitlement as every
+            // other account before pairing, OAuth consent or MCP authentication.
+            Settings::account($owner);
+            $core=WordPress::operatorCore();
+            $core->ensureAccount($owner);
             if(!Settings::eligible($owner))throw new Fault('beta_access_not_granted',403);
-            Settings::account($owner);$core=WordPress::operatorCore();$core->ensureAccount($owner);
             if($kind==='portal')self::portal($owner,$core);elseif($kind==='pair_callback')self::paired($owner);else self::consent($owner,$core);
         } catch(Fault $e) {
             $message=match($e->reason) {
