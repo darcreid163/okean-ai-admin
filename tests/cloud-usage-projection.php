@@ -93,8 +93,9 @@ usageAssert(OAI_Cloud_Usage::verify(usageSigned($badScheme,$secret,$now,$site,$s
 $badLimit=$claims;$badLimit['limit']=0;$badLimit['remaining']=0;
 usageAssert(OAI_Cloud_Usage::verify(usageSigned($badLimit,$secret,$now,$site,$siteId),$context,$now)['reason']==='claims','Zero-limit projection accepted');
 
-// Legacy monthly projections remain readable, but the approved tariffs_v3
-// contract must match the current five-plan daily catalogue exactly.
+// Legacy monthly projections remain readable. For current tariffs_v3, Native
+// validates the signed UTC period and balance shape but does not duplicate the
+// server's plan-to-limit or plan-label catalogue.
 $legacy=$claims;
 $legacy['plan']='free';$legacy['limit']=100;$legacy['used']=0;$legacy['reserved']=0;$legacy['remaining']=100;
 $legacy['period']='2026-11';$legacy['period_kind']='calendar_month_utc';$legacy['quota_scheme']='legacy_monthly_v1';$legacy['quota_status']='approved';
@@ -120,11 +121,11 @@ $projectionMethod=new ReflectionMethod(OAI_Cloud_Usage::class,'public_projection
 $projectionMethod->setAccessible(true);
 usageAssert($projectionMethod->invoke(null,$currentResult['claims'])['plan_label']==='PRO++','Current PRO++ label not canonicalized');
 $wrongV3Limit=$currentV3;$wrongV3Limit['limit']=50;$wrongV3Limit['remaining']=0;
-usageAssert(OAI_Cloud_Usage::verify(usageSigned($wrongV3Limit,$secret,$now,$site,$siteId),$context,$now)['reason']==='tariff_limit','Current PRO++ with Free quota accepted');
+usageAssert(OAI_Cloud_Usage::verify(usageSigned($wrongV3Limit,$secret,$now,$site,$siteId),$context,$now)['valid']===true,'Native duplicated the Cloud plan-to-limit catalogue');
 $wrongV3Period=$currentV3;$wrongV3Period['period_kind']='calendar_month_utc';$wrongV3Period['period']='2026-11';
 usageAssert(OAI_Cloud_Usage::verify(usageSigned($wrongV3Period,$secret,$now,$site,$siteId),$context,$now)['reason']==='tariff_period','Monthly tariffs_v3 projection accepted');
 $wrongV3Label=$currentV3;$wrongV3Label['plan_label']='Free';
-usageAssert(OAI_Cloud_Usage::verify(usageSigned($wrongV3Label,$secret,$now,$site,$siteId),$context,$now)['reason']==='tariff_label','Mismatched signed plan label accepted');
+usageAssert(OAI_Cloud_Usage::verify(usageSigned($wrongV3Label,$secret,$now,$site,$siteId),$context,$now)['valid']===true,'Native rejected a signed server-defined plan label');
 $pendingV3=$currentV3;$pendingV3['limit']=null;$pendingV3['remaining']=null;$pendingV3['quota_status']='requires_owner_approval';
 usageAssert(OAI_Cloud_Usage::verify(usageSigned($pendingV3,$secret,$now,$site,$siteId),$context,$now)['valid']===true,'Pending current PRO++ entitlement rejected');
 // Licence display claims are signed evidence, strict and all-or-nothing.
@@ -180,7 +181,7 @@ usageAssert(OAI_Cloud_Usage::verify($garbage,$context,$now)['reason']==='signatu
 $GLOBALS['wpai_test_options']=[];
 $GLOBALS['wpai_credentials']=[];
 class OAI_Gateway_Pairing { const CREDENTIAL_PREFIX='oai_pair_credential_'; }
-class OAI_Quota { public static function status(){return ['plan'=>'free','limit'=>100,'used'=>3,'remaining'=>97,'label'=>'Free']; } }
+class OAI_Quota { public static function status(){return self::local_status();} public static function local_status(){return ['plan'=>'unknown','limit'=>null,'used'=>null,'remaining'=>null,'label'=>'Тариф не подтверждён сервером','source'=>'cloud','state'=>'unpaired','available'=>false];} }
 class WPAI_Usage_DB { public $options='wp_options'; public function prepare($sql,...$args){return $sql;} public function esc_like($value){return addcslashes((string)$value,'_%\\');} public function get_col($sql){return $GLOBALS['wpai_credentials']; } }
 $GLOBALS['wpdb']=new WPAI_Usage_DB();
 function is_user_logged_in(){return true;}
@@ -192,7 +193,7 @@ $usage_home=$site;
 
 $empty=OAI_Cloud_Usage::status();
 usageAssert($empty['state']==='unpaired'&&$empty['available']===false&&$empty['projection']===null,'Unpaired dashboard fabricated server usage');
-usageAssert(($empty['local']['used']??null)===3,'Local meter diagnostic removed');
+usageAssert(($empty['local']['used']??null)===null&&($empty['local']['limit']??null)===null,'Unpaired local quota fallback was exposed');
 
 $hash=str_repeat('c',64);$GLOBALS['wpai_credentials']=['oai_pair_credential_'.$hash];
 $GLOBALS['wpai_test_options']['oai_pair_credential_'.$hash]=['user_id'=>42,'account_id'=>'42','account_label'=>'Owner','created_at'=>$now,
