@@ -56,6 +56,7 @@ function wooCpn_mcp(string $token,string $name,array $arguments) {
 }
 
 wp_set_current_user(1);
+global $wpdb;
 $product_id=0;$category_id=0;$coupon_a=0;$coupon_b=0;$limited=0;$role='';
 $mcp_options=array(
     'oai_mcp_enabled'=>get_option('oai_mcp_enabled',null),
