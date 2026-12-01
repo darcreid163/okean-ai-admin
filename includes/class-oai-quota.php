@@ -5,7 +5,10 @@ if (!defined('ABSPATH')) exit;
 class OAI_Quota {
  private static $central_dispatch_depth=0;
 
- /** Direct Native MCP may execute only tools absent from the canonical write-tool registry. */
+ /**
+  * Direct Native MCP may execute only tools absent from the canonical write-tool registry.
+  * Cloud Gateway dispatch bypasses this local path and is metered by the server.
+  */
  public static function units($tool){
   if(!class_exists('OAI_Platform'))return 1;
   $normalized=str_replace('.','_',strtolower((string)$tool));
