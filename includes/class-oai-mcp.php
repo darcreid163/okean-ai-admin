@@ -171,7 +171,7 @@ class OAI_MCP {
  }
  private static function resource_read($id,$p){
   $uri=(string)($p['uri']??'');
-  if($uri==='okean://site/status')$value=OAI_REST::site();
+  if($uri==='okean://site/status'){self::refresh_paired_cloud_entitlements();$value=OAI_REST::site();}
   elseif($uri==='okean://capabilities')$value=OAI_Capabilities::available();
   elseif($uri==='okean://operations')$value=OAI_REST::sandbox_list();
   else return self::response($id,null,array('code'=>-32002,'message'=>'Unknown resource'));
@@ -567,7 +567,7 @@ class OAI_MCP {
    case 'wp_visual_qa_result':$out=OAI_Visual_QA::result((string)($a['probe_id']??''));break;
    case 'system_page_qa_run':$out=OAI_Page_QA::run(absint($a['post_id']??0),(string)($a['probe_id']??''));break;
    case 'wp_get_theme_mods':$rr=new WP_REST_Request('GET','/okean-ai/v1/read/theme-mods');if(array_key_exists('name',$a))$rr->set_param('name',$a['name']);$out=OAI_Theme_Mods::get($rr);break;
-   case 'wp_get_site':$out=OAI_REST::site();break;
+   case 'wp_get_site':self::refresh_paired_cloud_entitlements();$out=OAI_REST::site();break;
    case 'wp_list_plugins':$out=OAI_REST::plugins();break;
    case 'wp_list_themes':$out=OAI_REST::themes();break;
    case 'wp_list_post_types':$out=OAI_REST::post_types();break;
