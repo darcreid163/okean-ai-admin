@@ -116,7 +116,7 @@ try{
  $directKey='transport-direct-write-'.bin2hex(random_bytes(8));
  $opsBeforeDirect=OAI_DB::count_all();
  $claimsBeforeDirect=ctpClaimCount('post');
- $directWrite=ctpLicenseError(ctpMcp($token,'wordpress_create_draft',['title'=>'Direct Native write must block','content'=>'no local write','post_type'=>'post','final_status'=>'draft','idempotency_key'=>$directKey],'local-write-1'),402,'Direct Native MCP write without Cloud Gateway');
+ $directWrite=ctpQuotaError(ctpMcp($token,'wordpress_create_draft',['title'=>'Direct Native write must block','content'=>'no local write','post_type'=>'post','final_status'=>'draft','idempotency_key'=>$directKey],'local-write-1'),409,'Direct Native MCP write without Cloud Gateway');
  ctpOk(OAI_DB::count_all()===$opsBeforeDirect,'Blocked direct Native write created an operation');
  ctpOk(ctpClaimCount('post')===$claimsBeforeDirect,'Blocked direct Native write created a creation claim');
  ctpOk(ctpTitleCount('Direct Native write must block')===0,'Blocked direct Native write created a post');
