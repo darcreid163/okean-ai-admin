@@ -25,7 +25,11 @@ try {
     $request=new WP_REST_Request('GET','/okean-ai/v1/status');
     $request->set_header('authorization','Bearer '.$legacy);
     wp_set_current_user(0);
-    bearerHashAssert(OAI_REST::perm($request)===true,'Existing bearer token stopped authenticating after hash migration');
+    bearerHashAssert(OAI_REST::perm($request)===true,'Existing bearer token stopped authenticating for read-only requests');
+    wp_set_current_user(0);
+    $writeRequest=new WP_REST_Request('POST','/okean-ai/v1/content/patch');
+    $writeRequest->set_header('authorization','Bearer '.$legacy);
+    bearerHashAssert(OAI_REST::perm($writeRequest)===false,'External bearer token must not execute a write outside Cloud metering');
     wp_set_current_user(0);
     $wrong=new WP_REST_Request('GET','/okean-ai/v1/status');
     $wrong->set_header('authorization','Bearer '.$legacy.'-wrong');
