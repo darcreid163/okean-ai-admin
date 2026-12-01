@@ -20,10 +20,6 @@ final class Settings {
     public static function eligible(string $owner): bool {
         $user=get_user_by('id',(int)$owner);
         if(!$user||!user_can($user,'read'))return false;
-        // Free provisioning creates an entitlement, not an administrative role.
-        // A demoted WordPress user must not retain Cloud gateway access merely
-        // because the account now has a perpetual Free baseline.
-        if (!user_can($user,'manage_options') && !in_array((int)$owner,get_option('wpai_gateway_beta_users',[]),true)) return false;
         if (user_can($user,'manage_options') || in_array((int)$owner,get_option('wpai_gateway_beta_users',[]),true)) return true;
 
         // Every authenticated WordPress account receives a server-issued Free baseline.
