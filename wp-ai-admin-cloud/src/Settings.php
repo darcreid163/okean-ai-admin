@@ -123,12 +123,14 @@ final class Settings {
         global $wpdb;
         $table=\WPAI_Cloud_DB::table('accounts');
         $row=$wpdb->get_row($wpdb->prepare("SELECT id,status FROM $table WHERE wp_user_id=%d",(int)$owner),ARRAY_A);
+        $created=false;
         if (!$row) {
             $now=gmdate('Y-m-d H:i:s');
             $wpdb->query($wpdb->prepare("INSERT IGNORE INTO $table (wp_user_id,status,created_at,updated_at) VALUES (%d,'active',%s,%s)",(int)$owner,$now,$now));
             $row=$wpdb->get_row($wpdb->prepare("SELECT id,status FROM $table WHERE wp_user_id=%d",(int)$owner),ARRAY_A);
+            $created=(bool)$row;
         }
         if (!$row || $row['status']!=='active') throw new Fault('core_account_unavailable',403);
-        self::grantGatewayAccess($owner);
+        if($created)self::grantGatewayAccess($owner);
     }
 }
