@@ -43,6 +43,10 @@ namespace {
     $check(!\WPAICloudGateway\Settings::eligible('42'), 'Demoting an administrator revokes the gateway marker');
     \WPAICloudGateway\Settings::grantGatewayAccess('42');
     $check(!\WPAICloudGateway\Settings::eligible('42'), 'A revoked gateway marker is not automatically re-granted');
+    $gatewayAccessRevoked = null; $gatewayAccess = null;
+    \\WPAICloudGateway\\Settings::grantGatewayAccess('42');
+    \\WPAICloudGateway\\Settings::roleRemoved(42, 'administrator');
+    $check(!\\WPAICloudGateway\\Settings::eligible('42'), 'Removing the administrator role revokes the gateway marker');
     $gatewayAccess = '1'; $gatewayAccessRevoked = null;
     $check(\WPAICloudGateway\Settings::eligible('42'), 'An active server-issued Free baseline must make a new authenticated account eligible');
 
