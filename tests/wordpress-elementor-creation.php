@@ -13,7 +13,8 @@ function ecCreate($title,$key,$data=null){
  return OAI_REST::elementor_create_page($r);
 }
 wp_set_current_user(1);
-$lic=OAI_License::activate_local_owner(1);ecAssert(!is_wp_error($lic),'Disposable license activation failed');
+$lic=OAI_License::activate_local_owner(1);ecAssert(!is_wp_error($lic),'Disposable permission fixture activation failed');
+register_shutdown_function(static function(){if(class_exists('OAI_License'))OAI_License::deactivate_local_owner();});
 ecAssert(current_user_can('edit_pages')&&OAI_Elementor::available(),'Elementor/page edit support unavailable');
 $initial=ecCount();$ops=OAI_DB::count_all();
 $a=ecCreate('WP AI Elementor First','elementor-create-first-1234567');
