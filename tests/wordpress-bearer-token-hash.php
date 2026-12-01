@@ -30,6 +30,8 @@ try {
     $writeRequest=new WP_REST_Request('POST','/okean-ai/v1/content/patch');
     $writeRequest->set_header('authorization','Bearer '.$legacy);
     bearerHashAssert(OAI_REST::perm($writeRequest)===false,'External bearer token must not execute a write outside Cloud metering');
+    wp_set_current_user(1);
+    bearerHashAssert(OAI_REST::perm($writeRequest)===false,'A current admin identity must not bypass the external bearer write restriction');
     wp_set_current_user(0);
     $wrong=new WP_REST_Request('GET','/okean-ai/v1/status');
     $wrong->set_header('authorization','Bearer '.$legacy.'-wrong');
