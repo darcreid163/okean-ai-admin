@@ -41,7 +41,7 @@ $GLOBALS['test_options']=array(
 class OAI_DB { public static function quota_table(){return 'wp_oai_quota';} }
 class OAI_Cloud_Usage {
  public static $state='verified';
- public static $projection=array('plan'=>'businesspro','plan_label'=>'PRO++','limit'=>10000,'used'=>125,'reserved'=>5,'remaining'=>9870,'period'=>'2026-12-01','period_kind'=>'calendar_day_utc','period_end_utc'=>'2026-12-02T00:00:00Z','quota_status'=>'approved','expires_at'=>time()+300,'license_status'=>'active');
+ public static $projection=array('plan'=>'businesspro','plan_label'=>'PRO++','limit'=>10000,'used'=>125,'reserved'=>5,'remaining'=>9870,'period'=>'2026-12-01','period_kind'=>'calendar_day_utc','period_end_utc'=>'2026-12-02T00:00:00Z','quota_status'=>'approved','expires_at'=>1893456000,'license_status'=>'active');
  public static function status($refresh=false,$include_local=true){
   $known=in_array(self::$state,array('verified','stale'),true);
   return array('state'=>self::$state,'available'=>$known,'reason'=>$known?'':'unavailable','projection'=>$known?self::$projection:null,'checked_at'=>time());
