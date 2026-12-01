@@ -21,7 +21,12 @@ class OAI_REST {
   if(!$auth && isset($_SERVER['HTTP_AUTHORIZATION'])) $auth=(string)wp_unslash($_SERVER['HTTP_AUTHORIZATION']);
   return trim($auth);
  }
+ private static function external_read_only($req){
+  $method=strtoupper((string)$req->get_method());
+  return in_array($method,array('GET','HEAD'),true);
+ }
  public static function application_password_user($req){
+  if(!self::external_read_only($req))return new WP_Error('oai_cloud_gateway_required','External AI write requests must use the centrally metered WP AI Admin Cloud Gateway',array('status'=>409));
   if(!function_exists('wp_authenticate_application_password')) return new WP_Error('oai_app_password_unavailable','WordPress Application Passwords are unavailable',array('status'=>501));
   $auth=self::authorization_header($req);
   if($auth==='' || stripos($auth,'basic ')!==0) return new WP_Error('oai_app_password_required','Basic Application Password authorization required',array('status'=>401));
