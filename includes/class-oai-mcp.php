@@ -154,6 +154,9 @@ class OAI_MCP {
    // resolver steps are not charged separately.
    if(class_exists('OAI_Quota')){
     $callback=static function()use($id,$params){return self::call_tool($id,$params);};
+    // Native OAuth remains read-only without local metering. Every write still
+    // requires the paired Cloud Gateway and is metered by the server.
+    if(!$write)return $callback();
     if((self::$auth_context['quota_authority']??'')==='central_gateway')return OAI_Quota::without_local_metering($callback);
     $arguments=is_array($params['arguments']??null)?$params['arguments']:array();
     $fingerprint=wp_json_encode(array('method'=>'tools/call','tool'=>$tool_name,'arguments'=>$arguments),JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);
