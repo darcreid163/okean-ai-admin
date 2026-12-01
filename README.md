@@ -7,9 +7,9 @@
 - Основной монорепозиторий: `darcreid163/okean-ai-admin`; рабочая ветка по умолчанию — `main`.
 - Последний подтвержденный merge в main: PR #268, merge commit `5b2f0508c5eb68846009e17d5d18455a5aa10097`.
 - PR #253 — merged; он объединил Native/Cloud тарифы и Robokassa entitlement reconciliation.
-- PR #268 — merged; Cloud Core создаёт серверный бессрочный FREE entitlement при первичном provision аккаунта до проверки eligibility.
+- PR #268 — merged; Cloud Core создаёт серверный бессрочный FREE entitlement при первичном provision аккаунта до проверки eligibility. Само назначение FREE не повышает роль и не отменяет существующее правило доступа: обычный subscriber без beta-допуска/платной лицензии не получает Gateway pairing только из-за FREE.
 - Native: **2.1.19 candidate**, DB schema 25. PR #269: Cloud — единственный источник тарифов/квот; локальные тарифы, Local Owner entitlement и локальное списание отключаются.
-- PR #269: [security/server-only-entitlements-v2](https://github.com/darcreid163/okean-ai-admin/pull/269), текущий проверяемый HEAD `4ff9ed4980d3178e1c2311a9a6b351788bdd1493`. Native PHP matrix прошла; WordPress smoke matrix ещё выполняется. До завершения exact-head CI PR не квалифицирован и не влит.
+- PR #269: [Cloud — единственный источник тарифов/квот](https://github.com/darcreid163/okean-ai-admin/pull/269). Native 2.1.19 candidate проходит повторную exact-head CI проверку; до завершения всех PHP, WordPress smoke, Cloud Core и Secret History Scan PR не квалифицирован и не влит.
 - Cloud Core: **0.3.13-dev**, Gateway schema 4; исходный код Free provisioning уже в main, но фактическая установка этого кандидата на `wpaiadmin.ru` отдельно не подтверждена.
 - Native показывает тариф и квоту только из свежей подписанной Cloud projection. Без pairing или при stale/unknown projection тариф и остаток не подменяются локальным Free.
 - Прямые Native MCP/OAuth/Agent подключения ограничены read-only поверхностью; billable MCP/Agent writes должны идти через Cloud Gateway. wp-admin human approval flow сохраняется.
