@@ -26,10 +26,9 @@ class OAI_Admin {
    if(!is_string($persisted)||!hash_equals($new_hash,$persisted))return;
   }
   if(!get_option('oai_bearer_user_id',0)){
-   // Bind a newly created read-only API token to the current admin identity;
-   // the token itself never grants tariff or write authority.
-   $uid=absint(get_current_user_id());
-   if($uid&&user_can($uid,'manage_options'))update_option('oai_bearer_user_id',$uid,false);
+   $license=OAI_License::status();
+   $uid=absint($license['owner_user_id']??0);
+   if($uid && user_can($uid,'manage_options')) update_option('oai_bearer_user_id',$uid,false);
   }
  }
  public static function dashboard_url(){return admin_url('admin.php?page=okean-ai-admin');}
