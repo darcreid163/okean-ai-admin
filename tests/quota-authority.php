@@ -48,6 +48,11 @@ class OAI_Cloud_Usage {
  }
 }
 
+class OAI_MCP {
+ public static $centralAuthorized=false;
+ public static function central_gateway_dispatch_authorized(){return self::$centralAuthorized;}
+}
+
 require dirname(__DIR__).'/includes/class-oai-license.php';
 require dirname(__DIR__).'/includes/class-oai-gateway-pairing.php';
 require dirname(__DIR__).'/includes/class-oai-quota.php';
@@ -76,6 +81,8 @@ $called=false;
 $blocked=OAI_Quota::run_metered('a'.str_repeat('0',63),'test','fingerprint',static function()use(&$called){$called=true;return true;},1);
 check(is_wp_error($blocked)&&!$called,'unpaired billable execution is rejected before callback');
 check(is_wp_error(OAI_Quota::consume(1)),'local quota consumption is disabled');
+$localCalled=false;
+check(is_wp_error(OAI_Quota::without_local_metering(static function()use(&$localCalled){$localCalled=true;return true;}))&&!$localCalled,'local caller cannot invoke the Cloud no-metering execution path');
 
 $GLOBALS['test_options']['oai_pair_credential_'.str_repeat('a',64)]=array('user_id'=>7);
 $reset();
@@ -85,6 +92,10 @@ check($paid['plan']==='businesspro'&&$paid['label']==='PRO++'&&$paid['limit']===
 check(OAI_Quota::current_plan()==='businesspro','current plan comes from the fresh signed server projection');
 check(OAI_License::user_status()['plan']==='businesspro'&&OAI_License::user_status()['quota']['limit']===10000,'license and MCP status expose the server-issued PRO++ values');
 check(OAI_License::can('mcp')===true,'fresh server entitlement authorizes paired MCP access');
+OAI_MCP::$centralAuthorized=true;
+$gatewayResult=OAI_Quota::without_local_metering(static function(){return OAI_Quota::run_metered('ignored','mcp','fingerprint',static function(){return 'executed';},1);});
+check($gatewayResult==='executed','authenticated Cloud Gateway dispatch may execute without a second local meter');
+OAI_MCP::$centralAuthorized=false;
 
 // Tampering with local options cannot alter server plan or quota.
 $GLOBALS['test_options']['oai_plan']='free';
