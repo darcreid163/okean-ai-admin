@@ -9,8 +9,8 @@
 - Состояние PR: OPEN, Draft, не влит в `main`.
 - Native: **2.1.18**, DB schema 25.
 - Cloud Core: **0.3.13-dev**, Gateway schema 4.
-- Текущий candidate HEAD после тестовых исправлений и политики каталога: `c75f8bfe3a40ea5fa30da459c03b4700f6a6946a`.
-- Ветка содержит тесты, проверяющие daily signed activation fixture, отдельные JSON-RPC IDs для различных payload и единый активный каталог тарифов v5.
+- Последний executable/test candidate до исправления точного MCP replay: `5d47ca696b07b65e5bdfc26a8fc6b52cbe774e45`; последующие обновления этого статуса в Release Audit — документационные.
+- Ветка содержит тесты, проверяющие daily signed activation fixture, отдельные JSON-RPC IDs для разных payload, точный replay одинакового запроса и единый активный каталог тарифов v5.
 - Последний полностью квалифицированный executable baseline: `1681bedf19194a01936a806350306b1b1464ea1b` — Native, Cloud Core и Secret History Scan прошли на одном SHA.
 - Exact-head Native, Cloud Core и Secret History Scan для `c75f8bfe3a40ea5fa30da459c03b4700f6a6946a` запущены: Native run `46583107445`, Cloud Core run `46583107463`, Secret History Scan run `46583107453`. До завершения всех трёх и проверки логов кандидат не квалифицирован.
 - Ветка синхронизирована с `main` по истории: merge commit `0c7884777c1149f8eb35055ab7f90b2383c3f791` включает `main` (`a06c68e52ad17f52bb16902e2f75211500a30163`) вторым родителем. GitHub compare подтверждает 0 commits behind и `mergeable:true`. PR #253 остаётся Draft/open и не влит в `main`.
