@@ -20,8 +20,8 @@ $now=gmdate('Y-m-d H:i:s');
 if ($phase==='seed') {
     nativeRestoreAssert(OAI_VERSION==='2.1.14' && (int)get_option('oai_db_version')===23,'Historical code/schema not installed');
     OAI_Platform::site_id(); OAI_Platform::installation_id();
-    $license=OAI_License::activate_local_owner(1);
-    nativeRestoreAssert(!is_wp_error($license),'Cannot seed local license');
+    // Seed a legacy local licence record to prove upgrade preserves it as inert history.
+    update_option('oai_license',['mode'=>'local-owner','active'=>true,'plan'=>'local-owner','expires_at'=>null,'features'=>['mcp','mcp_apply'],'site_id'=>OAI_License::site_id(),'license_id'=>'LOCAL-LEGACY','source'=>'local-owner','owner_user_id'=>1,'signature'=>'legacy-local-signature'],false);
     update_option('oai_mcp_enabled',true,false);
     update_option('oai_mcp_token_hash',hash('sha256','synthetic-manual-upgrade-token'),false);
     update_option('oai_bearer_token','wpai_legacy_upgrade_bearer_'.str_repeat('b',32),false);
@@ -93,5 +93,5 @@ nativeRestoreAssert(is_array(OAI_Gateway_Pairing::authenticate($token)),'Retaine
 nativeRestoreAssert(is_array(OAI_MCP_OAuth::authenticate_access_token($oauthToken)),'Retained OAuth credential no longer authenticates');
 nativeRestoreAssert(OAI_MCP_OAuth::authenticate_access_token('synthetic-revoked-access')===false,'Revoked OAuth credential became valid');
 nativeRestoreAssert(OAI_Gateway_Pairing::authenticate('oai_pair_'.str_repeat('z',43))===false,'Unknown paired credential became valid');
-nativeRestoreAssert(OAI_License::status()['active']===true,'Retained local license invalid');
+nativeRestoreAssert(OAI_License::status()['active']===false && OAI_License::status()['plan']==='unknown','Retained legacy local licence must remain inert and never grant a tariff');
 echo 'PASS: '.$phase.' identities, license, paired credential, OAuth client/code/token and pending operation'."\n";
