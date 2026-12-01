@@ -1,25 +1,42 @@
 # WP AI Admin — consolidated Beta release audit
 
 **Audit date:** 1 December 2026  
-**Status:** CURRENT EXACT-HEAD NATIVE / CLOUD / SECRET CI RUNNING; HISTORICAL TARIFF DATA POLICY ADDED; ARTIFACT QUALIFICATION AND EXTERNAL ACCEPTANCE PENDING  
+**Status:** EXECUTABLE CANDIDATE QUALIFIED; NATIVE/CLOUD PACKAGES BUILT AND VERIFIED; FINAL DOCUMENTATION-HEAD CI RE-RUN REQUIRED; EXTERNAL ACCEPTANCE AND LEGAL/SECURITY GATES OPEN  
 **Canonical development repository:** `darcreid163/okean-ai-admin`  
 **Canonical integration candidate:** PR [#253](https://github.com/darcreid163/okean-ai-admin/pull/253)  
 **Candidate branch:** `codex/robokassa-paid-entitlements-reconciled`  
-**Last fully qualified executable-code SHA:** `1681bedf19194a01936a806350306b1b1464ea1b`. The subsequent documentation-only HEAD `a00d3f6fc949e888f64aabde72574924d0bb10e6` separately passed Native, Cloud Core and Secret History Scan. The latest executable-code candidate SHA is `59229a7d6454a01bbf2f51ef8c523a16a82ad86e`; it includes the Local Owner Free 50/day enforcement, UTC daily accounting, five-tier fallback catalogue, dashboard corrections and a real WordPress/MySQL 50/51 acceptance test wired into Native smoke. A subsequent audit-only documentation sequence and the main-branch documentation merge do not change packaged runtime code. The latest test-fixture changes make the acceptance test fail closed if a Free ledger already exists, rather than deleting pre-existing quota rows, and assert HTTP 429 for the 51st billable action. Current PR HEAD is `a3f813fc9011a96502591abeeab2e49e61f3c5ba`; Native run [46418793500](https://github.com/darcreid163/okean-ai-admin/actions/runs/46418793500) is queued, Cloud Core run [46418793521](https://github.com/darcreid163/okean-ai-admin/actions/runs/46418793521) is pending, and Secret History Scan run [46418793533](https://github.com/darcreid163/okean-ai-admin/actions/runs/46418793533) is queued. Exact-head qualification is in progress, not passed. See [PR #253](https://github.com/darcreid163/okean-ai-admin/pull/253).  
-**Merge base:** `32fa28ca2edb3e66dbdc2c24fde09fe36e49237f`  
-**Latest observed main HEAD:** `a06c68e52ad17f52bb16902e2f75211500a30163`  
-**Branch state:** synchronized with `main` ancestry; GitHub compare reports `ahead` and **0 behind**. Merge commit: `0c7884777c1149f8eb35055ab7f90b2383c3f791` (parents: candidate `071ea5381c54e13ca3166e77bc01e68e2bf41f28` and main `a06c68e52ad17f52bb16902e2f75211500a30163`). PR #253 remains Draft/open/unmerged.  
-**Current comparison:** candidate branch is ahead of `main`, 0 behind; GitHub reports `mergeable: true` after the documentation merge commit. PR #253 is still Draft/open and has not been merged into `main`.
+**Current documentation HEAD before this audit update:** `78ac646f5a0f1dbf32ce5d5928a65b557518fc00`  
+**Latest executable candidate SHA:** `6c7c2c3e0efb86512faec84b6e551eef2a9f9417`. Two subsequent commits (`cfb8c693`, `78ac646f`) change documentation only; they do not change the Native or Cloud source tree.  
+**Main HEAD / merge base:** `a06c68e52ad17f52bb16902e2f75211500a30163`. Candidate branch is 225 commits ahead and 0 behind.  
+**PR state:** OPEN, Draft, unmerged. No release, tag, deployment, payment enablement, account migration, licence mutation, or production data write was performed.
 
-> This is the current consolidated audit snapshot. It supersedes the release-status conclusions in earlier dated snapshots, but does not erase their historical evidence. Re-run checks before treating any SHA or CI result as current after the candidate changes.
+> **Current qualification snapshot.** The complete Native, Cloud Core, and Secret History Scan workflows passed on the same executable candidate SHA `6c7c2c3e0efb86512faec84b6e551eef2a9f9417`. The two documentation-only commits after that tested tree require a final documentation-head workflow rerun before merge. Older run IDs and SHA references in the historical sections below are retained as evidence, not as current status.
 
 ## 1. Executive decision
 
-WP AI Admin is a technically substantial Beta candidate. Native 2.1.18 and Cloud Core 0.3.13-dev are installed on the two registered live WordPress sites, the Cloud Gateway returns a 128-tool catalog for each, and read-only Native calls succeed. No live production writes were performed. The earlier integrated executable-code baseline at SHA `1681bedf19194a01936a806350306b1b1464ea1b` has exact-SHA Native, Cloud Core and Secret History Scan PASS. This does not qualify the later Local Owner quota changes or the current candidate HEAD.
+The current executable candidate has passed the full automated Native and Cloud qualification on exact executable SHA `6c7c2c3e0efb86512faec84b6e551eef2a9f9417`:
 
-**The project is not yet approved for public release or paid self-service.** Automated code, tenant-isolation, full scoped staging lifecycle/restore, PHP 8.5 and release-artifact gates now pass. Remaining blockers are real Robokassa checkout-to-entitlement E2E, actual ChatGPT token expiry/reconnect, independent security review, and owner/legal approval and publication of accurate product/privacy/refund/support documentation.
+| Gate | Workflow / evidence | Result |
+|---|---|---|
+| Native PHP matrix | [46585293223](https://github.com/darcreid163/okean-ai-admin/actions/runs/46585293223), PHP 8.2–8.5 | PASS |
+| Native WordPress Smoke | Same run, 4 profiles: pinned compatibility, latest compatibility, PHP 8.5 latest, WooCommerce HPOS 11.3 | PASS — all 4 |
+| Native ZIP build | Same run, build-artifact job | PASS |
+| Native package provenance + install/boot | Same run, WP 7.0.6/PHP 8.3, latest/PHP 8.3, latest/PHP 8.5 | PASS — all 3 |
+| Cloud Core contracts | [46585293221](https://github.com/darcreid163/okean-ai-admin/actions/runs/46585293221), PHP 8.2–8.5 | PASS |
+| Cloud WordPress upgrade/restore | Same run, WP 7.0.6/latest and PHP 8.3/8.5 | PASS |
+| Cloud browser contracts | Same run | PASS |
+| Secret History Scan | [46585293290](https://github.com/darcreid163/okean-ai-admin/actions/runs/46585293290) | PASS |
 
-No merge of PR #253 into main, tag, publication, production deployment, payment enablement, tariff migration, licence mutation or customer-data operation is authorized by this audit.
+### Built artifacts and package inspection
+
+- Native Actions artifact: `wp-ai-admin-2.1.18`, artifact ID `15456992005`, outer artifact SHA-256 `45f3e9889ed09e58f3ff8b02603d87c79e2aa52ea4f8ebc1d2da461dee847aa5`. Its deterministic inner Native ZIP SHA-256 is `aaf95f57144d990e8f6a3a1c50fa5c536403fa1dc843d02765a5cce0a723900c`.
+- Native inner ZIP contains 92 files under one `okean-ai-admin/` root. Manual archive inspection found no Cloud Core, tests, GitHub workflow, vendor, node_modules, environment, or credential paths. The plugin entry file reports version 2.1.18, DB schema 25, PHP minimum 8.2, and WooCommerce HPOS compatibility.
+- Cloud Actions artifact: `wp-ai-admin-cloud-0.3.13-dev-candidate`, artifact ID `15456034931`, outer SHA-256 `4ebed10fadd02c6d2d9f9357875a17e57d91d8957942dc86d8227bb6c92ca53e`. Inner Cloud ZIP SHA-256 `10a174bbe931e0de2a9405b752b2aa583d4e5ddd16b1f18a68a0161ecb4503e6`; 32 files under one `wp-ai-admin-cloud/` root, including the approved `config/plans.json`.
+- Cloud provenance records GitHub's PR merge ref `04332cad6ac32f1855a7047839508f25b70a8e68`; its tree hash `49a24e2c4c1836630556f0d83cae0442c0aaaa59` exactly matches candidate commit `6c7c2c3`. The merge ref has candidate `6c7c2c3` and main `a06c68e` as parents. The packaged source tree is therefore the exact tested candidate tree, not a different code snapshot.
+
+**Decision:** executable-code qualification and disposable package acceptance are complete for SHA `6c7c2c3`. The current branch HEAD has two docs-only commits beyond that code SHA; rerun all required workflows on the final documentation HEAD before merge. Beta is not yet approved for public/paid self-service because the real Robokassa end-to-end flow, ChatGPT OAuth expiry/reconnect/revoke test, independent security review, and owner/legal publication facts remain open.
+
+No merge of PR #253 into `main`, release tag, SVN submission, production deployment, payment enablement, tariff/account migration, licence mutation or customer-data operation is authorized by this audit.
 
 ## 2. Source-of-truth and repository boundaries
 
