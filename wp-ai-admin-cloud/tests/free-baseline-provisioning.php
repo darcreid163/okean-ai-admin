@@ -41,7 +41,6 @@ namespace {
     $check(\WPAICloudGateway\Settings::eligible('42'), 'A newly provisioned Free account receives least-privilege gateway access');
     \WPAICloudGateway\Settings::roleChanged(42, 'subscriber', ['administrator']);
     $check(!\WPAICloudGateway\Settings::eligible('42'), 'Demoting an administrator revokes the gateway marker');
-    $gatewayAccessRevoked = null;
     \WPAICloudGateway\Settings::grantGatewayAccess('42');
     $check(!\WPAICloudGateway\Settings::eligible('42'), 'A revoked gateway marker is not automatically re-granted');
     $gatewayAccess = '1'; $gatewayAccessRevoked = null;
