@@ -22,16 +22,18 @@ class OAI_License {
  public static function status(){
   $cloud=self::cloud_state();
   $projection=is_array($cloud['projection']??null)?$cloud['projection']:array();
+  $licenseStatus=$projection['license_status']??null;
+  $licenseExpiry=$projection['license_expires_at']??null;
   $verified=($cloud['state']??'')==='verified'
    && is_string($projection['plan']??null)
    && preg_match('/^[a-z0-9_]{1,32}$/D',$projection['plan'])
-   && is_int($projection['expires_at']??null)
-   && $projection['expires_at']>time();
+   && ($licenseStatus===null||$licenseStatus==='active')
+   && ($licenseExpiry===null||(is_int($licenseExpiry)&&$licenseExpiry>time()));
   return array(
    'mode'=>self::MODE,
    'active'=>$verified,
    'plan'=>$verified?(string)$projection['plan']:'unknown',
-   'expires_at'=>$verified?(int)$projection['expires_at']:null,
+   'expires_at'=>$verified?$licenseExpiry:null,
    'features'=>array(),
    'site_id'=>self::site_id(),
    'license_id'=>$verified?($projection['license_id']??null):null,
@@ -61,7 +63,9 @@ class OAI_License {
   $cloud=self::cloud_state();
   $projection=is_array($cloud['projection']??null)?$cloud['projection']:array();
   if(($cloud['state']??'')!=='verified')return new WP_Error('oai_cloud_entitlement_unverified','The server entitlement is unavailable or stale; operations are blocked until it is verified',array('status'=>503,'reason'=>$cloud['reason']??'unknown'));
-  if(!is_string($projection['plan']??null)||!preg_match('/^[a-z0-9_]{1,32}$/D',$projection['plan'])||!is_int($projection['expires_at']??null)||$projection['expires_at']<=time())return new WP_Error('oai_cloud_entitlement_expired','The server entitlement is invalid or expired',array('status'=>402));
+  $licenseStatus=$projection['license_status']??null;
+  $licenseExpiry=$projection['license_expires_at']??null;
+  if(!is_string($projection['plan']??null)||!preg_match('/^[a-z0-9_]{1,32}$/D',$projection['plan'])||($licenseStatus!==null&&$licenseStatus!=='active')||($licenseExpiry!==null&&(!is_int($licenseExpiry)||$licenseExpiry<=time())))return new WP_Error('oai_cloud_entitlement_expired','The server entitlement is invalid or expired',array('status'=>402));
   return true;
  }
 
