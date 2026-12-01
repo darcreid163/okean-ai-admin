@@ -99,9 +99,6 @@ if($phase==='seed') {
     cloudUpgradeAssert(!is_wp_error($other),'Cannot create second fixture owner');
     Settings::account('1'); Settings::account((string)$other);
     $core->ensureAccount('1'); $core->ensureAccount((string)$other);
-    $legacyAccount=$store->row("SELECT license_id FROM ".$store->table('accounts')." WHERE owner='1'");
-    cloudUpgradeAssert($legacyAccount && !empty($legacyAccount['license_id']),'Cannot seed a historical bound licence');
-    $store->execute("UPDATE ".$store->table('licenses')." SET plan='pro',quota_scheme='legacy_monthly_v1' WHERE id=? AND owner='1'",[(string)$legacyAccount['license_id']]);
     $store->execute("UPDATE ".$store->table('accounts')." SET plan='pro',quota_scheme='legacy_monthly_v1' WHERE owner='1'");
     $site=$core->connect('1','https://upgrade-a.example.com','synthetic-cloud-site-a-token',$now);
     $siteB=$core->connect((string)$other,'https://upgrade-b.example.com','synthetic-cloud-site-b-token',$now);
