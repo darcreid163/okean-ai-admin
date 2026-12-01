@@ -132,6 +132,7 @@ try {
     echo "PASS file lifecycle: atomic apply/rollback plus committed, uncommitted and ambiguous interruption recovery\\n";
 } finally {
     OAI_AI_Lifecycle_Control::disable($actor_id);
+    OAI_License::deactivate_local_owner();
     if (is_file($full)) @unlink($full);
     wp_delete_user($actor_id);
 }
