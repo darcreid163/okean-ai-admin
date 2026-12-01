@@ -15,11 +15,12 @@ This directory contains current operating documents and dated historical evidenc
 4. [Issue #203](https://github.com/darcreid163/okean-ai-admin/issues/203) — Robokassa checkout-to-licence end-to-end acceptance.
 5. [Issue #92](https://github.com/darcreid163/okean-ai-admin/issues/92) — real ChatGPT token expiry/reconnect qualification.
 6. [Issue #233](https://github.com/darcreid163/okean-ai-admin/issues/233) — Windows file replacement qualification, conditional on Windows being a supported deployment target.
-7. [Issue #261](https://github.com/darcreid163/okean-ai-admin/issues/261) — reconcile Local Owner mode, dashboard quota display and Cloud tariff behavior before publication.
+7. [Issue #261](https://github.com/darcreid163/okean-ai-admin/issues/261) — Native Local Owner fallback and dashboard quota reconciliation; implementation is in [PR #269](https://github.com/darcreid163/okean-ai-admin/pull/269), with deployment and live paired-site acceptance still separate.
 
 ## Current integration PRs
 
-- [PR #253](https://github.com/darcreid163/okean-ai-admin/pull/253) — Native + Cloud Core, tariffs, Robokassa and licence-delivery integration candidate; exact executable SHA `6c7c2c3` qualified, docs-only final audit changes pending no code requalification.
+- [PR #269](https://github.com/darcreid163/okean-ai-admin/pull/269) — make Cloud the sole Native tariff, licence and quota authority; CI and live pairing acceptance are in progress.
+- [PR #253](https://github.com/darcreid163/okean-ai-admin/pull/253) — Native + Cloud Core, tariffs, Robokassa and licence-delivery integration; merged into `main`.
 - [PR #254](https://github.com/darcreid163/okean-ai-admin/pull/254) — earlier SECURITY.md-only reconciliation; its content is incorporated and expanded in #258; superseded by the merged #258.
 - [PR #255](https://github.com/darcreid163/okean-ai-admin/pull/255) — OAuth discovery metadata aligned with the no-refresh-token / no-`offline_access` policy.
 - [PR #256](https://github.com/darcreid163/okean-ai-admin/pull/256) — Native secret redaction for read responses and operation evidence.
