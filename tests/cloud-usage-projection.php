@@ -148,7 +148,7 @@ $perpetualResult=OAI_Cloud_Usage::verify(usageSigned($perpetual,$secret,$now,$si
 usageAssert($perpetualResult['valid']===true,'Perpetual licence claims rejected: '.$perpetualResult['reason']);
 $missingExpiryKey=$licensed;unset($missingExpiryKey['license_expires_at']);
 usageAssert(OAI_Cloud_Usage::verify(usageSigned($missingExpiryKey,$secret,$now,$site,$siteId),$context,$now)['reason']==='license','Licence without expiry key accepted');
-$expiryOnly=$v3;$expiryOnly['license_expires_at']=null;
+$expiryOnly=$legacy;$expiryOnly['license_expires_at']=null;
 usageAssert(OAI_Cloud_Usage::verify(usageSigned($expiryOnly,$secret,$now,$site,$siteId),$context,$now)['reason']==='license','Expiry-only licence claims accepted');
 $projectionMapper=new ReflectionMethod('OAI_Cloud_Usage','public_projection');
 $projectionMapper->setAccessible(true);
