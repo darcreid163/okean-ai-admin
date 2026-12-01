@@ -24,7 +24,8 @@ $actor_id = (int)$actor;
 (new WP_User($actor_id))->set_role('administrator');
 wp_set_current_user($actor_id);
 wflAssert(current_user_can('manage_options'), 'File lifecycle actor lacks manage_options');
-wflOk(OAI_License::activate_local_owner($actor_id), 'Activate disposable owner license');
+wflOk(OAI_License::activate_local_owner($actor_id), 'Activate disposable permission fixture');
+register_shutdown_function(static function(){if(class_exists('OAI_License'))OAI_License::deactivate_local_owner();});
 wflOk(OAI_AI_Lifecycle_Control::enable($actor_id), 'Enable AI lifecycle control');
 
 $scope = 'child_theme';
