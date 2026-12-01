@@ -316,6 +316,7 @@ try {
 } finally {
     wp_set_current_user($actor_id);
     OAI_AI_Lifecycle_Control::disable($actor_id);
+    OAI_License::deactivate_local_owner();
     foreach ($cleaned as $pid) {
         if ($pid > 0 && get_post($pid)) wp_delete_post($pid, true);
     }
