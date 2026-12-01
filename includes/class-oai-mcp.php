@@ -116,13 +116,16 @@ class OAI_MCP {
  }
 
  private static function response($id,$result=null,$error=null){$r=array('jsonrpc'=>'2.0','id'=>$id);if($error!==null)$r['error']=$error;else$r['result']=$result;return new WP_REST_Response($r,200,array('Content-Type'=>'application/json; charset=utf-8','Cache-Control'=>'no-store'));}
+ private static function refresh_paired_cloud_entitlements(){
+  if(class_exists('OAI_Gateway_Pairing')&&OAI_Gateway_Pairing::is_connected()&&class_exists('OAI_Cloud_Usage'))OAI_Cloud_Usage::status(true,false);
+ }
  public static function handle($req){
   $auth=self::auth();if(is_wp_error($auth))return self::unauthorized(($req->get_json_params()['id']??null),$auth);
   $body=$req->get_json_params();if(!is_array($body))return self::response(null,null,array('code'=>-32600,'message'=>'Invalid Request'));
   $id=$body['id']??null;$method=(string)($body['method']??'');$params=is_array($body['params']??null)?$body['params']:array();
-  if($method==='initialize')return self::response($id,array('protocolVersion'=>OAI_MCP_VERSION,'capabilities'=>array('tools'=>array('listChanged'=>false),'resources'=>array('subscribe'=>false,'listChanged'=>false),'prompts'=>array('listChanged'=>false)),'serverInfo'=>array('name'=>'okean-ai-admin','version'=>OAI_VERSION,'vendor'=>'Андриянов Н.Г.')));
+  if($method==='initialize'){self::refresh_paired_cloud_entitlements();return self::response($id,array('protocolVersion'=>OAI_MCP_VERSION,'capabilities'=>array('tools'=>array('listChanged'=>false),'resources'=>array('subscribe'=>false,'listChanged'=>false),'prompts'=>array('listChanged'=>false)),'serverInfo'=>array('name'=>'okean-ai-admin','version'=>OAI_VERSION,'vendor'=>'Андриянов Н.Г.')));}
   if($method==='notifications/initialized'||$method==='ping')return self::response($id,array());
-  if($method==='tools/list')return self::response($id,array('tools'=>self::tools()));
+  if($method==='tools/list'){self::refresh_paired_cloud_entitlements();return self::response($id,array('tools'=>self::tools()));}
   if($method==='resources/list')return self::response($id,array('resources'=>self::resources()));
   if($method==='resources/read'){ if(!self::has_scope('mcp:read')) return self::scope_error($id,'mcp:read'); return self::resource_read($id,$params); }
   if($method==='prompts/list')return self::response($id,array('prompts'=>self::prompts()));

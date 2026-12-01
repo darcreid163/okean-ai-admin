@@ -289,8 +289,9 @@ class OAI_Cloud_Usage {
   * Display state: 'verified' (fresh, signed), 'stale' (last signed value older
   * than TTL), 'unknown' (no trusted projection) or 'unpaired'.
   */
- public static function status($refresh=false){
-  $local=class_exists('OAI_Quota')?OAI_Quota::status():array();
+ public static function status($refresh=false,$include_local=true){
+  $local=array();
+  if($include_local&&class_exists('OAI_Quota'))$local=method_exists('OAI_Quota','local_status')?OAI_Quota::local_status():OAI_Quota::status();
   $record=self::credential();
   if($record===null)return array('state'=>'unpaired','available'=>false,'reason'=>'not_paired','projection'=>null,'checked_at'=>0,'account_label'=>'','account_id'=>'','hash'=>'','local'=>$local);
   $key=self::cache_key($record['hash']);

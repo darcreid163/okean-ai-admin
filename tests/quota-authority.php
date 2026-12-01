@@ -31,6 +31,12 @@ class TestWpdb {
 $GLOBALS['wpdb'] = new TestWpdb();
 $GLOBALS['test_options'] = array();
 
+class OAI_Cloud_Usage {
+    public static $state = 'verified';
+    public static $projection = array('plan'=>'businesspro','plan_label'=>'PRO++','limit'=>10000,'used'=>125,'reserved'=>5,'remaining'=>9870,'period'=>'2026-12-01','period_kind'=>'calendar_day_utc','period_end_utc'=>'2026-12-02T00:00:00Z','quota_status'=>'approved','expires_at'=>time()+300);
+    public static function status($refresh=false,$include_local=true) { return array('state'=>self::$state,'available'=>self::$state==='verified','reason'=>self::$state==='verified'?'':'unavailable','projection'=>self::$state==='verified'?self::$projection:null,'checked_at'=>time()); }
+}
+
 class OAI_License {
     const LOCAL_MODE = 'local-owner';
     public static function status() {
@@ -67,7 +73,12 @@ $GLOBALS['test_options']['oai_pair_credential_' . str_repeat('a', 64)] = array('
 $reset();
 check(OAI_Gateway_Pairing::is_connected(), 'legacy pairing credential is detected without a flag option');
 check(!OAI_Quota::is_engineering_access(), 'paired site cannot use an unlimited engineering plan');
-check(OAI_Quota::current_plan() === 'businesspro', 'after pairing the connected Cloud plan is not overridden by standalone Local Owner Free');
+check(OAI_Quota::current_plan() === 'businesspro', 'after pairing the signed Cloud PRO++ plan overrides standalone Local Owner Free');
+$cloudStatus=OAI_Quota::status();
+check($cloudStatus['plan']==='businesspro'&&$cloudStatus['label']==='PRO++'&&$cloudStatus['limit']===10000&&$cloudStatus['remaining']===9870&&$cloudStatus['source']==='cloud','paired status exposes the authoritative PRO++ quota to Native/MCP clients');
+OAI_Cloud_Usage::$state='unknown';
+check(OAI_Quota::current_plan()==='unknown'&&OAI_Quota::status()['limit']===null,'paired site never silently falls back to Free when Cloud projection is unavailable');
+OAI_Cloud_Usage::$state='verified';
 check(!empty($GLOBALS['test_options']['oai_gateway_paired']), 'pairing detection persists the connection flag');
 
 unset($GLOBALS['test_options']['oai_pair_credential_' . str_repeat('a', 64)]);
