@@ -77,6 +77,11 @@ namespace {
     $permission = strpos($wordpress, 'if (!Settings::eligible($owner))', $provision === false ? 0 : $provision);
     $check($provision !== false && $permission > $provision,
         'Provisioning permission must create the Free entitlement before evaluating eligibility');
+    $permissionStart = strpos($wordpress, 'public static function provisioningPermission():');
+    $https = strpos($wordpress, 'if (!is_ssl())', $permissionStart === false ? 0 : $permissionStart);
+    $permissionAccount = strpos($wordpress, 'Settings::account($owner);', $permissionStart === false ? 0 : $permissionStart);
+    $check($permissionStart !== false && $https > $permissionStart && $permissionAccount > $https,
+        'Provisioning must reject HTTP before creating an account or issuing Gateway access');
     $oauth = strpos($wordpress, '$eligible=function(string $id): bool { try { Settings::account($id);self::core()->ensureAccount($id);return Settings::eligible($id);');
     $check($oauth !== false, 'OAuth exchange must provision the Free account before eligibility validation');
 
