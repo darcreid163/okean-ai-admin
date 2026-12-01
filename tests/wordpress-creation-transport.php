@@ -28,6 +28,8 @@ $tokenPrior=get_option('oai_mcp_token_hash',null);
 $tokenUserPrior=get_option('oai_mcp_token_user_id',null);
 $enabledPrior=get_option('oai_mcp_enabled',null);
 $pairOption=null;
+$pairToken='';
+$connectedPrior=get_option(OAI_Gateway_Pairing::CONNECTED_OPTION,null);
 try{
  // Disposable localhost fixture grants feature permission only. It never
  // creates a local plan, tariff, quota balance or usage ledger.
@@ -37,6 +39,13 @@ try{
  ctpOk(OAI_Quota::current_plan()==='unknown'&&OAI_Quota::status()['limit']===null,'Test fixture must not create a local plan or quota');
  $token=OAI_MCP::generate_token(1);
  ctpOk(is_string($token)&&$token!=='','Cannot create an MCP token');
+ // Paired Gateway writes are the only supported MCP write path.
+ $pairToken='oai_pair_'.rtrim(strtr(base64_encode(random_bytes(32)),'+/','-_'),'=');
+ $pairOption=OAI_Gateway_Pairing::CREDENTIAL_PREFIX.hash('sha256',$pairToken);
+ ctpOk(add_option($pairOption,['user_id'=>1,'account_id'=>'124','account_label'=>'Transport fixture','site_url'=>untrailingslashit(home_url('/')),'created_at'=>time(),'usage_projection'=>'wpai-site-usage-v1'],'',false),'Cannot create a paired credential');
+ update_option(OAI_Gateway_Pairing::CONNECTED_OPTION,1,false);
+ $pairCache=new ReflectionProperty(OAI_Gateway_Pairing::class,'connected');$pairCache->setAccessible(true);$pairCache->setValue(null,null);
+ ctpOk(OAI_Gateway_Pairing::authenticate($pairToken)!==false,'Paired Gateway fixture did not authenticate');
 
  // --- 1. REST creates the durable claim; MCP cannot create a second one. ---
  $key='transport-post-'.bin2hex(random_bytes(8));
@@ -59,7 +68,7 @@ try{
  ctpOk(ctpClaimCount('post')===$claimsAfterRest,'MCP retry created a second claim');
  ctpOk(ctpTitleCount('Transport parity post')===$titleCount,'MCP retry created a second post');
  // Changed payload under the same key is a conflict, not a new creation.
- $conflict=ctpError(ctpMcp($token,'wordpress_create_draft',['title'=>'Transport parity post','content'=>'CHANGED body','post_type'=>'post','final_status'=>'draft','idempotency_key'=>$key],'transport-rest-conflict'),409,'MCP changed-payload conflict');
+ $conflict=ctpError(ctpMcp($pairToken,'wordpress_create_draft',['title'=>'Transport parity post','content'=>'CHANGED body','post_type'=>'post','final_status'=>'draft','idempotency_key'=>$key],'transport-rest-conflict'),409,'MCP changed-payload conflict');
  ctpOk(stripos((string)$conflict['message'],'reused')!==false,'Changed payload did not surface the intent conflict');
  ctpOk(OAI_DB::count_all()===$opsAfterRest,'Payload conflict created an operation');
  ctpOk(ctpTitleCount('Transport parity post')===$titleCount,'Payload conflict created a post');
@@ -86,9 +95,6 @@ try{
  }
 
  // --- 3. Central-gateway MCP must not write a local quota ledger. ---
- $pairToken='oai_pair_'.rtrim(strtr(base64_encode(random_bytes(32)),'+/','-_'),'=');
- $pairOption=OAI_Gateway_Pairing::CREDENTIAL_PREFIX.hash('sha256',$pairToken);
- ctpOk(add_option($pairOption,['user_id'=>1,'account_id'=>'124','account_label'=>'Transport fixture','site_url'=>untrailingslashit(home_url('/')),'created_at'=>time()],'',false),'Cannot create a paired credential');
  $usedBefore=OAI_Quota::status()['used'];
  $eventsBefore=(int)$wpdb->get_var('SELECT COUNT(*) FROM '.OAI_DB::quota_events_table());
  $central=ctpSuccess(ctpMcp($pairToken,'wp_get_site',[],'central-read-1'));
@@ -109,7 +115,7 @@ try{
  $directKey='transport-direct-write-'.bin2hex(random_bytes(8));
  $opsBeforeDirect=OAI_DB::count_all();
  $claimsBeforeDirect=ctpClaimCount('post');
- $directWrite=ctpQuotaError(ctpMcp($token,'wordpress_create_draft',['title'=>'Direct Native write must block','content'=>'no local write','post_type'=>'post','final_status'=>'draft','idempotency_key'=>$directKey],'local-write-1'),409,'Direct Native MCP write without Cloud Gateway');
+ $directWrite=ctpError(ctpMcp($token,'wordpress_create_draft',['title'=>'Direct Native write must block','content'=>'no local write','post_type'=>'post','final_status'=>'draft','idempotency_key'=>$directKey],'local-write-1'),409,'Direct Native MCP write without Cloud Gateway');
  ctpOk(OAI_DB::count_all()===$opsBeforeDirect,'Blocked direct Native write created an operation');
  ctpOk(ctpClaimCount('post')===$claimsBeforeDirect,'Blocked direct Native write created a creation claim');
  ctpOk(ctpTitleCount('Direct Native write must block')===0,'Blocked direct Native write created a post');
@@ -120,6 +126,8 @@ try{
 }finally{
  unset($_SERVER['HTTP_AUTHORIZATION'],$_SERVER['REDIRECT_HTTP_AUTHORIZATION']);
  if($pairOption!==null)delete_option($pairOption);
+ if($connectedPrior===null)delete_option(OAI_Gateway_Pairing::CONNECTED_OPTION);else update_option(OAI_Gateway_Pairing::CONNECTED_OPTION,$connectedPrior,false);
+ $pairCache=new ReflectionProperty(OAI_Gateway_Pairing::class,'connected');$pairCache->setAccessible(true);$pairCache->setValue(null,null);
  OAI_License::deactivate_local_owner();
  if($licensePrior===null)delete_option('oai_license');else update_option('oai_license',$licensePrior,false);
  if($tokenPrior===null)delete_option('oai_mcp_token_hash');else update_option('oai_mcp_token_hash',$tokenPrior,false);
