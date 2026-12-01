@@ -298,7 +298,19 @@ try {
     update_option('oai_mcp_token_user_id',1,false);
     $mcp_read=wooCpn_mcp($token,'woocommerce.search_coupons',array('search'=>$code_a_stored));
     wooCpn(($mcp_read['count']??0)>=1,'MCP coupon search did not find the synthetic coupon');
-    $mcp_create=wooCpn_mcp($token,'woocommerce.create_coupon_sandbox',array('coupon'=>array('code'=>$code_mcp,'discount_type'=>'fixed_cart','amount'=>'7')));
+
+    // Billable MCP writes must arrive through the paired Cloud Gateway.
+    // The disposable fixture simulates the authenticated central dispatch;
+    // it does not create or consume a Native quota balance.
+    $pair_token='oai_pair_'.rtrim(strtr(base64_encode(random_bytes(32)),'+/','-_'),'=');
+    $pair_option=OAI_Gateway_Pairing::CREDENTIAL_PREFIX.hash('sha256',$pair_token);
+    wooCpn(add_option($pair_option,array('user_id'=>1),'',false),'Could not create disposable Cloud pairing credential');
+    $pair_reflection=new ReflectionClass('OAI_Gateway_Pairing');
+    $pair_reflection->setStaticPropertyValue('connected',null);
+    wooCpn(OAI_Gateway_Pairing::is_connected(),'Disposable Cloud pairing was not recognized');
+    $events_before=(int)$wpdb->get_var('SELECT COUNT(*) FROM '.OAI_DB::quota_events_table());
+    $mcp_create=wooCpn_mcp($pair_token,'woocommerce.create_coupon_sandbox',array('coupon'=>array('code'=>$code_mcp,'discount_type'=>'fixed_cart','amount'=>'7')));
+    wooCpn((int)$wpdb->get_var('SELECT COUNT(*) FROM '.OAI_DB::quota_events_table())===$events_before,'Cloud Gateway MCP write created a local quota event');
     $mcp_operation=(int)($mcp_create['id']??0);
     wooCpn($mcp_operation>0 && ($mcp_create['status']??'')==='pending','MCP coupon create did not return a pending sandbox');
     wooCpn(($mcp_create['target']??'')==='new:'.$code_mcp_stored,'MCP coupon sandbox did not normalize the code');
@@ -309,6 +321,9 @@ try {
     echo 'PASS: WooCommerce coupons require approval and coupon capabilities; duplicate codes, sandbox isolation, 409 conflicts, REST/MCP/batch parity and exact create/update rollback (#167)'."\n";
 } finally {
     wp_set_current_user(1);
+    if($pair_option!==null)delete_option($pair_option);
+    delete_option(OAI_Gateway_Pairing::CONNECTED_OPTION);
+    $pair_reflection=new ReflectionClass('OAI_Gateway_Pairing');$pair_reflection->setStaticPropertyValue('connected',null);
     OAI_AI_Lifecycle_Control::disable(1,'disposable_ci_teardown');
     OAI_License::deactivate_local_owner();
     foreach ($mcp_options as $name=>$value) {
