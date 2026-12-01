@@ -2007,6 +2007,7 @@ frame.addEventListener('load',function(){
   return self::sandbox_create_from_patch('woocommerce_coupon',$id,'coupon',$x['before'],$x['after'],array('kind'=>'woocommerce_coupon_patch','changes'=>$changes,'coupon_id'=>$id,'before_exists'=>true));
  }
  public static function woocommerce_order_patch($req){
+  if(!current_user_can('edit_shop_orders'))return new WP_Error('oai_woo_permission','edit_shop_orders capability required',array('status'=>403));
   $license=OAI_License::can('woocommerce');if(is_wp_error($license))return $license;
   $id=absint($req->get_param('order_id'));
   $changes=$req->get_param('changes');if(is_string($changes))$changes=json_decode($changes,true);
