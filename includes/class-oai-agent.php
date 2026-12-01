@@ -275,7 +275,7 @@ class OAI_Agent {
   if(in_array($action,array('approve','apply','rollback'),true)) return new WP_Error('oai_agent_human_approval','Approve, apply and rollback are restricted to wp-admin human confirmation',array('status'=>403));
   // Native Agent is read-only. Any operation that may change the site must
   // be dispatched through the centrally metered Cloud MCP Gateway.
-  if(!in_array($scope,array('read','preview','verify'),true))return new WP_Error('oai_cloud_gateway_required','Agent write actions must use the centrally metered WP AI Admin Cloud Gateway',array('status'=>409));
+  if(!in_array($scope,array('read','preview','verify'),true)&&$action!=='sandbox_list')return new WP_Error('oai_cloud_gateway_required','Agent write actions must use the centrally metered WP AI Admin Cloud Gateway',array('status'=>409));
   $callback=static function()use($action,$params){return self::route($action,$params);};
   $result=$callback();
   if(is_wp_error($result)) return $result;
