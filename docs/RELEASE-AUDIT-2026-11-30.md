@@ -1,7 +1,7 @@
 # WP AI Admin — consolidated Beta release audit
 
-**Audit date:** 30 November 2026  
-**Status:** PRIOR BASELINE NATIVE / CLOUD / SECRET CI PASS; CURRENT CANDIDATE EXACT-HEAD CI AND ARTIFACT QUALIFICATION PENDING / EXTERNAL ACCEPTANCE PENDING  
+**Audit date:** 1 December 2026  
+**Status:** CURRENT EXACT-HEAD NATIVE / CLOUD / SECRET CI RUNNING; HISTORICAL TARIFF DATA POLICY ADDED; ARTIFACT QUALIFICATION AND EXTERNAL ACCEPTANCE PENDING  
 **Canonical development repository:** `darcreid163/okean-ai-admin`  
 **Canonical integration candidate:** PR [#253](https://github.com/darcreid163/okean-ai-admin/pull/253)  
 **Candidate branch:** `codex/robokassa-paid-entitlements-reconciled`  
@@ -331,3 +331,38 @@ The PR branch now contains the six main documentation commits in its ancestry vi
 
 The latest executable/test candidate remains `59229a7d6454a01bbf2f51ef8c523a16a82ad86e`; the current PR HEAD is `a3f813fc9011a96502591abeeab2e49e61f3c5ba`. Its Native, Cloud Core and Secret History Scan runs are now queued/pending. The merge commit and documentation updates do not alter packaged runtime code, but all three current-head workflows must finish successfully before release qualification.
 
+
+
+## 16. Tariff cleanup and current exact-head follow-up — 1 December 2026
+
+**Current PR #253 HEAD:** `c75f8bfe3a40ea5fa30da459c03b4700f6a6946a`.
+
+### Active catalogue disposition
+
+- Candidate Cloud source `wp-ai-admin-cloud/config/plans.json` is `tariffs-v5-20261123`, with `default_scheme=tariffs_v3`, exactly five active slugs (`free`, `daily`, `pro`, `business`, `businesspro`) and no active legacy plan table or `tariffs_v2` scheme.
+- Candidate catalogue contains only current monthly/yearly checkout products and approved prices; all quotas are daily UTC.
+- Default `main` still has `tariffs-v4-20261116`, `default_scheme=tariffs_v2` and a stale `legacy_plans` block. This is a known outdated base-branch configuration and must be replaced by the reviewed #253 integration before the default branch is treated as current. Do not copy the old configuration back into the candidate.
+- Added [Tariff Catalogue Policy](TARIFF-CATALOGUE-POLICY.md) and `tests/current-tariff-catalogue.php`. Cloud CI runs the contract to enforce the exact active catalogue, quotas, prices, checkout mappings and absence of legacy aliases from active configuration.
+- Historical payment/callback records, financial receipts, quota ledger events, audit evidence, issued licences and activation history are retained. Historical entitlement formats may be read only to honor already-existing entitlements; they cannot be selected for new purchases or new licence issuance. No historical customer is silently repriced or migrated.
+
+### Exact-head test fixes
+
+- `tests/cloud-license-activation.php`: pending activation fixture now uses the current daily `tariffs_v3` period instead of an invalid monthly `tariffs_v3` combination.
+- `tests/wordpress-pending-intent.php`: distinct MCP payloads now use distinct JSON-RPC request IDs; an identical retry keeps the original ID; a new request ID is used after a terminal operation.
+- Added active catalogue contract and linked its policy from the root README and documentation index.
+
+### CI evidence and remaining work
+
+The immediately preceding exact-head run for `48e92390918c2771fef69976583159b6a44f6da1` failed Native validation:
+- Cloud licence activation fixture asserted that signed usage was accepted, but its monthly period was mislabeled as current `tariffs_v3`.
+- WordPress smoke failed in `wordpress-pending-intent.php` because different arguments reused one JSON-RPC request ID, correctly tripping the replay/idempotency guard.
+- Cloud Core and Secret History Scan passed on that previous SHA.
+
+Both test causes were corrected in the candidate. New exact-head runs for `c75f8bfe3a40ea5fa30da459c03b4700f6a6946a`:
+- Native: [46583107445](https://github.com/darcreid163/okean-ai-admin/actions/runs/46583107445) — queued at audit update.
+- Cloud Core: [46583107463](https://github.com/darcreid163/okean-ai-admin/actions/runs/46583107463) — pending at audit update.
+- Secret History Scan: [46583107453](https://github.com/darcreid163/okean-ai-admin/actions/runs/46583107453) — in progress at audit update.
+
+Do not mark this candidate qualified until all three exact-head workflows pass. Inspect the new tariff contract output and full WordPress smoke logs, then build and inspect the exact Native ZIP and run clean package install/upgrade acceptance.
+
+PR #264 remains a separate older implementation of signed Cloud plan resolution. PR #253 now contains the newer tariff-verifier and MCP synchronization path tracked under #265; compare the exact behavior and regression coverage before closing #264 as superseded. No PR merge, tag, production deployment, tariff/account migration, customer-data deletion or payment enablement was performed.
