@@ -73,6 +73,11 @@ if($phase==='seed') {
     cloudUpgradeAssert(WPAI_CLOUD_VERSION===($phase==='restored'?'0.3.11':'0.3.13-dev'),'Unexpected Cloud source version');
 }
 cloudUpgradeAssert(WordPress::configured() && (string)get_option('wpai_gateway_db_version')==='4','Gateway normal boot failed');
+if($phase!=='seed' && WPAI_CLOUD_VERSION==='0.3.13-dev') {
+    $cutoverProbe=$store->row('SELECT plan,quota_scheme FROM '.$store->table('accounts').' WHERE owner=?',['1']);
+    cloudUpgradeAssert($cutoverProbe!==null && $cutoverProbe['plan']==='pro' && $cutoverProbe['quota_scheme']==='tariffs_v3',
+        'Quota cutover did not preserve legacy PRO before first candidate request: '.json_encode($cutoverProbe));
+}
 // Only the 0.3.13-dev candidate owns the additive operational-index migration.
 // The restored 0.3.11 phase must remain byte-for-byte historical.
 if (WPAI_CLOUD_VERSION==='0.3.13-dev') {
