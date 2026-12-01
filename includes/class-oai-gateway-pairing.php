@@ -61,20 +61,14 @@ class OAI_Gateway_Pairing {
   if(is_wp_error($response)||wp_remote_retrieve_response_code($response)!==200)return self::fail('oai_pair_request_unavailable',502);
   $r=json_decode(wp_remote_retrieve_body($response),true);
   if(!is_array($r)||($r['protocol']??'')!=='wpai-browser-pairing-v1'||($r['state']??'')!==$state||($r['site_url']??'')!==untrailingslashit(home_url('/'))||($r['gateway']??'')!==self::GATEWAY||($r['callback']??'')!==self::CALLBACK||!self::valid($r['challenge']??null)||!is_string($r['account_id']??null)||!preg_match('/^[1-9][0-9]{0,19}$/D',$r['account_id'])||!is_string($r['account_label']??null)||strlen($r['account_label'])>400||!is_int($r['expires']??null)||$r['expires']<=$now||$r['expires']>$now+600)return self::fail('oai_pair_request_invalid');
-  if(!array_key_exists('signing_public_key',$r)&&!array_key_exists('signing_key_id',$r)&&!array_key_exists('usage_projection',$r)){
-   $r['signing_public_key']=null;$r['signing_key_id']=null;$r['usage_projection']=null;
-  }elseif(($r['usage_projection']??null)!=='wpai-site-usage-v1'||!self::valid_public_key($r['signing_public_key']??null)||!is_string($r['signing_key_id']??null)||!preg_match('/^[a-f0-9]{16}$/D',$r['signing_key_id']))return self::fail('oai_pair_request_invalid');
+  if(($r['usage_projection']??null)!=='wpai-site-usage-v1'||!self::valid_public_key($r['signing_public_key']??null)||!is_string($r['signing_key_id']??null)||!preg_match('/^[a-f0-9]{16}$/D',$r['signing_key_id']))return self::fail('oai_pair_request_invalid');
   return $r;
  }
  public static function issue_code($r,$now){
   if(!is_ssl()||!current_user_can('manage_options'))return self::fail('oai_pair_admin_required',403);
   if(!is_array($r)||($r['expires']??0)<=$now||($r['callback']??'')!==self::CALLBACK||!self::valid($r['state']??null)||!self::valid($r['challenge']??null))return self::fail('oai_pair_request_invalid');
-  // First-time free local access is initialized only after explicit administrator consent.
-  // Existing subscription/paused/expired license records are never overwritten.
-  if(!get_option('oai_license',array())){
-   $license=OAI_License::activate_local_owner(get_current_user_id());if(is_wp_error($license))return $license;
-  }
-  $license=OAI_License::can('mcp');if(is_wp_error($license))return $license;
+  // Pairing is authorised by the Cloud account and this explicit local admin
+  // consent. Native must not create or consult a local licence/tariff.
   $code=self::b64(random_bytes(32));$key='oai_pair_code_'.hash('sha256',$code);
   $record=array('user_id'=>get_current_user_id(),'state'=>$r['state'],'challenge'=>$r['challenge'],'account_id'=>$r['account_id'],'account_label'=>$r['account_label'],'signing_public_key'=>$r['signing_public_key'],'signing_key_id'=>$r['signing_key_id'],'usage_projection'=>$r['usage_projection'],'expires'=>min($r['expires'],$now+120));
   if(!add_option($key,$record,'',false))return self::fail('oai_pair_conflict',409);
