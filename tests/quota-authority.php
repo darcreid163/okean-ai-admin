@@ -85,6 +85,12 @@ check($paid['plan']==='businesspro'&&$paid['label']==='PRO++'&&$paid['limit']===
 check(OAI_Quota::current_plan()==='businesspro','current plan comes from the fresh signed server projection');
 check(OAI_License::user_status()['plan']==='businesspro'&&OAI_License::user_status()['quota']['limit']===10000,'license and MCP status expose the server-issued PRO++ values');
 check(OAI_License::can('mcp')===true,'fresh server entitlement authorizes paired MCP access');
+check(OAI_License::status()['active']===true&&OAI_License::status()['expires_at']===null,'perpetual Cloud licence remains active with a null licence expiry');
+OAI_Cloud_Usage::$projection['license_expires_at']=time()+300;
+check(OAI_License::can('mcp')===true,'unexpired paid Cloud licence is accepted');
+OAI_Cloud_Usage::$projection['license_expires_at']=time()-1;
+check(is_wp_error(OAI_License::can('mcp'))&&OAI_License::status()['active']===false,'expired Cloud licence is denied even when the projection signature is fresh');
+unset(OAI_Cloud_Usage::$projection['license_expires_at']);
 
 // Tampering with local options cannot alter server plan or quota.
 $GLOBALS['test_options']['oai_plan']='free';
@@ -93,6 +99,7 @@ check(OAI_Quota::status()['plan']==='businesspro'&&OAI_Quota::status()['limit']=
 
 OAI_Cloud_Usage::$state='stale';
 check(OAI_Quota::status()['state']==='stale'&&OAI_Quota::status()['plan']==='businesspro','last signed projection may be displayed as stale');
+check(OAI_Quota::status()['limit']===null&&OAI_Quota::status()['used']===null&&OAI_Quota::status()['remaining']===null&&!OAI_Quota::status()['available'],'stale projection must not expose quota balances or be marked available');
 check(OAI_Quota::current_plan()==='unknown','stale projection cannot be treated as an active plan');
 check(is_wp_error(OAI_License::can('mcp')),'stale server projection blocks operations');
 
