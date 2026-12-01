@@ -119,6 +119,11 @@ final class Settings {
         delete_user_meta($userId,self::ACCESS_META);
         update_user_meta($userId,self::REVOKED_META,'1');
     }
+    public static function roleRemoved(int $userId,string $role): void {
+        if($role!=='administrator')return;
+        delete_user_meta($userId,self::ACCESS_META);
+        update_user_meta($userId,self::REVOKED_META,'1');
+    }
     public static function account(string $owner): void {
         global $wpdb;
         $table=\WPAI_Cloud_DB::table('accounts');
