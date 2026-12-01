@@ -184,6 +184,11 @@ class TestRequest {
     public function get_method() { return $this->method; }
     public function get_route() { return '/wpai-cloud/v1/mcp'; }
 }
+// First successful provisioning creates the expected server-owned Free baseline.
+// Capture the legacy billing snapshot only after that one-time operation; subsequent
+// gateway authentication must not mutate any entitlement or usage records.
+$core->ensureAccount($owner);
+$beforeGateway=$snapshot();
 $headers=['authorization'=>'Bearer '.$token,'content-type'=>'application/json','accept'=>'application/json, text/event-stream','mcp-protocol-version'=>'2025-11-25'];
 $message=['jsonrpc'=>'2.0','id'=>99,'method'=>'initialize','params'=>['protocolVersion'=>'2025-11-25']];
 $req=new TestRequest($headers,$message);$response=WordPress::mcp($req);
@@ -200,7 +205,7 @@ $admin=false;check(WordPress::mcp($req)->status===403,'Demoted user retained gat
 $ssl=false;check(WordPress::mcp($req)->status===403,'HTTP gateway accepted');$ssl=true;
 $core->revokeToken($owner,hash('sha256',$token),time());
 check(WordPress::mcp($req)->status===401,'Revoked HTTP gateway token accepted');
-check($snapshot()===$before,'Gateway authentication changed legacy data');
+check($snapshot()===$beforeGateway,'Gateway authentication changed legacy data after initial Free provisioning');
 $gatewaySnapshot=function()use($store){$value=[];foreach(['accounts','balances','sites','tokens','requests','audit','rate'] as $table)$value[$table]=$store->rows('SELECT * FROM '.$store->table($table));return Security::canonical($value);};
 $oldGateway=$gatewaySnapshot();update_option('wpai_gateway_db_version','3',false);WordPress::enable();
 check($gatewaySnapshot()===$oldGateway && get_option('wpai_gateway_db_version')==='4','Upgrade from gateway v3 to v4 reset existing connections or tokens');
