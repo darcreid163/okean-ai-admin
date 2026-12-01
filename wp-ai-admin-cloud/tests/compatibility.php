@@ -49,7 +49,7 @@ class TestWpdb {
     public function prepare($sql,...$args) {
         $i=0; return preg_replace_callback('/%[ds]/',function($m)use(&$i,$args){ $arg=$args[$i++]; return $m[0]==='%d'?(string)(int)$arg:$this->pdo->quote((string)$arg); },$sql);
     }
-    public function query($sql) { return $this->pdo->exec($sql); }
+    public function query($sql) { if($this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME)==='sqlite') $sql=preg_replace('/^INSERT IGNORE INTO /i','INSERT OR IGNORE INTO ',$sql); return $this->pdo->exec($sql); }
     public function get_var($sql) { return $this->pdo->query($sql)->fetchColumn(); }
     public function get_row($sql,$format=ARRAY_A) { return $this->pdo->query($sql)->fetch(PDO::FETCH_ASSOC)?:null; }
     public function get_results($sql,$format=ARRAY_A) { return $this->pdo->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
