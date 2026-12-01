@@ -38,9 +38,10 @@ final class Settings {
             // Missing/inaccessible Cloud licence tables must never grant access.
             return false;
         }
-        // A server-issued Free baseline is assigned to every account, but it
-        // does not bypass the existing subscriber/beta-access boundary.
-        if (!is_array($row) || ($row['status']??'')!==Licenses::ACTIVE || ($row['plan']??'')==='free') return false;
+        // Every authenticated WordPress account receives the server-issued
+        // Free baseline. Active Free and paid entitlements are both eligible;
+        // missing, disabled, suspended, expired and future rows still fail closed.
+        if (!is_array($row) || ($row['status']??'')!==Licenses::ACTIVE) return false;
         $now=time();
         return (int)($row['starts_at']??0)<=$now
             && ($row['expires_at']===null || (int)$row['expires_at']>$now);
