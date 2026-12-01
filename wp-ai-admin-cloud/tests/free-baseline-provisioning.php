@@ -68,5 +68,14 @@ namespace {
     $check($account !== false && $core > $account && $ensure > $core && $eligible > $ensure,
         'Cloud portal must provision the server Free entitlement before checking eligibility');
 
+    $wordpress = file_get_contents(__DIR__ . '/../src/WordPress.php');
+    if (!is_string($wordpress)) throw new \\RuntimeException('Cloud WordPress source unavailable');
+    $provision = strpos($wordpress, 'Settings::account($owner); self::core()->ensureAccount($owner);');
+    $permission = strpos($wordpress, 'if (!Settings::eligible($owner))', $provision === false ? 0 : $provision);
+    $check($provision !== false && $permission > $provision,
+        'Provisioning permission must create the Free entitlement before evaluating eligibility');
+    $oauth = strpos($wordpress, '$eligible=function(string $id): bool { try { Settings::account($id);self::core()->ensureAccount($id);return Settings::eligible($id);');
+    $check($oauth !== false, 'OAuth exchange must provision the Free account before eligibility validation');
+
     echo 'PASS ' . $checks . ' Free baseline provisioning assertions' . PHP_EOL;
 }
