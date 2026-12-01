@@ -93,5 +93,5 @@ nativeRestoreAssert(is_array(OAI_Gateway_Pairing::authenticate($token)),'Retaine
 nativeRestoreAssert(is_array(OAI_MCP_OAuth::authenticate_access_token($oauthToken)),'Retained OAuth credential no longer authenticates');
 nativeRestoreAssert(OAI_MCP_OAuth::authenticate_access_token('synthetic-revoked-access')===false,'Revoked OAuth credential became valid');
 nativeRestoreAssert(OAI_Gateway_Pairing::authenticate('oai_pair_'.str_repeat('z',43))===false,'Unknown paired credential became valid');
-if(!in_array($phase,['seed','restored'],true)) nativeRestoreAssert(OAI_License::MODE==='cloud-authoritative' && !method_exists('OAI_License','activate_local_owner'),'Legacy local licence must remain inert; Local Owner API must be absent after upgrade');
+if(!in_array($phase,['seed','restored'],true)) nativeRestoreAssert(OAI_License::MODE==='cloud-authoritative' && OAI_License::status()['active']===false && OAI_License::status()['source']==='cloud','Legacy local licence must remain inert after upgrade; only a verified Cloud projection may activate it');
 echo 'PASS: '.$phase.' identities, license, paired credential, OAuth client/code/token and pending operation'."\n";
