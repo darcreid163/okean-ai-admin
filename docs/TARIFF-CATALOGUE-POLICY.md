@@ -32,7 +32,7 @@ Do not translate old aliases by guesswork: their historical meanings are ambiguo
 
 Historical financial records, Robokassa payment/callback records, receipts, quota ledger events, audit evidence, issued licence records, activation history and original entitlement terms are retained for accounting, refunds, disputes, support and traceability. They are not rewritten or deleted as part of catalogue cleanup.
 
-Historical entitlement compatibility (including a previously issued `legacy_monthly_v1` projection, where still required by an existing account) is a read-only compatibility path for that already-existing entitlement. It must not be the default scheme, a selectable plan, a checkout product, or the source for issuing a new licence. New purchases and new licences always use `tariffs_v3` and the current five-tier catalogue.
+Existing account records may still carry the pre-cutover `tariffs_v2` or `legacy_monthly_v1` scheme. These are migration inputs only: Cloud `QuotaPolicy` resolves an already-existing stable plan slug to the current approved `tariffs_v3` daily terms. The old schemes are not offered by the active catalogue, cannot be selected at checkout, are not defaults, and cannot be used to issue a new licence. New purchases and new licences always use `tariffs_v3` and the current five-tier catalogue. This preserves the account/ledger history while preventing an old scheme from selecting a new commercial plan.
 
 No historical customer is silently repriced, downgraded, upgraded, or migrated by a code cleanup. Any entitlement migration must be a separate, owner-approved, audited operation with before/after evidence and a rollback plan. Historical ledger rows are never deleted to make quota tests pass.
 
