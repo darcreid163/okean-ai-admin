@@ -30,19 +30,20 @@ class OAI_Quota {
   $plan=is_string($projection['plan']??null)?sanitize_key($projection['plan']):'';
   if(!in_array($state,array('verified','stale'),true)||$plan===''||!preg_match('/^[a-z0-9_]{1,32}$/D',$plan))return self::unknown_status('unknown',(string)($cloud['reason']??'projection_unavailable'));
   $pending=($projection['quota_status']??'approved')!=='approved';
+  $unavailable=$state!=='verified'||$pending;
   return array(
    'plan'=>$plan,
    'label'=>(string)($projection['plan_label']??$plan),
-   'limit'=>$pending||!isset($projection['limit'])?null:(int)$projection['limit'],
-   'used'=>(int)($projection['used']??0),
-   'reserved'=>(int)($projection['reserved']??0),
-   'remaining'=>$pending||!isset($projection['remaining'])?null:(int)$projection['remaining'],
+   'limit'=>$unavailable||!isset($projection['limit'])?null:(int)$projection['limit'],
+   'used'=>$unavailable?null:(int)($projection['used']??0),
+   'reserved'=>$unavailable?null:(int)($projection['reserved']??0),
+   'remaining'=>$unavailable||!isset($projection['remaining'])?null:(int)$projection['remaining'],
    'period'=>(string)($projection['period_kind']??''),
    'period_key'=>(string)($projection['period']??''),
    'reset_at'=>(string)($projection['period_end_utc']??''),
    'source'=>'cloud',
    'state'=>$state,
-   'available'=>true,
+   'available'=>!$unavailable,
    'reason'=>(string)($cloud['reason']??''),
    'quota_status'=>(string)($projection['quota_status']??'approved'),
    'verified_at'=>(int)($cloud['checked_at']??0),
