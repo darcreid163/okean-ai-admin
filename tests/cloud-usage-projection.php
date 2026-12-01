@@ -93,23 +93,40 @@ usageAssert(OAI_Cloud_Usage::verify(usageSigned($badScheme,$secret,$now,$site,$s
 $badLimit=$claims;$badLimit['limit']=0;$badLimit['remaining']=0;
 usageAssert(OAI_Cloud_Usage::verify(usageSigned($badLimit,$secret,$now,$site,$siteId),$context,$now)['reason']==='claims','Zero-limit projection accepted');
 
-// Target monthly scheme and explicit unapproved paid quota state.
-$v3=$claims;
-$v3['plan']='free';$v3['limit']=100;$v3['used']=0;$v3['reserved']=0;$v3['remaining']=100;
-$v3['period']='2026-11';$v3['period_kind']='calendar_month_utc';$v3['quota_scheme']='tariffs_v3';$v3['quota_status']='approved';
-$v3['period_start_utc']='2026-11-01T00:00:00Z';$v3['period_end_utc']='2026-12-01T00:00:00Z';
-usageAssert(OAI_Cloud_Usage::verify(usageSigned($v3,$secret,$now,$site,$siteId),$context,$now)['valid']===true,'Monthly tariffs_v3 projection rejected');
-$pending=$v3;$pending['limit']=null;$pending['remaining']=null;$pending['quota_status']='requires_owner_approval';
+// Legacy monthly projections remain readable, but the approved tariffs_v3
+// contract must match the current five-plan daily catalogue exactly.
+$legacy=$claims;
+$legacy['plan']='free';$legacy['limit']=100;$legacy['used']=0;$legacy['reserved']=0;$legacy['remaining']=100;
+$legacy['period']='2026-11';$legacy['period_kind']='calendar_month_utc';$legacy['quota_scheme']='legacy_monthly_v1';$legacy['quota_status']='approved';
+$legacy['period_start_utc']='2026-11-01T00:00:00Z';$legacy['period_end_utc']='2026-12-01T00:00:00Z';
+usageAssert(OAI_Cloud_Usage::verify(usageSigned($legacy,$secret,$now,$site,$siteId),$context,$now)['valid']===true,'Legacy monthly projection rejected');
+$pending=$legacy;$pending['limit']=null;$pending['remaining']=null;$pending['quota_status']='requires_owner_approval';
 $pendingResult=OAI_Cloud_Usage::verify(usageSigned($pending,$secret,$now,$site,$siteId),$context,$now);
-usageAssert($pendingResult['valid']===true,'Unapproved paid quota was rejected instead of shown as pending');
+usageAssert($pendingResult['valid']===true,'Unapproved legacy quota was rejected instead of shown as pending');
 usageAssert($pendingResult['claims']['limit']===null&&$pendingResult['claims']['remaining']===null,'Pending quota fabricated a balance');
 $pendingZero=$pending;$pendingZero['limit']=0;$pendingZero['remaining']=0;
 usageAssert(OAI_Cloud_Usage::verify(usageSigned($pendingZero,$secret,$now,$site,$siteId),$context,$now)['reason']==='quota_pending','Pending quota with a numeric balance accepted');
-$unknownStatus=$v3;$unknownStatus['quota_status']='unlimited';
+$unknownStatus=$legacy;$unknownStatus['quota_status']='unlimited';
 usageAssert(OAI_Cloud_Usage::verify(usageSigned($unknownStatus,$secret,$now,$site,$siteId),$context,$now)['reason']==='claims','Unknown quota status accepted');
 
+$currentV3=$claims;
+$currentV3['plan']='businesspro';$currentV3['plan_label']='PRO++';$currentV3['limit']=10000;
+$currentV3['used']=125;$currentV3['reserved']=5;$currentV3['remaining']=9870;
+$currentV3['period']='2026-11-06';$currentV3['period_kind']='calendar_day_utc';$currentV3['quota_scheme']='tariffs_v3';$currentV3['quota_status']='approved';
+$currentV3['period_start_utc']='2026-11-06T00:00:00Z';$currentV3['period_end_utc']='2026-11-07T00:00:00Z';
+$currentResult=OAI_Cloud_Usage::verify(usageSigned($currentV3,$secret,$now,$site,$siteId),$context,$now);
+usageAssert($currentResult['valid']===true,'Current PRO++ tariffs_v3 projection rejected: '.$currentResult['reason']);
+usageAssert(OAI_Cloud_Usage::public_projection($currentResult['claims'])['plan_label']==='PRO++','Current PRO++ label not canonicalized');
+$wrongV3Limit=$currentV3;$wrongV3Limit['limit']=50;$wrongV3Limit['remaining']=0;
+usageAssert(OAI_Cloud_Usage::verify(usageSigned($wrongV3Limit,$secret,$now,$site,$siteId),$context,$now)['reason']==='tariff_limit','Current PRO++ with Free quota accepted');
+$wrongV3Period=$currentV3;$wrongV3Period['period_kind']='calendar_month_utc';$wrongV3Period['period']='2026-11';
+usageAssert(OAI_Cloud_Usage::verify(usageSigned($wrongV3Period,$secret,$now,$site,$siteId),$context,$now)['reason']==='tariff_period','Monthly tariffs_v3 projection accepted');
+$wrongV3Label=$currentV3;$wrongV3Label['plan_label']='Free';
+usageAssert(OAI_Cloud_Usage::verify(usageSigned($wrongV3Label,$secret,$now,$site,$siteId),$context,$now)['reason']==='tariff_label','Mismatched signed plan label accepted');
+$pendingV3=$currentV3;$pendingV3['limit']=null;$pendingV3['remaining']=null;$pendingV3['quota_status']='requires_owner_approval';
+usageAssert(OAI_Cloud_Usage::verify(usageSigned($pendingV3,$secret,$now,$site,$siteId),$context,$now)['valid']===true,'Pending current PRO++ entitlement rejected');
 // Licence display claims are signed evidence, strict and all-or-nothing.
-$licensed=$v3;
+$licensed=$legacy;
 $licensed['plan']='business';
 $licensed['plan_label']='PRO+';
 $licensed['license_id']='lic_'.str_repeat('a',24);

@@ -17,6 +17,8 @@ class OAI_Cloud_Usage {
  const SKEW=60;
  const RETRY=60;
  const CACHE_PREFIX='oai_cloud_usage_';
+ private const PLAN_LIMITS=array('free'=>50,'daily'=>500,'pro'=>2000,'business'=>5000,'businesspro'=>10000);
+ private const PLAN_LABELS=array('free'=>'Free','daily'=>'Daily','pro'=>'Pro','business'=>'PRO+','businesspro'=>'PRO++');
 
  private static function unb64($value){
   if(!is_string($value)||$value===''||!preg_match('/^[A-Za-z0-9_-]+$/D',$value))return null;
@@ -98,6 +100,16 @@ class OAI_Cloud_Usage {
   if(!is_string($claims['period']??null)||!preg_match('/^[0-9]{4}-[0-9]{2}(-[0-9]{2})?$/D',$claims['period']))return $bad('claims');
   if(!in_array($claims['period_kind']??null,array('calendar_day_utc','calendar_month_utc'),true))return $bad('claims');
   if(!in_array($claims['quota_scheme']??null,array('tariffs_v2','tariffs_v3','legacy_monthly_v1'),true))return $bad('claims');
+  // tariffs_v3 is the currently approved daily catalogue. Keep legacy monthly
+  // projections readable, but never let a signed current projection revive
+  // obsolete monthly limits or disagree with the canonical plan identity.
+  if(($claims['quota_scheme']??null)==='tariffs_v3'){
+   $plan=$claims['plan'];
+   if(!isset(self::PLAN_LIMITS[$plan]))return $bad('tariff_plan');
+   if(($claims['period_kind']??null)!=='calendar_day_utc'||!preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/D',$claims['period']))return $bad('tariff_period');
+   if(!$pending&&$claims['limit']!==self::PLAN_LIMITS[$plan])return $bad('tariff_limit');
+   if(isset($claims['plan_label'])&&$claims['plan_label']!==self::PLAN_LABELS[$plan])return $bad('tariff_label');
+  }
   if(!is_string($claims['period_start_utc']??null)||!preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$/D',$claims['period_start_utc']))return $bad('claims');
   if(!is_string($claims['period_end_utc']??null)||!preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$/D',$claims['period_end_utc']))return $bad('claims');
   if(!is_string($claims['policy_version']??null)||$claims['policy_version']===''||strlen($claims['policy_version'])>80)return $bad('claims');
@@ -113,7 +125,7 @@ class OAI_Cloud_Usage {
   $pending=(($claims['quota_status']??'approved')!=='approved');
   return array(
    'plan'=>(string)$claims['plan'],
-   'plan_label'=>isset($claims['plan_label'])&&is_string($claims['plan_label'])?(string)$claims['plan_label']:ucfirst((string)$claims['plan']),
+   'plan_label'=>isset($claims['plan_label'])&&is_string($claims['plan_label'])?(string)$claims['plan_label']:(self::PLAN_LABELS[$claims['plan']]??ucfirst((string)$claims['plan'])),
    'limit'=>$pending?null:(int)$claims['limit'],
    'used'=>(int)$claims['used'],
    'reserved'=>(int)$claims['reserved'],
