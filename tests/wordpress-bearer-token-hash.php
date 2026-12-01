@@ -45,13 +45,18 @@ try {
         $created=WP_Application_Passwords::create_new_application_password(1,['name'=>'wpai-readonly-regression']);
         bearerHashAssert(is_array($created)&&isset($created[0],$created[1]['uuid'])&&$admin,'Could not create disposable Application Password');
         $basic='Basic '.base64_encode($admin->user_login.':'.$created[0]);
-        $appRead=new WP_REST_Request('GET','/okean-ai/v1/status');
-        $appRead->set_header('authorization',$basic);
-        wp_set_current_user(0);
-        bearerHashAssert(OAI_REST::perm($appRead)===true,'Application Password read-only GET was rejected');
+        if(function_exists('wp_is_application_passwords_available')&&wp_is_application_passwords_available()){
+            $appRead=new WP_REST_Request('GET','/okean-ai/v1/status');
+            $appRead->set_header('authorization',$basic);
+            wp_set_current_user(0);
+            bearerHashAssert(OAI_REST::perm($appRead)===true,'Available Application Password read-only GET was rejected');
+        }
+        // Deliberately keep an administrator as current_user: this reproduces
+        // WordPress pre-authentication, which must not turn external POST into
+        // the wp-admin cookie-authenticated human write path.
         $appWrite=new WP_REST_Request('POST','/okean-ai/v1/content/patch');
         $appWrite->set_header('authorization',$basic);
-        wp_set_current_user(0);
+        wp_set_current_user(1);
         bearerHashAssert(OAI_REST::perm($appWrite)===false,'Application Password POST write bypassed the external read-only boundary');
         WP_Application_Passwords::delete_application_password(1,$created[1]['uuid']);
     }
