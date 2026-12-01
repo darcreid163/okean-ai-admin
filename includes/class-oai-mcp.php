@@ -150,19 +150,19 @@ class OAI_MCP {
    if(!$write && !self::has_scope('mcp:read')) return self::scope_error($id,'mcp:read');
    if($tool_name==='batch_resume' && class_exists('OAI_Quota') && !OAI_Quota::is_engineering_access())
     return self::response($id,null,array('code'=>-32029,'message'=>'Use the centrally metered per-object batch endpoint; legacy Native resume has no per-object accounting'));
-   // One quota unit represents one user-visible MCP tool request. Internal
-   // resolver steps are not charged separately.
+   // The Cloud Gateway meters every client request. Direct Native OAuth may
+   // inspect read-only tools, but every write must pass through Cloud.
    if(class_exists('OAI_Quota')){
     $callback=static function()use($id,$params){return self::call_tool($id,$params);};
     if((self::$auth_context['quota_authority']??'')==='central_gateway')return OAI_Quota::without_local_metering($callback);
+    if(!$write)return $callback();
     $arguments=is_array($params['arguments']??null)?$params['arguments']:array();
     $fingerprint=wp_json_encode(array('method'=>'tools/call','tool'=>$tool_name,'arguments'=>$arguments),JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);
     $request_id=(string)($id??'');
-    if($request_id==='') $request_id=hash('sha256',$fingerprint);
+    if($request_id==='')$request_id=hash('sha256',$fingerprint);
     $request_key=OAI_Quota::request_key('mcp',$request_id,$fingerprint,(string)(self::$auth_context['client_id']??'direct'));
-    $result=OAI_Quota::run_metered($request_key,'mcp',$fingerprint,$callback,OAI_Quota::units($tool_name),OAI_Quota::legacy_request_key('mcp',$request_id,$fingerprint));
-    if(is_wp_error($result)) return self::response($id,null,array('code'=>-32029,'message'=>$result->get_error_message(),'data'=>$result->get_error_data()));
-    if(is_array($result)&&!empty($result['_oai_quota_replay']))return self::response($id,array('content'=>array(array('type'=>'text','text'=>wp_json_encode($result))),'isError'=>$result['state']!=='succeeded'));
+    $result=OAI_Quota::run_metered($request_key,'mcp',$fingerprint,$callback,1,OAI_Quota::legacy_request_key('mcp',$request_id,$fingerprint));
+    if(is_wp_error($result))return self::response($id,null,array('code'=>-32029,'message'=>$result->get_error_message(),'data'=>$result->get_error_data()));
     return $result;
    }
    return self::call_tool($id,$params);
