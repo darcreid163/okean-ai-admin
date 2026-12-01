@@ -41,7 +41,8 @@ class OAI_Control_Plane {
   if($claims['issued_at']>$now+self::CLOCK_SKEW_SECONDS||$claims['not_before']>$now+self::CLOCK_SKEW_SECONDS||$claims['expires_at']<=$now)return $fail('time_invalid');
   if(!is_int($last_sequence)||$last_sequence<0||$claims['policy_sequence']<1||$claims['policy_sequence']<$last_sequence)return $fail('sequence');
   $plan_limits=array('free'=>50,'daily'=>500,'pro'=>2000,'business'=>5000,'businesspro'=>10000);
-  $plan=$claims['plan']??null;\n  if(!is_string($plan)||!isset($plan_limits[$plan])||!is_bool($claims['active']??null)||!is_bool($claims['write_frozen']??null))return $fail('policy');
+  $plan=$claims['plan']??null;
+  if(!is_string($plan)||!isset($plan_limits[$plan])||!is_bool($claims['active']??null)||!is_bool($claims['write_frozen']??null))return $fail('policy');
   if(!is_array($claims['features']??null)||count($claims['features'])>32||array_values($claims['features'])!==$claims['features'])return $fail('features');
   $allowed=array('read','plan','sandbox','preview','verify','proof','rollback','elementor','gutenberg','woocommerce','wp_cli','mcp','mcp_apply','mcp_rollback','agent');
   foreach($claims['features'] as $feature)if(!is_string($feature)||!in_array($feature,$allowed,true))return $fail('features');
