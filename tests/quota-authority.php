@@ -28,6 +28,9 @@ class TestWpdb {
   foreach(array_keys($GLOBALS['test_options']) as $name)if(str_starts_with($name,'oai_pair_credential_'))return $name;
   return null;
  }
+ public function get_col($sql){
+  return array_values(array_filter(array_keys($GLOBALS['test_options']),static fn($name)=>str_starts_with($name,'oai_pair_credential_')));
+ }
  public function get_row($sql,$output=ARRAY_A){return null;}
 }
 $GLOBALS['wpdb']=new TestWpdb();
@@ -84,7 +87,7 @@ check(is_wp_error(OAI_Quota::consume(1)),'local quota consumption is disabled');
 $localCalled=false;
 check(is_wp_error(OAI_Quota::without_local_metering(static function()use(&$localCalled){$localCalled=true;return true;}))&&!$localCalled,'local caller cannot invoke the Cloud no-metering execution path');
 
-$GLOBALS['test_options']['oai_pair_credential_'.str_repeat('a',64)]=array('user_id'=>7);
+$GLOBALS['test_options']['oai_pair_credential_'.str_repeat('a',64)]=array('user_id'=>7,'usage_projection'=>'wpai-site-usage-v1','signing_public_key'=>str_repeat('A',43),'signing_key_id'=>'0123456789abcdef');
 $reset();
 check(OAI_Gateway_Pairing::is_connected(),'paired credential is detected');
 $paid=OAI_Quota::status();
