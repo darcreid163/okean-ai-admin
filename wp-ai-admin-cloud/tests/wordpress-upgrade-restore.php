@@ -162,7 +162,7 @@ if($phase==='seed') {
     $expectedTables=array_values(array_unique($expectedTables));
     sort($expectedTables,SORT_STRING);
     sort($actualTables,SORT_STRING);
-    cloudUpgradeAssert($actualTables===$expectedTables,'Database table set changed or additive SSE queue schema missing');
+    cloudUpgradeAssert($actualTables===$expectedTables,'Database table set changed or additive SSE queue schema missing; unexpected='.json_encode(array_values(array_diff($actualTables,$expectedTables))).'; missing='.json_encode(array_values(array_diff($expectedTables,$actualTables))));
 }
 $transport->executions=0;
 Settings::prepareKeys();
