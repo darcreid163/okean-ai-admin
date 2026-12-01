@@ -27,7 +27,11 @@ try{
     $status=OAI_Quota::status();
     $assert($status['limit']===null&&$status['remaining']===null&&$status['plan']==='unknown','unpaired quota must remain unknown with null balances');
     $assert(OAI_License::status()['active']===false,'forged Local Owner licence must not activate');
-    $assert(!method_exists('OAI_License','activate_local_owner'),'Local Owner activation code must be removed');
+    $testFixture=OAI_License::activate_local_owner($adminId);
+    $assert(!is_wp_error($testFixture)&&($testFixture['mode']??'')==='disposable-test-only','Explicit localhost CI permission fixture must be available');
+    $assert(OAI_License::status()['source']==='test'&&OAI_License::status()['active']===true,'Disposable test fixture must not be confused with a Cloud licence');
+    $assert(OAI_Quota::current_plan()==='unknown'&&OAI_Quota::status()['limit']===null,'Disposable permission fixture must not create a local tariff or quota');
+    $assert(OAI_License::deactivate_local_owner()===true,'Disposable test fixture cleanup failed');
     $assert(is_wp_error(OAI_License::can('mcp_apply')),'unpaired write permission must be rejected');
     $executed=false;
     $result=OAI_Quota::run_metered('a'.str_repeat('0',63),'local-owner-acceptance',hash('sha256','local-action'),static function()use(&$executed){$executed=true;return true;},1);
