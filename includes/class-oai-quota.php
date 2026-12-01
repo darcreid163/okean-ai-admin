@@ -88,6 +88,7 @@ class OAI_Quota {
  /** Business receipts contain only state/units/fingerprint, never tool output. */
  public static function run_metered($key,$channel,$fingerprint,$callback,$amount=1,$legacy_key=''){
   if(self::$metered_depth>0 || $amount===0)return self::without_local_metering($callback);
+  return new WP_Error('oai_cloud_gateway_required','Billable operations must be dispatched and metered by the WP AI Admin Cloud Gateway',array('status'=>409));
   $r=self::reserve($key,$channel,max(1,absint($amount)),hash('sha256',(string)$fingerprint),$legacy_key);
   if(is_wp_error($r))return $r;
   if(!empty($r['replayed']))return array('_oai_quota_replay'=>true,'state'=>$r['state'],'charged_units'=>0,'original_output_retained'=>false);
@@ -163,7 +164,7 @@ class OAI_Quota {
  }
 
  private static function reserve($key,$channel,$amount,$fingerprint,$legacy_key=''){
-  if(class_exists('OAI_Gateway_Pairing')&&OAI_Gateway_Pairing::is_connected())return new WP_Error('oai_cloud_quota_authority','Paired sites must use the centrally metered Cloud Gateway; local quota writes are disabled',array('status'=>409));
+  return new WP_Error('oai_cloud_quota_authority','Native quota reservations are disabled; use the centrally metered Cloud Gateway',array('status'=>409));
   if(!preg_match('/^[a-f0-9]{64}$/D',(string)$key))return new WP_Error('oai_quota_request','A stable request key is required',array('status'=>400));
   return self::transaction(function()use($key,$channel,$amount,$fingerprint,$legacy_key){
    global $wpdb;$s=self::status();$usage=OAI_DB::quota_table();$events=OAI_DB::quota_events_table();$at=current_time('mysql',true);
@@ -220,36 +221,7 @@ class OAI_Quota {
  }
 
  public static function consume($amount=1){
-  if(self::$metered_depth>0)return self::status();
-  if(class_exists('OAI_Gateway_Pairing')&&OAI_Gateway_Pairing::is_connected())return new WP_Error('oai_cloud_quota_authority','Paired sites must use the centrally metered Cloud Gateway; local quota writes are disabled',array('status'=>409));
-
-  global $wpdb;
-  $amount=max(1,absint($amount));
-  $s=self::status();
-  if($s['used']+$s['reserved']+$amount>$s['limit']){
-   return new WP_Error('oai_quota_exceeded','Лимит запросов текущего периода исчерпан',array(
-    'status'=>429,'limit'=>$s['limit'],'used'=>$s['used'],
-    'remaining'=>$s['remaining'],'reset_at'=>$s['reset_at']
-   ));
-  }
-
-  $table=OAI_DB::quota_table();
-  $wpdb->query($wpdb->prepare(
-   'INSERT IGNORE INTO '.$table.' (plan,period_key,used,updated_at) VALUES (%s,%s,0,%s)',
-   $s['plan'],$s['period_key'],current_time('mysql',true)
-  ));
-  $updated=$wpdb->query($wpdb->prepare(
-   'UPDATE '.$table.' SET used=used+%d, updated_at=%s WHERE plan=%s AND period_key=%s AND used+reserved+%d<=%d',
-   $amount,current_time('mysql',true),$s['plan'],$s['period_key'],$amount,$s['limit']
-  ));
-  if($updated!==1){
-   $latest=self::status();
-   return new WP_Error('oai_quota_exceeded','Лимит запросов текущего периода исчерпан',array(
-    'status'=>429,'limit'=>$latest['limit'],'used'=>$latest['used'],
-    'remaining'=>$latest['remaining'],'reset_at'=>$latest['reset_at']
-   ));
-  }
-  return self::status();
+  return new WP_Error('oai_cloud_quota_authority','Local quota consumption is disabled; the Cloud Gateway is the only usage authority',array('status'=>409));
  }
 
  private static function reset_at($period){
