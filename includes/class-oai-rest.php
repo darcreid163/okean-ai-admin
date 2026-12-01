@@ -46,13 +46,10 @@ class OAI_REST {
   $p=preg_split('/\s+/',trim($auth));
   if(count($p)!==2 || strtolower($p[0])!=='bearer' || self::token_hash()==='' || !hash_equals(self::token_hash(),hash('sha256',$p[1]))) return false;
   // Bearer auth is a WordPress API credential, not a logged-in browser session.
-  // Bind it to the local-owner administrator so callbacks that use current_user_can()
-  // see the same security principal that authenticated the request.
+  // Bind the read-only token to its original administrator. A legacy licence
+  // record may supply only this historical user ID; its plan/active fields are ignored.
   $uid=absint(get_option('oai_bearer_user_id',0));
-  if(!$uid){
-   $license=OAI_License::status();
-   $uid=absint($license['owner_user_id']??0);
-  }
+  if(!$uid){$legacy_license=get_option('oai_license',array());$uid=is_array($legacy_license)?absint($legacy_license['owner_user_id']??0):0;}
   if($uid && user_can($uid,'manage_options')) wp_set_current_user($uid);
   return (bool)$uid && user_can($uid,'manage_options');
  }
