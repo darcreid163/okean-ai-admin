@@ -40,18 +40,20 @@ class OAI_REST {
   return $user;
  }
  public static function perm($req){
-  if(current_user_can('manage_options')) return true;
   $auth=self::authorization_header($req);
-  if(stripos($auth,'basic ')===0){ $user=self::application_password_user($req); return !is_wp_error($user); }
-  $p=preg_split('/\s+/',trim($auth));
-  if(count($p)!==2 || strtolower($p[0])!=='bearer' || self::token_hash()==='' || !hash_equals(self::token_hash(),hash('sha256',$p[1]))) return false;
-  // Bearer auth is a WordPress API credential, not a logged-in browser session.
-  // Bind the read-only token to its original administrator. A legacy licence
-  // record may supply only this historical user ID; its plan/active fields are ignored.
-  $uid=absint(get_option('oai_bearer_user_id',0));
-  if(!$uid){$legacy_license=get_option('oai_license',array());$uid=is_array($legacy_license)?absint($legacy_license['owner_user_id']??0):0;}
-  if($uid && user_can($uid,'manage_options')) wp_set_current_user($uid);
-  return (bool)$uid && user_can($uid,'manage_options');
+  if($auth!==''){
+   if(stripos($auth,'basic ')===0){$user=self::application_password_user($req);return !is_wp_error($user);}
+   if(!self::external_read_only($req))return false;
+   $p=preg_split('/\\s+/',trim($auth));
+   if(count($p)!==2||strtolower($p[0])!=='bearer'||self::token_hash()===''||!hash_equals(self::token_hash(),hash('sha256',$p[1])))return false;
+   // Legacy bearer owner ID is identity only; it does not supply an entitlement.
+   $uid=absint(get_option('oai_bearer_user_id',0));
+   if(!$uid){$legacy_license=get_option('oai_license',array());$uid=is_array($legacy_license)?absint($legacy_license['owner_user_id']??0):0;}
+   if($uid&&user_can($uid,'manage_options'))wp_set_current_user($uid);
+   return (bool)$uid&&user_can($uid,'manage_options');
+  }
+  // Cookie-authenticated wp-admin human actions remain available to the site owner.
+  return current_user_can('manage_options');
  }
  public static function auth_status_info($req){
   $user=wp_get_current_user();
