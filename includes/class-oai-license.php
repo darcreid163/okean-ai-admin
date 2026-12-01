@@ -37,12 +37,21 @@ class OAI_License {
  public static function user_status(){
   $s=self::status();
   $plan=sanitize_key((string)($s['plan']??''));
-  if($plan===self::LOCAL_PLAN) $plan='free';
-  return array(
-   'active'=>(bool)$s['active'],
-   'plan'=>$plan ?: 'unlicensed',
-   'expires_at'=>$s['expires_at'],
-  );
+  if($plan===self::LOCAL_PLAN)$plan='free';
+  $result=array('active'=>(bool)$s['active'],'plan'=>$plan?:'unlicensed','expires_at'=>$s['expires_at']);
+  // A paired site's user-facing license must not leak the Local Owner's
+  // bootstrap Free plan. Cloud-signed usage is the only plan authority.
+  $paired=class_exists('OAI_Gateway_Pairing')&&OAI_Gateway_Pairing::is_connected();
+  if($paired){
+   if(!class_exists('OAI_Quota'))$quota=array('plan'=>'unknown','label'=>'Тариф не подтверждён сервером','state'=>'unknown','available'=>false,'limit'=>null,'used'=>null,'reserved'=>null,'remaining'=>null,'source'=>'cloud');
+   else $quota=OAI_Quota::status();
+   $result['plan']=sanitize_key((string)($quota['plan']??'unknown'))?:'unknown';
+   $result['plan_label']=(string)($quota['label']??'Тариф не подтверждён сервером');
+   $result['entitlement_source']='cloud';
+   $result['entitlement_state']=(string)($quota['state']??'unknown');
+   $result['quota']=$quota;
+  }
+  return $result;
  }
 
  public static function site_id(){

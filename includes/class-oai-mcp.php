@@ -15,7 +15,8 @@ class OAI_MCP {
   $write_model=!empty($lifecycle['available'])
    ? 'sandbox; administrator-enabled AI Lifecycle Control permits this authenticated administrator to approve/apply; operation ownership, snapshot, expiry, conflict and verification guards remain enforced'
    : 'sandbox + human wp-admin approval; an administrator may enable AI Lifecycle Control for their own authenticated MCP identity';
-  return array('name'=>'WP AI Admin MCP','version'=>OAI_VERSION,'protocol'=>'MCP Streamable HTTP / JSON-RPC 2.0','enabled'=>(bool)get_option('oai_mcp_enabled',false),'license'=>OAI_License::user_status(),'auth'=>'Bearer access token','write_model'=>$write_model,'ai_lifecycle'=>$lifecycle);
+  $quota=class_exists('OAI_Quota')?OAI_Quota::status():array();
+  return array('name'=>'WP AI Admin MCP','version'=>OAI_VERSION,'protocol'=>'MCP Streamable HTTP / JSON-RPC 2.0','enabled'=>(bool)get_option('oai_mcp_enabled',false),'license'=>OAI_License::user_status(),'plan'=>array('slug'=>(string)($quota['plan']??'unknown'),'name'=>(string)($quota['label']??'Тариф не подтверждён'),'source'=>(string)($quota['source']??'local'),'state'=>(string)($quota['state']??'local')),'quota'=>$quota,'auth'=>'Bearer access token','write_model'=>$write_model,'ai_lifecycle'=>$lifecycle);
  }
  private static function lifecycle_capability($principal_id=null){
   $status=class_exists('OAI_AI_Lifecycle_Control')?OAI_AI_Lifecycle_Control::status():array('active'=>false,'owner_user_id'=>0);
@@ -44,11 +45,18 @@ class OAI_MCP {
  private static function perform_operation_lifecycle($id,$action){
   $client_id=(string)(self::$auth_context['client_id']??'');
   $user_id=absint(self::$auth_context['user_id']??0);
+  // An active temporary Test Automation session is the narrower authority:
+  // enforce its owner/client/session/operation allowlist before considering the
+  // broader administrator-enabled AI Lifecycle Control. Otherwise enabling
+  // both settings could let an untagged operation bypass the test-session gate.
+  // A configured Test Automation session remains the narrower authority
+  // until explicitly disabled. Expiry/build mismatch/action exhaustion must
+  // fail closed; never fall through to the broader AI Lifecycle Control flag.
+  if(class_exists('OAI_Test_Automation')&&OAI_Test_Automation::has_session()){
+   return OAI_Test_Automation::perform(absint($id),$action,$client_id,$user_id);
+  }
   if(class_exists('OAI_AI_Lifecycle_Control')&&OAI_AI_Lifecycle_Control::is_active()){
    return OAI_AI_Lifecycle_Control::perform(absint($id),$action,$client_id,$user_id);
-  }
-  if(class_exists('OAI_Test_Automation')&&OAI_Test_Automation::is_active()){
-   return OAI_Test_Automation::perform(absint($id),$action,$client_id,$user_id);
   }
   return new WP_Error('oai_human_approval_required','Human wp-admin '.$action.' is required. Enable AI Lifecycle Control for this authenticated administrator to authorize AI lifecycle actions.',array('status'=>403,'ai_lifecycle_enabled'=>false,'human_approval_required'=>true));
  }
@@ -109,13 +117,16 @@ class OAI_MCP {
  }
 
  private static function response($id,$result=null,$error=null){$r=array('jsonrpc'=>'2.0','id'=>$id);if($error!==null)$r['error']=$error;else$r['result']=$result;return new WP_REST_Response($r,200,array('Content-Type'=>'application/json; charset=utf-8','Cache-Control'=>'no-store'));}
+ private static function refresh_paired_cloud_entitlements(){
+  if(class_exists('OAI_Gateway_Pairing')&&OAI_Gateway_Pairing::is_connected()&&class_exists('OAI_Cloud_Usage'))OAI_Cloud_Usage::status(true,false);
+ }
  public static function handle($req){
   $auth=self::auth();if(is_wp_error($auth))return self::unauthorized(($req->get_json_params()['id']??null),$auth);
   $body=$req->get_json_params();if(!is_array($body))return self::response(null,null,array('code'=>-32600,'message'=>'Invalid Request'));
   $id=$body['id']??null;$method=(string)($body['method']??'');$params=is_array($body['params']??null)?$body['params']:array();
-  if($method==='initialize')return self::response($id,array('protocolVersion'=>OAI_MCP_VERSION,'capabilities'=>array('tools'=>array('listChanged'=>false),'resources'=>array('subscribe'=>false,'listChanged'=>false),'prompts'=>array('listChanged'=>false)),'serverInfo'=>array('name'=>'okean-ai-admin','version'=>OAI_VERSION,'vendor'=>'Андриянов Н.Г.')));
+  if($method==='initialize'){self::refresh_paired_cloud_entitlements();return self::response($id,array('protocolVersion'=>OAI_MCP_VERSION,'capabilities'=>array('tools'=>array('listChanged'=>false),'resources'=>array('subscribe'=>false,'listChanged'=>false),'prompts'=>array('listChanged'=>false)),'serverInfo'=>array('name'=>'okean-ai-admin','version'=>OAI_VERSION,'vendor'=>'Андриянов Н.Г.')));}
   if($method==='notifications/initialized'||$method==='ping')return self::response($id,array());
-  if($method==='tools/list')return self::response($id,array('tools'=>self::tools()));
+  if($method==='tools/list'){self::refresh_paired_cloud_entitlements();return self::response($id,array('tools'=>self::tools()));}
   if($method==='resources/list')return self::response($id,array('resources'=>self::resources()));
   if($method==='resources/read'){ if(!self::has_scope('mcp:read')) return self::scope_error($id,'mcp:read'); return self::resource_read($id,$params); }
   if($method==='prompts/list')return self::response($id,array('prompts'=>self::prompts()));
@@ -160,7 +171,7 @@ class OAI_MCP {
  }
  private static function resource_read($id,$p){
   $uri=(string)($p['uri']??'');
-  if($uri==='okean://site/status')$value=OAI_REST::site();
+  if($uri==='okean://site/status'){self::refresh_paired_cloud_entitlements();$value=OAI_REST::site();}
   elseif($uri==='okean://capabilities')$value=OAI_Capabilities::available();
   elseif($uri==='okean://operations')$value=OAI_REST::sandbox_list();
   else return self::response($id,null,array('code'=>-32002,'message'=>'Unknown resource'));
@@ -556,7 +567,7 @@ class OAI_MCP {
    case 'wp_visual_qa_result':$out=OAI_Visual_QA::result((string)($a['probe_id']??''));break;
    case 'system_page_qa_run':$out=OAI_Page_QA::run(absint($a['post_id']??0),(string)($a['probe_id']??''));break;
    case 'wp_get_theme_mods':$rr=new WP_REST_Request('GET','/okean-ai/v1/read/theme-mods');if(array_key_exists('name',$a))$rr->set_param('name',$a['name']);$out=OAI_Theme_Mods::get($rr);break;
-   case 'wp_get_site':$out=OAI_REST::site();break;
+   case 'wp_get_site':self::refresh_paired_cloud_entitlements();$out=OAI_REST::site();break;
    case 'wp_list_plugins':$out=OAI_REST::plugins();break;
    case 'wp_list_themes':$out=OAI_REST::themes();break;
    case 'wp_list_post_types':$out=OAI_REST::post_types();break;
@@ -700,7 +711,7 @@ class OAI_MCP {
   }
   if(class_exists('OAI_Security')){
    if(is_wp_error($out))return self::response($id,null,OAI_Security::public_evidence(array('code'=>-32000,'message'=>$out->get_error_message(),'data'=>$out->get_error_data())));
-   $metadata_tools=array('wp_get_site','wp_health','wp_diagnostics','system_manifest','system_capabilities','system_tool_catalog','system_security_status','wp_list_operations','operation_get','operation_status','operation_diff','operation_verify','verify_operation','operation_proof','proof_operation','operation_get_receipt','batch_receipt','batch_proof');
+   $metadata_tools=array('wp_get_site','wp_health','wp_diagnostics','system_manifest','system_security_status','wp_list_operations','operation_get','operation_status','operation_diff','operation_verify','verify_operation','operation_proof','proof_operation','operation_get_receipt','batch_receipt','batch_proof');
    if(in_array($name,$metadata_tools,true)||(is_array($out)&&isset($out['operation_id'],$out['type'])))$out=OAI_Security::public_evidence($out);
   }
   return self::tool_result($id,$out);

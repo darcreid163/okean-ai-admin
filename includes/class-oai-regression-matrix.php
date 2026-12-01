@@ -194,7 +194,15 @@ class OAI_Regression_Matrix {
   if(isset($matrix['system.security_fuzz'])){ $fz=OAI_Security_Fuzz::run(1); self::set($matrix,'system.security_fuzz',($fz['status']??'')==='PASS'?'PASS':'FAIL',array('summary'=>$fz['summary']??array())); }
   $counts=array('PASS'=>0,'FAIL'=>0,'SKIP'=>0,'BLOCKED'=>0);foreach($matrix as $row){$st=$row['status']??'SKIP';if(!isset($counts[$st]))$counts[$st]=0;$counts[$st]++;}
   $finished=gmdate('c');$baseline=true;foreach($runs as $r)if(empty($r['baseline_restored']))$baseline=false;
-  $result=array('schema_version'=>1,'run_id'=>$run_id,'plugin_version'=>OAI_VERSION,'build_id'=>OAI_BUILD_ID,'started_at'=>gmdate('c',(int)$started),'finished_at'=>$finished,'duration_ms'=>(int)round((microtime(true)-$started)*1000),'iterations'=>count($runs),'baseline_restored'=>$baseline,'summary'=>$counts,'tool_count'=>count($matrix),'tools'=>array_values($matrix),'mutation_runs'=>array_map(function($r){return array('run_id'=>$r['run_id']??null,'status'=>$r['status']??null,'summary'=>$r['summary']??array(),'baseline_restored'=>$r['baseline_restored']??false,'duration_ms'=>$r['duration_ms']??null);},$runs));
+  $mutation_runs=array();
+  foreach($runs as $run){
+   $scenario_summaries=array();
+   foreach((array)($run['scenarios']??array()) as $scenario){
+    $scenario_summaries[]=array('name'=>$scenario['name']??'unknown','status'=>$scenario['status']??'FAIL','operation_id'=>$scenario['operation_id']??null,'stages'=>$scenario['stages']??array(),'error'=>$scenario['error']??null,'reason'=>$scenario['reason']??null,'baseline_restored'=>$scenario['baseline_restored']??false);
+   }
+   $mutation_runs[]=array('run_id'=>$run['run_id']??null,'status'=>$run['status']??null,'summary'=>$run['summary']??array(),'baseline_restored'=>$run['baseline_restored']??false,'duration_ms'=>$run['duration_ms']??null,'scenarios'=>$scenario_summaries);
+  }
+  $result=array('schema_version'=>1,'run_id'=>$run_id,'plugin_version'=>OAI_VERSION,'build_id'=>OAI_BUILD_ID,'started_at'=>gmdate('c',(int)$started),'finished_at'=>$finished,'duration_ms'=>(int)round((microtime(true)-$started)*1000),'iterations'=>count($runs),'baseline_restored'=>$baseline,'summary'=>$counts,'tool_count'=>count($matrix),'tools'=>array_values($matrix),'mutation_runs'=>$mutation_runs);
   $result['status']=$counts['FAIL']===0&&$baseline?'PASS':'FAIL';
   update_option('oai_test_automation_last_matrix',array('run_id'=>$run_id,'status'=>$result['status'],'summary'=>$counts,'baseline_restored'=>$baseline,'finished_at'=>$finished,'build_id'=>OAI_BUILD_ID),false);
   if(class_exists('OAI_Regression_History'))OAI_Regression_History::record('regression_matrix',$result);

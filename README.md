@@ -1,88 +1,76 @@
-# WP AI Admin — единый основной репозиторий разработки
+# WP AI Admin — основной репозиторий разработки
 
-**Current source status (2026-11-24):** this repository is PRIVATE and is the sole development monorepo. `main` currently contains Native **2.1.17** (DB schema 24) + Cloud Core **0.3.13-dev**. Native **2.1.18** and the Robokassa/one-time licence-delivery stack remain in open dependent PRs; no single integrated release candidate has passed final combined CI. The installed site reports Native **2.1.18** + Cloud Core **0.3.13-dev**, but installed file hashes have not been compared with repository artifacts. See the [current repository reconciliation](docs/REPOSITORY-RECONCILIATION-2026-11-24.md).
+**Актуальность: 30 ноября 2026.** Этот репозиторий `darcreid163/okean-ai-admin` — основной монорепозиторий Native + Cloud Core. Репозиторий сейчас **PUBLIC**: считайте все ветки, коммиты, PR, логи CI и артефакты публично раскрытыми. Не добавляйте сюда секреты, ключи, персональные данные, production-бэкапы, дампы БД или конфигурацию с учетными данными.
 
-[Таблица возможностей Native и Cloud на 23 октября](docs/CAPABILITIES-2026-10-23.md) — реализация, новые функции и условия установки. [Что осталось до установки на рабочие сайты](docs/PRE-INSTALL-CHECKLIST-2026-10-23.md). [Актуальная готовность планов, квот и лицензий на 16 ноября](docs/BETA-READINESS-2026-11-16.md). Актуальный контроль выпуска: [#40](https://github.com/darcreid163/okean-ai-admin/issues/40).
+## Текущий кандидат
 
-## Один основной репозиторий до завершения проекта
+- Основной интеграционный PR: [#253](https://github.com/darcreid163/okean-ai-admin/pull/253).
+- Ветка: `codex/robokassa-paid-entitlements-reconciled`.
+- Состояние PR: OPEN, Draft, не влит в `main`.
+- Native: **2.1.18**, DB schema 25.
+- Cloud Core: **0.3.13-dev**, Gateway schema 4.
+- Последний executable/test candidate до исправления точного MCP replay: `5d47ca696b07b65e5bdfc26a8fc6b52cbe774e45`; последующие обновления этого статуса в Release Audit — документационные.
+- Ветка содержит тесты, проверяющие daily signed activation fixture, отдельные JSON-RPC IDs для разных payload, точный replay одинакового запроса и единый активный каталог тарифов v5.
+- Последний полностью квалифицированный executable baseline: `1681bedf19194a01936a806350306b1b1464ea1b` — Native, Cloud Core и Secret History Scan прошли на одном SHA.
+- Exact-head Native, Cloud Core и Secret History Scan для `c75f8bfe3a40ea5fa30da459c03b4700f6a6946a` запущены: Native run `46583107445`, Cloud Core run `46583107463`, Secret History Scan run `46583107453`. До завершения всех трёх и проверки логов кандидат не квалифицирован.
+- Ветка синхронизирована с `main` по истории: merge commit `0c7884777c1149f8eb35055ab7f90b2383c3f791` включает `main` (`a06c68e52ad17f52bb16902e2f75211500a30163`) вторым родителем. GitHub compare подтверждает 0 commits behind и `mergeable:true`. PR #253 остаётся Draft/open и не влит в `main`.
 
-As explicitly directed by the maintainer, `darcreid163/okean-ai-admin` is the current **PRIVATE** single development repository with GitHub-hosted CI for both Native and Cloud. The current Cloud Core 0.3.13-dev source and synthetic tests are included in `wp-ai-admin-cloud/`. Production keys, credentials, accounts, private database snapshots and deployment configuration are prohibited.
+**Не выполнять** force-push, merge PR #253 в `main`, tag, публикацию, production deployment, включение платных платежей или изменение production-данных без отдельного подтверждения и прохождения релизных ворот.
 
-**Irreversible visibility warning:** if any historical source or branch was publicly accessible, changing repository visibility does not retract existing clones, forks or downloads. Treat every public historical commit as disclosed; never place secrets or production data in Git history.
+Актуальный статус, подтвержденные тесты, ограничения и блокеры: [Consolidated Beta Release Audit](docs/RELEASE-AUDIT-2026-11-30.md). Текущий release tracker: [Issue #40](https://github.com/darcreid163/okean-ai-admin/issues/40). Навигация по документации: [docs/README.md](docs/README.md). Ветка также содержит [руководство пользователя на русском](docs/USER-DOCUMENTATION-DRAFT-RU.md), [карту данных и черновик Privacy](docs/PRIVACY-AND-DATA-DISCLOSURE-DRAFT.md) и [юридический чек-лист](docs/LEGAL-COMPLIANCE-CHECKLIST.md); это внутренние черновики, не готовые к публикации.
 
-## Target repositories after release qualification
+## Коммерческая модель
 
-- [`darcreid163/wp-ai-admin`](https://github.com/darcreid163/wp-ai-admin) — public **Native-only** WordPress plugin, GPL/licensing notices, final installable ZIP.
-- [`darcreid163/wp-ai-admin-cloud-core`](https://github.com/darcreid163/wp-ai-admin-cloud-core) — private **Cloud Core-only** implementation, billing, OAuth and Gateway distribution.
-- `darcreid163/okean-ai-admin` — temporary shared CI/integration; make private only with the owner's separately performed visibility change after release acceptance.
-- `darcreid163/universal-mcp-platform` — unrelated future product; never mix its code into the release.
+Утвержденный каталог тарифов; квоты сбрасываются по календарному дню UTC:
 
-## One current runtime per component
+| План | Действия в день | В месяц | В год | Сайты |
+|---|---:|---:|---:|---:|
+| Free | 50 | 0 ₽ | — | 1 |
+| Daily | 500 | 899 ₽ | 9 999 ₽ | 1 |
+| Pro | 2 000 | 1 499 ₽ | 16 999 ₽ | 1 |
+| PRO+ | 5 000 | 3 999 ₽ | 46 999 ₽ | 5 |
+| PRO++ | 10 000 | 8 999 ₽ | 105 999 ₽ | 50 |
 
-The old `wp-ai-cloud` pilot 0.1.0 and former bundled Cloud Core 0.3.6 are **not** current source in this branch. There is only one `wp-ai-admin-cloud/`: immutable recovered 0.3.11 baseline plus explicitly versioned 0.3.13-dev changes. Historic commits still exist.
+Все функции Native Free доступны на бесплатном плане; квота ограничивает число тарифицируемых действий, а не скрывает функциональность. Автономный Local Owner без Cloud pairing использует локальный Free 50/day. После действительного Cloud pairing тариф и расход определяет Cloud; Native не подменяет недоступные подписанные данные локальным балансом. Сервисные операции с нулевой стоимостью не списывают действия. Автоматическое списание денег и автопродление отключены.
 
-## Commercial contract
+Источник тарифной политики в кандидате: `wp-ai-admin-cloud/config/plans.json` (v5, единственная схема `tariffs_v3`). В текущем `main` пока остается v4/`tariffs_v2` и старый `legacy_plans`; это устаревшая база до слияния кандидата, не использовать ее как актуальный коммерческий каталог. Кандидат заменяет активную конфигурацию на пять тарифов v5. См. [политику каталога тарифов](docs/TARIFF-CATALOGUE-POLICY.md). Устаревшие активные тарифы и алиасы не участвуют в новых продажах и выдаче лицензий. Исторические платежи, квотные события и выданные лицензии сохраняются; прежние entitlement-схемы допустимы только для уже существующих записей и не являются источником новых продаж. Правила: [политика каталога тарифов](docs/TARIFF-CATALOGUE-POLICY.md). CI проверяет единственный активный каталог и точное соответствие цен, квот и товаров.
 
-The owner-approved final five-tier daily quota catalogue is merged in PR #206 (16 November 2026):
+## Архитектура и границы репозиториев
 
-| Plan | Price | Approved quota | Quota period |
-|---|---:|---:|---|
-| Free | 0 ₽/month | 50 actions | UTC calendar day |
-| Daily | not set | 500 actions | UTC calendar day |
-| Pro | 2,000 ₽/month | 2,000 actions | UTC calendar day |
-| PRO+ | 5,000 ₽/month | 5,000 actions | UTC calendar day |
-| PRO++ | 10,000 ₽/month | 10,000 actions | UTC calendar day |
+- `okean-ai-admin` — единственный активный development monorepo для Native + Cloud Core.
+- `wp-ai-admin-cloud/` — Cloud Core и Gateway в составе монорепозитория.
+- `darcreid163/wp-ai-admin` — исторический публичный Native snapshot, не источник текущей разработки.
+- `darcreid163/wp-ai-admin-cloud-core` — исторический Cloud snapshot, не источник текущей разработки.
+- `WP-AI-ADMIN-TEST` — только синтетические тестовые артефакты.
 
-Display names **PRO+** and **PRO++** map to the stable internal slugs `business` and `businesspro`. The other stable slugs are `free`, `daily` and `pro`. Slugs remain stable for persisted accounts, licences and API payloads. Daily price is deliberately unset pending a separate owner decision; existing Pro/PRO+/PRO++ monthly prices remain unchanged.
+Не копировать старые split-repository snapshots поверх монорепозитория и не удалять исторические ветки массово.
 
-Canonical server source: `wp-ai-admin-cloud/config/plans.json`. The five final daily quotas are present in the active `tariffs_v2` catalogue and target `schemes.tariffs_v3`; all reset at 00:00 UTC daily. `default_scheme` remains `tariffs_v2` for compatibility. Existing `legacy_monthly_v1` accounts retain historical monthly terms until an explicit audited transfer; no legacy account is silently migrated or repriced. Production activation of the updated catalogue still requires a separately verified Cloud Core deployment; see the 16 November readiness report.
+## Безопасный цикл операций
 
-Cloud Core alone decides plan, licence, quota and balance; clients never submit their own plan, quota, account or licence identity. Licence keys use `wpai_lic_` plus 43 base64url characters, only SHA-256 is stored at rest, and the plaintext is shown once. The Native dashboard shows the server-signed plan label, licence prefix/status/activations and quota values, and never derives a different balance. Successful reads/Sandbox calls count; every successful Batch object is one action; failed calls/rollback/idempotent retry are not billed again. Batch is enabled in the shipped catalogue as `successful_object_v1`; an explicitly stored `wpai_gateway_batch_object_v1` option remains an operator kill switch. **Gateway Ledger is sole charging authority, no telemetry charging, no automatic payment debit.** The live v2→v3 account/tariff migration is not assumed complete.
+`READ → PLAN → SANDBOX → DIFF → APPROVAL → APPLY → VERIFY → RECEIPT/PROOF → ROLLBACK`.
 
-## Safe development and release
+Прямые live-записи отключены. По умолчанию требуется ручное подтверждение. Test Automation — ограниченный режим для disposable/staging сессии, не разрешение на операции с production-данными. Проверки выполняются на тестовых WordPress, SQLite/MySQL и HPOS окружениях.
 
-`READ → PLAN → SANDBOX → APPROVAL → APPLY → VERIFY → RECEIPT/PROOF → ROLLBACK`. No direct live writes. No unregistered full-document Elementor mutations, paid plan conversion, subscription state migrations or site installation without staging and explicit approval.
+## Что еще блокирует Beta
 
-Run hosted [Native CI](.github/workflows/native-validate.yml) and [Cloud CI](.github/workflows/cloud-validate.yml), including PHP 8.2/8.3/8.4, MySQL and SQLite, OAuth isolation, Billing/Batch, WordPress smoke and upgrade. Candidate Native ZIP MUST exclude `wp-ai-admin-cloud/`. No CI workflow may use production secrets.
+1. Exact-head Native + Cloud Core + Secret History Scan для текущего PR HEAD `a3f813fc9011a96502591abeeab2e49e61f3c5ba` (Native 46418793500, Cloud 46418793521, Secret History Scan 46418793533 — queued/pending).
+2. Сверка и устранение расхождения ветки PR #253 с `main` без force-push и потери документации.
+3. Реальный Robokassa Test Mode checkout → callback → email → одноразовый показ ключа → Native activation → refund/concurrency E2E.
+4. Реальный ChatGPT OAuth expiry/reconnect test.
+5. Независимый security review.
+6. Финальные Terms/Privacy/refund/support/subprocessor/retention данные и юридическое одобрение.
+7. WordPress.org official readme validator и проверка точного Native ZIP перед отправкой.
 
-Generic option writes require ASCII identifiers of at most 191 bytes. Protected core/security settings, Native/Cloud control-plane keys, credential names and transient caches include case aliases under WordPress's database collation. The same target policy is checked again before AI or WP-admin approval/apply can authorize a new write from a historical operation. Read-only reconciliation of interrupted writes, rejection and conflict-checked rollback remain available; ordinary safe option changes retain their full approval/verify/rollback lifecycle.
+Подробные критерии и доказательства находятся в Release Audit и Issue #40. Зеленый CI на старом SHA не закрывает более поздние изменения.
 
-Media sandbox uploads and URL imports accept decodable JPEG, PNG, GIF and WebP images up to 10 MiB and 20 megapixels, subject to the site's allowed MIME types. Direct uploads require the filename extension, optional declared MIME and image bytes to agree. A working WordPress image editor (GD or Imagick with support for the format) and writable temporary storage are required. Validation precedes Media Library writes; accepted images remain private pending artifacts until the normal approval/apply flow. The WordPress CI suite checks rejection without persistent writes and the full approval/verify/rollback lifecycle.
+## CI и разработка
 
-Public metadata and evidence responses redact server filesystem paths, including paths inside historical JSON receipt/proof fields. Redacted objects carry `_wpai_projection`: hashes and `verified` attest the original evidence and its verification result, not the redacted presentation; this presentation cannot reconstruct the canonical payload. Stored rows, audit records and proof hashes are not migrated or re-signed. Runtime fingerprints retain relative file identifiers and source hashes. Authorized file/content reads retain their exact editable bytes; internal Apply/Verify/Rollback use original data.
+Основные workflow:
+- [Native validation](.github/workflows/native-validate.yml)
+- [Cloud Core validation](.github/workflows/cloud-validate.yml)
 
-Cloud Gateway applies the same presentation contract to known Native metadata/evidence and diagnostic error replies, including old cache hits and individual items in mixed batches. Core authorization, encrypted receipts, original per-child digests, settlement and replay charges remain unchanged. Raw editable file/content and arbitrary third-party tool content remain exact. See [Cloud cached evidence checks](wp-ai-admin-cloud/docs/CACHED-EVIDENCE-PROJECTION.md).
+Ни один workflow не должен использовать production secrets. Артефакт Native должен содержать только Native plugin; Cloud Core собирается отдельно. Установка, upgrade и restore проверяются на точных собранных артефактах.
 
-[Current audit, 22 October](docs/AUDIT-2026-10-22.md) · [Recovery history, 21 October](docs/RELEASE-STATE-2026-10-21.md) · [Migration / release checklist](MIGRATION-STATUS.md) · [Repository policies](docs/REPOSITORY-BOUNDARIES.md).
+## Исторические документы
 
-Historical dated release notes are preserved as references, not active installation instructions.
-
-## Historical verification point (22.10.2026 — not current release status)
-
-Основная ветка — `main` этого репозитория. Проверенный при аудите SHA:
-`1fb3f98c1ec87013990e4f35c0c02e8e39c65556`. Native 2.1.17 и кандидат
-Cloud 0.3.13-dev уже объединены; старые интеграционные ветки остаются историей.
-
-Оба GitHub CI на этом SHA завершились успешно: [Native](https://github.com/darcreid163/okean-ai-admin/actions/runs/39735258115)
-и [Cloud](https://github.com/darcreid163/okean-ai-admin/actions/runs/39735258143).
-Cloud включает классификацию `ability.list`/`ability.get` как чтения, проверки
-OAuth/site/tenant, квот, повторов и неопределённых исходов. Это подтверждение
-проверенного исходного кода и автоматических тестов; состояние установленных
-файлов и приёмка внешним клиентом проверяются отдельно.
-
-Новые исправления аудита #73/#74 требуют собственных проверок точного SHA перед
-слиянием. Кандидат 0.3.13-dev не получает статус production из-за зелёного CI.
-Платежи, миграция тарифов, публикация релиза и установка требуют отдельного
-разрешения. Исторический SHA-манифест Cloud 0.3.11 сохраняется без изменения.
-
-
-## WordPress.org publication documentation (30 November 2026)
-
-The initial WordPress.org preparation pack is being drafted separately from release qualification:
-
-- [Publication plan and submission gates](docs/WORDPRESS-ORG-PUBLICATION-PLAN.md)
-- [Russian user guide draft](docs/USER-DOCUMENTATION-DRAFT-RU.md)
-- [Privacy and data disclosure audit draft](docs/PRIVACY-AND-DATA-DISCLOSURE-DRAFT.md)
-- [Legal and licensing compliance checklist](docs/LEGAL-COMPLIANCE-CHECKLIST.md)
-
-These are working drafts, not final legal policies or proof of WordPress.org compliance. The Native release ZIP, actual network/data flows, dependency licenses and operator details must be audited before submission.
+Старые аудиты, release snapshots, migration notes и отчеты CI сохраняются для трассируемости. Они не являются текущими инструкциями, если их статус/commit отличается от Release Audit от 30 ноября 2026.

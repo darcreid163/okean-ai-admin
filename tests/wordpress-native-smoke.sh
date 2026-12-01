@@ -8,6 +8,17 @@ wp_test() { php "$WORK/wp-cli.phar" --path="$WORK/site" --allow-root "$@"; }
 wp_test core download --version="${WP_TEST_VERSION:-latest}"
 wp_test config create --dbname=wp_test --dbuser=root --dbpass=test-password --dbhost=127.0.0.1
 wp_test core install --url=http://localhost:8080 --title=Smoke --admin_user=ci-admin --admin_password=test-only-ci-password --admin_email=ci@example.invalid --skip-email
+
+# Provide a real loopback HTTP listener for same-site HTML inspection during
+# the WP-CLI regression matrix; WP-CLI alone does not serve home_url().
+php -S 127.0.0.1:8080 -t "$WORK/site" > "$WORK/wp-http.log" 2>&1 &
+WP_HTTP_PID=$!
+trap 'kill "$WP_HTTP_PID" 2>/dev/null || true' EXIT
+for attempt in $(seq 1 30); do
+  if curl -fsS http://localhost:8080/ >/dev/null; then break; fi
+  sleep 1
+done
+curl -fsS http://localhost:8080/ >/dev/null
 # OAuth schema v2 migration: durable registry mutex row for atomic client-cap admission.
 DB_HOST=127.0.0.1 DB_USER=root DB_PASSWORD=test-password DB_NAME=wp_test php "$GITHUB_WORKSPACE/tests/oauth-schema-upgrade.php"
 install_ci_plugin() {
@@ -27,12 +38,17 @@ OAI_DISPOSABLE_WP_TEST=1 bash tests/wordpress-native-upgrade-restore.sh "$WORK/s
 mkdir -p "$WORK/site/wp-content/plugins/okean-ai-admin"
 cp -R okean-ai-admin.php includes starter-themes README.txt "$WORK/site/wp-content/plugins/okean-ai-admin/"
 wp_test plugin activate okean-ai-admin
+# Standalone Local Owner is the metered Free plan: 50 successful billable actions per UTC day.
+OAI_DISPOSABLE_WP_TEST=1 wp_test eval-file "$GITHUB_WORKSPACE/tests/wordpress-local-owner-quota.php"
 # Run the complete live Native self-test against the freshly installed current schema.
 wp_test eval '$r=OAI_Platform::self_test(); if(!is_array($r)||($r["failed"]??-1)!==0){ fwrite(STDERR,wp_json_encode($r)); exit(1); } echo "PASS: Native runtime self-test ".$r["passed"]."/".$r["total"]."\\n";'
 # Enforce the strict OAuth policy against the disposable WordPress runtime.
 OAI_DISPOSABLE_WP_TEST=1 wp_test eval-file "$GITHUB_WORKSPACE/tests/wordpress-oauth-no-refresh.php"
 # Exercise the durable administrator principal across MCP pairing identity rotation in real WordPress.
 OAI_DISPOSABLE_WP_TEST=1 wp_test eval-file "$GITHUB_WORKSPACE/tests/wordpress-lifecycle-principal.php"
+# Test Automation is the narrower authority when both lifecycle settings are
+# enabled; prove tagged apply/rollback and fail-closed expiry in real WordPress.
+OAI_DISPOSABLE_WP_TEST=1 wp_test eval-file "$GITHUB_WORKSPACE/tests/wordpress-test-automation-lifecycle.php"
 
 # Register the disposable Ability before the compatibility test; WordPress
 # freezes the registry after wp_abilities_api_init.

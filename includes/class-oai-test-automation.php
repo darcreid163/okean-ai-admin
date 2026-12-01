@@ -248,6 +248,19 @@ class OAI_Test_Automation {
   return self::reset_for_build_change();
  }
 
+ /**
+  * True while a session is configured, even if it has expired or otherwise
+  * become invalid. The MCP dispatcher uses this to fail closed rather than
+  * falling through to the broader AI Lifecycle Control permission.
+  */
+ public static function has_session(){
+  $cfg=self::raw();
+  // Treat any enabled-but-invalid configuration as a configured session so
+  // the dispatcher routes it to Test Automation's denial path, never to the
+  // broader AI Lifecycle Control fallback.
+  return !empty($cfg['enabled']);
+ }
+
  public static function is_active(){
   $cfg=self::raw();
   if(empty($cfg['enabled']))return false;

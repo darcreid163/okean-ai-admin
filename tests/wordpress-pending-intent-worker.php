@@ -7,7 +7,10 @@ if(getenv('OAI_PENDING_MCP_TOKEN')){
  $data=OAI_MCP::handle($request)->get_data();
  if(isset($data['error'])){echo wp_json_encode(['error'=>'rpc_error','message'=>(string)($data['error']['message']??'')]);exit;}
  $payload=json_decode((string)($data['result']['content'][0]['text']??''),true);
- echo wp_json_encode(['id'=>(int)($payload['id']??0)]);
+ if(is_array($payload)&&!empty($payload['_oai_quota_replay'])){echo wp_json_encode(['replay'=>true,'state'=>(string)($payload['state']??'')]);exit;}
+ $id=absint($payload['id']??0);
+ if(!$id&&!empty($payload['operation_id'])){$id=absint($GLOBALS['wpdb']->get_var($GLOBALS['wpdb']->prepare('SELECT id FROM '.OAI_DB::table().' WHERE operation_id=%s',(string)$payload['operation_id'])));}
+ echo wp_json_encode($id>0?['id'=>$id]:['error'=>'unresolvable_operation']);
  exit;
 }
 $r=new WP_REST_Request('POST','/okean-ai/v1/content/patch');

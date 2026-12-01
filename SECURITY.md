@@ -1,24 +1,23 @@
 # Security Policy
 
-## Supported release line
+## Current release candidate and qualification status — 30 November 2026
 
-Security fixes are prepared against the current public-beta candidate and the latest published commercial-beta baseline when practical. Historical development branches and superseded test artifacts are not security-supported release channels.
+- Canonical repository: `darcreid163/okean-ai-admin`, currently **PUBLIC**. Treat all commits, branches, PRs, workflow logs and artifacts as publicly disclosed; never commit secrets, customer data or production backups.
+- Candidate: Native **2.1.18** (DB schema 25) and Cloud Core **0.3.13-dev** (Gateway schema 4).
+- Integration PR: [#253](https://github.com/darcreid163/okean-ai-admin/pull/253), branch `codex/robokassa-paid-entitlements-reconciled`; OPEN, Draft, unmerged.
+- Latest executable/test candidate: `59229a7d6454a01bbf2f51ef8c523a16a82ad86e`. Exact-head Native, Cloud Core and Secret History Scan results have not been returned for this SHA.
+- Last fully qualified executable baseline: `1681bedf19194a01936a806350306b1b1464ea1b` — Native [46377171704](https://github.com/darcreid163/okean-ai-admin/actions/runs/46377171704), Cloud [46377171679](https://github.com/darcreid163/okean-ai-admin/actions/runs/46377171679) and Secret History Scan [46377171699](https://github.com/darcreid163/okean-ai-admin/actions/runs/46377171699) passed. Documentation-only HEAD `a00d3f6fc949e888f64aabde72574924d0bb10e6` separately passed Native [46377958036](https://github.com/darcreid163/okean-ai-admin/actions/runs/46377958036), Cloud [46377958758](https://github.com/darcreid163/okean-ai-admin/actions/runs/46377958758) and Secret History Scan [46377958104](https://github.com/darcreid163/okean-ai-admin/actions/runs/46377958104).
+- The newer candidate adds Local Owner Free 50/day enforcement and a disposable WordPress/MySQL 50/51 quota test. Current PR HEAD `a3f813fc9011a96502591abeeab2e49e61f3c5ba` has Native run [46418793500](https://github.com/darcreid163/okean-ai-admin/actions/runs/46418793500) queued, Cloud run [46418793521](https://github.com/darcreid163/okean-ai-admin/actions/runs/46418793521) pending and Secret History Scan [46418793533](https://github.com/darcreid163/okean-ai-admin/actions/runs/46418793533) queued. Earlier CI does not qualify these later changes.
+- Branch reconciliation: the six documentation-only `main` commits were integrated into the candidate branch by merge commit `0c7884777c1149f8eb35055ab7f90b2383c3f791`; compare reports 0 behind and `mergeable:true`. PR #253 remains Draft/open/unmerged. No force-push or merge of the PR into `main` was performed.
+- Real Robokassa Test Mode checkout/callback/email/activation/refund E2E, actual ChatGPT token expiry/reconnect, independent security review and owner/legal publication approval remain open. No production release or payment enablement is approved.
 
-Current candidate (unreleased):
-- WP AI Admin native: **2.1.18** (DB schema 25; build `2.1.18-native-rate-limit-hpos-v1-20261117`)
-- WP AI Admin Cloud Core: **0.3.13-dev** (Gateway schema 4, derived from the recovered 0.3.11 baseline)
-
-This candidate is not an approved production release. The current Draft integration is PR [#232](https://github.com/darcreid163/okean-ai-admin/pull/232). Native 2.1.18, Cloud Store/key-preservation changes (#226/#224) and SSE close-race hardening are integrated in the release branch; exact-head CI passed at `5ae4e9d9f478e289b7cae954d94de5350b3b61ad` (Native [44478492524](https://github.com/darcreid163/okean-ai-admin/actions/runs/44478492524), Cloud [44478492520](https://github.com/darcreid163/okean-ai-admin/actions/runs/44478492520)); the all-ref secret history scan [44478492445](https://github.com/darcreid163/okean-ai-admin/actions/runs/44478492445) also passed after reviewing 1,855 commits. These are CI results for the current candidate only; the Actions artifacts are not signed public releases. External OAuth expiry, two-owner acceptance, staging and artifact freeze remain outstanding. See [#40](https://github.com/darcreid163/okean-ai-admin/issues/40) and [the 18 November release control](docs/RELEASE-CONTROL-2026-11-18.md).
-
-Quota and per-object Batch accounting are implemented in Cloud Core, but production activation/account migration is a separate gate. Automatic money debits and auto-renewal remain disabled. Do not represent this candidate as a self-service paid service: payment-to-license fulfillment is not qualified.
-
-Current repository visibility and scan limitations are recorded in [the 18 November repository security audit](docs/REPOSITORY-SECURITY-AUDIT-2026-11-18.md). Use the [documentation index](docs/README.md) to distinguish current release authority from historical snapshots.
+The candidate is not an approved production release. The [30 November Release Audit](docs/RELEASE-AUDIT-2026-11-30.md) and [Issue #40](https://github.com/darcreid163/okean-ai-admin/issues/40) are the current release-status sources. PR #232 and older CI evidence are historical only.
 
 ## Reporting a vulnerability
 
 Do not publish credentials, OAuth codes, access/refresh tokens, paired site secrets, PKCE verifiers, private keys, full callback query strings, production database dumps, customer data or reproducible exploit details in a public issue.
 
-Report a suspected vulnerability privately to the project owner/maintainer through the private repository or the designated private support channel. Include:
+Report a suspected vulnerability privately to the project owner/maintainer through the designated private support channel. Include:
 - affected version/build;
 - component and endpoint/tool;
 - minimal reproduction steps;
@@ -40,7 +39,7 @@ Production defaults:
 - Test Automation disabled unless an administrator explicitly enables a bounded session;
 - site and installation identity preserved across normal upgrades;
 - plugin deactivation disables automation modes;
-- OAuth uses Authorization Code + PKCE S256 with explicit per-site selection;
+- OAuth uses Authorization Code + PKCE S256 with explicit per-site selection; access tokens expire after 3600 seconds; refresh tokens are not issued, and the `refresh_token` grant plus `offline_access` scope are rejected;
 - access is tenant/site/scope bound;
 - site credentials and OAuth credentials are distinct;
 - secrets are stored hashed or sealed where applicable;
@@ -52,7 +51,7 @@ Production defaults:
 Never log or intentionally expose:
 - WordPress passwords or Application Passwords;
 - raw MCP/site pairing credentials;
-- OAuth access or refresh tokens;
+- OAuth access tokens (the current contract does not issue refresh tokens);
 - authorization codes;
 - PKCE verifiers;
 - private keys;
@@ -67,7 +66,7 @@ Sanitized error codes, hashes, operation IDs and timing information may be retai
 
 A public release must not be marked ready solely from unit tests. Required evidence includes:
 - multi-tenant isolation;
-- OAuth/replay/revoke boundaries, including refresh after real expiry;
+- OAuth/replay/revoke boundaries, including behavior after real access-token expiry;
 - release artifact provenance and SHA-256 correspondence;
 - secret scanning of repository and artifacts;
 - destructive-operation conflict protection, Verify and rollback;
@@ -77,10 +76,6 @@ A public release must not be marked ready solely from unit tests. Required evide
 
 CI infrastructure failures are treated separately from product test failures and both must be resolved before closing the release gate.
 
-## Scope and visibility of this repository
+## Repository visibility and boundaries
 
-`darcreid163/okean-ai-admin` is currently PUBLIC. Native and Cloud source in any public branch, PR, commit, Actions log or artifact must be treated as disclosed. Never commit production credentials, server keys, customer data, database dumps or private backups. A private visibility change does not make already downloaded copies, public forks or local clones private.
-
-## Scope of this repository
-
-`darcreid163/okean-ai-admin` is temporarily public for development CI and contains both Native and Cloud Core source. Since all committed source is publicly accessible, this repository must never receive production tokens, OAuth secret keys, server key material, payment credentials, customer information, private WordPress backups or database exports. See `AGENTS.md` and `docs/REPOSITORY-BOUNDARIES.md`.
+`darcreid163/okean-ai-admin` is currently PUBLIC and is being used as the development CI repository for both Native and Cloud Core source. Treat every branch, PR, commit, Actions log and artifact as publicly disclosed. Never commit production credentials, server key material, OAuth secrets, payment credentials, customer information, private WordPress backups or database exports. A future visibility change does not retract downloaded copies, public forks or local clones. See `AGENTS.md` and `docs/REPOSITORY-BOUNDARIES.md`.

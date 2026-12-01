@@ -55,8 +55,22 @@ try{
  $worker=creationRunWorker($failed['filename']);$out=creationWorkerResult($worker);creationAssert(($out['error']??'')==='oai_creation_unresolved','Unresolved reservation did not survive a fresh process');
  $throwing=static function(){throw new RuntimeException('private path '.ABSPATH.'unknown.png');};$unknown=creationFile($prefix,'unknown');
  add_filter('wp_upload_bits',$throwing);try{try{OAI_P0::media_upload($unknown);throw new LogicException('Unknown creation was converted to a definite result');}catch(RuntimeException $error){creationAssert($error->getMessage()==='Media creation outcome requires reconciliation','Unknown transport outcome lost or leaked');}}finally{remove_filter('wp_upload_bits',$throwing);}
- $changed=array_diff_key(creationClaims(),$beforeClaims);foreach($changed as $name=>$raw){$r=json_decode($raw,true);if(($r['operation_id']??0)===0){$r['created_at']=1;$wpdb->update($wpdb->options,['option_value'=>wp_json_encode($r)],['option_name'=>$name]);}}
- creationError(OAI_P0::media_upload($unknown),'oai_creation_unresolved');creationAssert(creationState()===$before,'Old unresolved reservation aged out');
+ $changed=array_diff_key(creationClaims(),$beforeClaims);$agedReservations=0;
+ foreach($changed as $name=>$raw){
+  $r=json_decode($raw,true);
+  if(($r['operation_id']??0)===0){
+   $r['created_at']=1;
+   creationAssert($wpdb->update($wpdb->options,['option_value'=>wp_json_encode($r)],['option_name'=>$name])===1,'Could not age unresolved reservation fixture');
+   $stored=$wpdb->get_var($wpdb->prepare('SELECT option_value FROM '.$wpdb->options.' WHERE option_name=%s',$name));
+   $storedRecord=json_decode((string)$stored,true);
+   creationAssert(is_array($storedRecord)&&(int)($storedRecord['created_at']??0)===1&&empty($storedRecord['operation_id']),'Unresolved reservation was not aged in persistent storage');
+   $agedReservations++;
+  }
+ }
+ creationAssert($agedReservations>=1,'No unresolved reservation was aged for the retention test');
+ $unknownState=creationState();
+ creationError(OAI_P0::media_upload($unknown),'oai_creation_unresolved');
+ creationAssert(creationState()===$unknownState,'Old unresolved reservation aged out or permitted a duplicate artifact');
  // Failure to record the operation cleans the known artifact but holds the intent.
  $breakInsert=static function($sql){return str_starts_with($sql,'INSERT INTO '.OAI_DB::table().' ')?'INSERT INTO '.OAI_DB::table().' (synthetic_missing_column) VALUES (1)':$sql;};
  $silent=$wpdb->suppress_errors();add_filter('query',$breakInsert);$storeFailure=creationFile($prefix,'storage');try{try{OAI_P0::media_upload($storeFailure);throw new LogicException('Storage ambiguity became definite failure');}catch(RuntimeException $error){creationAssert($error->getMessage()==='Media creation outcome requires reconciliation','Storage ambiguity did not propagate');}}finally{remove_filter('query',$breakInsert);$wpdb->suppress_errors($silent);}

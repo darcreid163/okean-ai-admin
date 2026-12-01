@@ -1,76 +1,106 @@
 === WP AI Admin ===
-Contributors: TBD
-Tags: ai, administration, automation, elementor, woocommerce
-Requires at least: TBD
-Tested up to: TBD
-Stable tag: 2.1.17
-Requires PHP: TBD
+Contributors: andriyanovng
+Tags: ai, mcp, woocommerce, elementor, gutenberg
+Requires at least: 6.4
+Tested up to: 7.1
+Stable tag: 2.1.18
+Requires PHP: 8.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Manage supported WordPress site operations through an MCP-compatible AI integration, with sandboxed changes, approval, verification and rollback.
+Connect WordPress to an MCP-compatible AI client with sandboxed, approval-gated site operations.
 
 == Description ==
 
-WP AI Admin connects a WordPress site to compatible AI clients through the Model Context Protocol (MCP). Depending on the installed version and connected services, it can expose supported WordPress administration, content, media, Elementor and WooCommerce operations.
+WP AI Admin connects a WordPress site to an MCP-compatible AI client through WP AI Admin Cloud. Depending on the version and site configuration, supported tools can inspect and manage WordPress content and selected media, Gutenberg, Elementor and WooCommerce workflows.
 
-Changes are designed around a controlled lifecycle: prepare an operation in a sandbox, review and approve it, apply it, verify the result and use rollback where supported. The plugin does not promise that every operation is reversible; review the operation details before approval and keep backups.
+The Cloud service provides account and site registration, tenant/site/scope authorization, MCP request routing, quota and idempotency controls, and related security services. Some functionality requires an account and an explicit site connection to WP AI Admin Cloud.
 
-**External service disclosure:** Some connection, tool-routing, account, licence and quota features use the separately operated WP AI Admin Cloud service. When a site administrator explicitly connects a site and uses Cloud-backed tools, technical site identifiers, authentication/connection metadata and the arguments/results needed for the selected tool may be transmitted to the Cloud service. Depending on the selected operation, this may include WordPress content or configuration data. The exact data map, service operator, retention periods, subprocessors and public policy URLs must be completed and verified before this readme is published.
+**External service and data disclosure**
 
 Cloud service: https://wpaiadmin.ru/
-Privacy policy: TBD
-Terms of service: TBD
-Subprocessors: TBD
 
-The plugin is distributed under GPL-2.0-or-later. The separately hosted Cloud service is not included in this plugin package.
+When an administrator connects a site and uses Cloud-backed tools, the service processes the site URL and identifiers, connection/authentication metadata, tool names and request metadata, and the arguments/results needed to perform the selected operation. Depending on the selected tool, arguments and results may include WordPress content, product information, metadata or configuration.
+
+Completed tool results used for idempotent replay may be retained in sealed (encrypted) Cloud response storage. The service is not a zero-retention relay. The service also retains certain request ledger, audit and accounting evidence. Deactivation or uninstalling the Native plugin does not automatically erase Cloud account data.
+
+The OAuth connection uses Authorization Code with PKCE S256. Access tokens expire after 3600 seconds. Refresh tokens are not issued; the service rejects the refresh_token grant and offline_access scope. Users must authorize again after token expiry.
+
+Privacy Policy: [PUBLISH PUBLIC URL]
+Terms of Service: [PUBLISH PUBLIC URL]
+Subprocessors and processing regions: [PUBLISH PUBLIC URL]
+
+Read the privacy notice and terms before connecting a site. Do not connect a site or submit personal data unless you have authority and a lawful basis to do so.
+
+**Safety model**
+
+Supported write operations follow a plan/sandbox/approval/apply/verify lifecycle, with receipts and rollback where supported. Direct live writes are disabled by default and human approval is the default. Not every operation type supports rollback. Keep backups and review every proposed change.
+
+AI Lifecycle Control and Test Automation are separate administrator opt-ins. Test Automation is intended for bounded testing, not ordinary production use.
+
+**Source and license**
+
+Native WordPress plugin code is distributed under GPL-2.0-or-later. The hosted WP AI Admin Cloud service is separate and is not included in this plugin package.
 
 == Installation ==
 
-1. Install and activate WP AI Admin from the WordPress Plugins screen.
-2. Open the plugin settings and review the connection and security information.
-3. If you use Cloud-backed functionality, review the Cloud privacy policy and terms before connecting.
-4. Follow the in-plugin flow to connect the site and authorize the AI client.
-5. Confirm that the connection test succeeds and that the expected tools are available.
-6. Review each proposed write operation carefully before approving it.
+1. Download the complete WP AI Admin ZIP from the WordPress.org plugin directory.
+2. In WordPress, open Plugins → Add New and install WP AI Admin.
+3. Activate the plugin.
+4. Open the WP AI Admin administration page and review the connection/security information.
+5. For Cloud-backed functionality, read the published Privacy Policy and Terms first.
+6. Sign in to WP AI Admin Cloud and start the site-connection flow.
+7. Enter the canonical HTTPS address of the site and continue to the site's administrator session.
+8. Review the site and receiving account, then explicitly approve site registration.
+9. Return to the Cloud cabinet and verify the site is connected.
+10. Configure the MCP-compatible AI client using the published central endpoint and authorize only the intended sites.
 
-Exact minimum WordPress/PHP versions and supported client versions must be set from the final release qualification results before submission.
+Site registration and AI-client authorization are separate consent steps. A new site is not silently added to an existing AI-client grant.
 
 == Frequently Asked Questions ==
 
-= Does WP AI Admin require a Cloud account? =
+= Does WP AI Admin work without Cloud? =
 
-Some features use WP AI Admin Cloud. The exact list of local and Cloud-backed functionality must be documented for the submitted release. Do not assume every tool works without a Cloud connection.
+The Native plugin provides the WordPress-side integration, while account registration, central MCP routing and other hosted features require WP AI Admin Cloud. The exact local/Cloud feature matrix is published at [DOCUMENTATION URL]. Do not assume every tool works without a Cloud connection. During explicit administrator-approved pairing, Native may initialize a Local Owner licence if no licence exists. Before a valid Cloud pairing, Local Owner is limited to 50 billable tool actions per UTC calendar day under the Native Free plan; zero-unit service helpers are not deducted. Native enforces this local quota. After pairing, Cloud is authoritative for the connected account plan and usage. The dashboard displays the local Free balance before pairing and the signed Cloud balance after pairing. The product decision and implementation are tracked in issue #261; require exact-head CI, the observed 50/51 WordPress acceptance and final package verification before submission.
 
 = Does an AI request immediately change my live site? =
 
-Supported write operations use a controlled sandbox and approval/apply workflow. Review the target and proposed values before approving. Some operation types may not support rollback.
+Supported write operations use a sandbox and approval/apply workflow. Review the target and proposed values before approval. Direct live writes are disabled by default.
+
+= Can every operation be rolled back? =
+
+No. Rollback depends on the operation type and whether the prior state can be restored safely. The operation details must be reviewed before approval.
 
 = What information is sent to WP AI Admin Cloud? =
 
-This depends on the selected Cloud-backed operation. Connection metadata and tool arguments/results required to perform the requested operation may be transmitted. Operations involving site content or settings can include that content or configuration. Consult the final privacy policy and data disclosure before connecting.
+Site registration and Cloud-backed tool use transmit connection metadata and the request/result data required for the selected operation. Depending on the tool, this can include WordPress content or configuration. Some completed results are stored in sealed form for idempotent replay. See the published Privacy Policy for purposes, providers, regions and retention.
 
-= Does the plugin send telemetry? =
+= Does the service use refresh tokens? =
 
-The final release must document every outbound request and must not perform undisclosed tracking. This answer must be confirmed by an outbound-request audit before submission.
+No. The current OAuth contract uses Authorization Code with PKCE S256. Access tokens expire after 3600 seconds; refresh tokens are not issued, and refresh_token/offline_access are rejected. Authorize again after expiry.
+
+= Does uninstall delete my Cloud data? =
+
+By default, deactivation and uninstall preserve Native data. An administrator may explicitly enable the per-site option to delete selected WP AI Admin-owned local data during uninstall. This does not delete Cloud records. Use the published account/data deletion procedure for Cloud records.
 
 = Where can I get support? =
 
-Support URL: TBD
+[PUBLIC SUPPORT URL]
 
 == Screenshots ==
 
-1. Plugin dashboard and connection status — add screenshot from the qualified release.
-2. Available tools and connection diagnostics — add screenshot from the qualified release.
-3. Sandbox operation review and approval — add screenshot from the qualified release.
-4. Operation verification and rollback history — add screenshot from the qualified release.
+1. [ADD ACTUAL SCREENSHOT FROM THE EXACT RELEASE ZIP]
+2. [ADD ACTUAL SCREENSHOT FROM THE EXACT RELEASE ZIP]
+3. [ADD ACTUAL SCREENSHOT FROM THE EXACT RELEASE ZIP]
+4. [ADD ACTUAL SCREENSHOT FROM THE EXACT RELEASE ZIP]
 
 == Changelog ==
 
-= 2.1.17 =
-* Draft listing for WordPress.org preparation. Replace with the exact qualified release notes before submission.
+= 2.1.18 =
+* Atomic request rate-limit admission and Native v25 rate-counter table.
+* Declare WooCommerce HPOS compatibility; preserve operation, OAuth and quota data during upgrade.
 
 == Upgrade Notice ==
 
-= 2.1.17 =
-* Draft only. Do not submit until version, requirements, service disclosures, support links and screenshots are verified.
+= 2.1.18 =
+* Security and compatibility update. Back up your site before upgrading.

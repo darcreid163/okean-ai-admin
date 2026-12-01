@@ -14,6 +14,10 @@ $check=function($envelope,$key=null,$site='site-a',$install='inst-a',$reg='reg-a
 $assert=function($condition,$message){if(!$condition)throw new RuntimeException($message);};
 $good=$sign($claims,$public);
 $assert($check($good)['valid']===true,'Valid entitlement rejected');
+$proPlusPlus=$claims;$proPlusPlus['plan']='businesspro';$proPlusPlus['quota']=array('limit'=>10000,'period'=>'day');
+$assert($check($sign($proPlusPlus,$public))['valid']===true,'PRO++ businesspro entitlement rejected');
+$wrongPaidQuota=$proPlusPlus;$wrongPaidQuota['quota']=array('limit'=>50,'period'=>'day');
+$assert($check($sign($wrongPaidQuota,$public))['reason']==='quota','Mismatched paid plan quota accepted');
 $modified=$good;$modified['payload']=$enc(json_encode(array_merge($claims,array('plan'=>'business'))));
 $assert($check($modified)['reason']==='signature','Tampered plan accepted');
 $assert($check($good,$public,'site-b')['reason']==='binding','Cross-site replay accepted');

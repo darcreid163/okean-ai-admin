@@ -5,9 +5,9 @@
  * Copyright (C) 2026 Андриянов Н.Г.
  * SPDX-License-Identifier: GPL-2.0-or-later
  *
- * Original WP AI Admin implementation informed by the public WordPress
- * Abilities API and WPVibe's public behavior; no WPVibe source is copied.
- * The gateway remains responsible for authorization, approvals and billing.
+ * Original WP AI Admin implementation based on the public WordPress
+ * Abilities API. The gateway remains responsible for authorization,
+ * approvals and billing.
  */
 if (!defined('ABSPATH')) exit;
 

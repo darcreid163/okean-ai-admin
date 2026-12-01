@@ -1,5 +1,7 @@
 # Third-party code and attribution
 
+> **Development-repository provenance only.** This file is intentionally excluded from the Native WordPress.org ZIP by `tools/build-native-candidate.py`. It records reviewed upstream references for source-history transparency; it is not shipped to plugin users. No third-party source code is included in the Native package.
+
 Owner and copyright holder of this plugin: **Андриянов Н.Г.**
 This repository is distributed under **GPL-2.0-or-later** (see `LICENSE`).
 

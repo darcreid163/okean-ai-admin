@@ -11,13 +11,19 @@ import subprocess
 import zipfile
 
 ROOTS = [
+    # THIRD-PARTY.md is repository provenance, not a runtime or distribution file.
     "okean-ai-admin.php", "includes", "starter-themes", "README.md",
-    "README.txt", "LICENSE", "THIRD-PARTY.md", "BUILD-SIGNATURE.txt",
+    "README.txt", "LICENSE", "BUILD-SIGNATURE.txt",
     "BUILD_SIGNATURE.txt",
 ]
 EXCLUDED = {"includes/class-oai-elementor-schema-save.php"}
 PREFIX = "okean-ai-admin/"
 FORBIDDEN_SUFFIXES = (".zip", ".sql", ".sqlite", ".sqlite3", ".db", ".pem", ".p12", ".pfx", ".crt", ".key", ".env", ".bak", ".log", ".dump", ".cache")
+FORBIDDEN_PACKAGE_REFERENCE_PATTERNS = [
+    re.compile(rb"\bwpvibe\b", re.I),
+    re.compile(rb"\bvibe-ai\b", re.I),
+    re.compile(rb"awesomemotive", re.I),
+]
 SECRET_PATTERNS = [
     re.compile(rb"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"),
     re.compile(rb"(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{35,}"),
@@ -88,6 +94,8 @@ def committed_files(repo: Path, commit: str) -> tuple[dict[str, bytes], dict[str
         data = git(repo, "cat-file", "blob", oid.decode())
         if any(pattern.search(data) for pattern in SECRET_PATTERNS):
             raise ValueError("Potential secret material in Native artifact: " + path)
+        if any(pattern.search(data) for pattern in FORBIDDEN_PACKAGE_REFERENCE_PATTERNS):
+            raise ValueError("Development-only third-party reference in Native package: " + path)
         files[path] = data
         modes[path] = 0o755 if mode == b"100755" else 0o644
     required = set(ROOTS) - {"includes", "starter-themes"}
