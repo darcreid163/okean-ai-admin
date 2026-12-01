@@ -12,6 +12,8 @@
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
  * Author: Андриянов Н.Г.
  * Copyright: Андриянов Н.Г.
+ * Text Domain: okean-ai-admin
+ * Domain Path: /languages
  */
 if (!defined('ABSPATH')) exit;
 add_action('before_woocommerce_init', function(){
@@ -28,6 +30,8 @@ define('OAI_RELEASE_CHANNEL','commercial_beta');
 define('OAI_RELEASE_PROFILE','commercial_beta_candidate');
 define('OAI_RELEASE_CANDIDATE',true);
 define('OAI_DIR',plugin_dir_path(__FILE__));
+require_once OAI_DIR.'includes/class-oai-i18n.php';
+add_action('init', array('OAI_I18n','load_textdomain'), 0);
 require_once OAI_DIR.'includes/class-oai-creation-intent.php';
 require_once OAI_DIR.'includes/class-oai-db.php';
 require_once OAI_DIR.'includes/class-oai-operations-cleanup.php';
