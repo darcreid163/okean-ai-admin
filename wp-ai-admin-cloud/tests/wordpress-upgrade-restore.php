@@ -100,6 +100,7 @@ if($phase==='seed') {
     Settings::account('1'); Settings::account((string)$other);
     $core->ensureAccount('1'); $core->ensureAccount((string)$other);
     $store->execute("UPDATE ".$store->table('accounts')." SET plan='pro',quota_scheme='legacy_monthly_v1' WHERE owner='1'");
+    if($store->hasTable('licenses')) $store->execute("UPDATE ".$store->table('licenses')." SET plan='pro',quota_scheme='legacy_monthly_v1' WHERE owner='1' AND status='active'");
     $site=$core->connect('1','https://upgrade-a.example.com','synthetic-cloud-site-a-token',$now);
     $siteB=$core->connect((string)$other,'https://upgrade-b.example.com','synthetic-cloud-site-b-token',$now);
     $period=$core->usage('1',$now)['period'];
