@@ -18,6 +18,7 @@ function ctpRestPost($key,$title,$content){$r=new WP_REST_Request('POST','/okean
 function ctpRestElementor($key,$title){$r=new WP_REST_Request('POST','/okean-ai/v1/elementor/create-page');$r->set_param('title',$title);$r->set_param('idempotency_key',$key);$r->set_param('data',[['id'=>'a1b2c3d','elType'=>'container','settings'=>[],'elements'=>[]]]);return OAI_REST::elementor_create_page($r);}
 function ctpError($body,$status,$why){ctpOk(is_array($body)&&empty($body['result'])&&isset($body['error']),'MCP error expected: '.$why);ctpOk(($body['error']['code']??0)===-32000,'Unexpected MCP error code: '.$why);ctpOk(($body['error']['data']['status']??0)===$status,'Expected HTTP-like status '.$status.': '.$why);return $body['error'];}
 function ctpQuotaError($body,$status,$why){ctpOk(is_array($body)&&empty($body['result'])&&isset($body['error']),'MCP quota error expected: '.$why);ctpOk(($body['error']['code']??0)===-32029,'Unexpected MCP quota error code: '.$why);ctpOk(($body['error']['data']['status']??0)===$status,'Expected quota HTTP-like status '.$status.': '.$why);return $body['error'];}
+function ctpLicenseError($body,$status,$why){ctpOk(is_array($body)&&empty($body['result'])&&isset($body['error']),'MCP license error expected: '.$why);ctpOk(($body['error']['code']??0)===-32030,'Unexpected MCP license error code: '.$why);ctpOk(($body['error']['data']['status']??0)===$status,'Expected license HTTP-like status '.$status.': '.$why);return $body['error'];}
 function ctpSuccess($body){ctpOk(is_array($body)&&empty($body['error'])&&isset($body['result']['content'][0]['text']),'MCP success expected');$out=json_decode($body['result']['content'][0]['text'],true);ctpOk(is_array($out),'MCP success payload is not JSON');return $out;}
 function ctpClaimCount($family){global $wpdb;return (int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->options} WHERE option_name LIKE %s",$wpdb->esc_like('oai_'.$family.'_creation_').'%'));}
 function ctpTitleCount($title){global $wpdb;return (int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_title=%s AND post_status NOT IN ('trash','auto-draft')",$title));}
@@ -115,7 +116,7 @@ try{
  $directKey='transport-direct-write-'.bin2hex(random_bytes(8));
  $opsBeforeDirect=OAI_DB::count_all();
  $claimsBeforeDirect=ctpClaimCount('post');
- $directWrite=ctpError(ctpMcp($token,'wordpress_create_draft',['title'=>'Direct Native write must block','content'=>'no local write','post_type'=>'post','final_status'=>'draft','idempotency_key'=>$directKey],'local-write-1'),409,'Direct Native MCP write without Cloud Gateway');
+ $directWrite=ctpLicenseError(ctpMcp($token,'wordpress_create_draft',['title'=>'Direct Native write must block','content'=>'no local write','post_type'=>'post','final_status'=>'draft','idempotency_key'=>$directKey],'local-write-1'),402,'Direct Native MCP write without Cloud Gateway');
  ctpOk(OAI_DB::count_all()===$opsBeforeDirect,'Blocked direct Native write created an operation');
  ctpOk(ctpClaimCount('post')===$claimsBeforeDirect,'Blocked direct Native write created a creation claim');
  ctpOk(ctpTitleCount('Direct Native write must block')===0,'Blocked direct Native write created a post');
