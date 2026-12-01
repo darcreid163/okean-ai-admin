@@ -244,7 +244,7 @@ class OAI_Admin {
   $connected=class_exists('OAI_Gateway_Pairing')&&OAI_Gateway_Pairing::is_connected();
   $account_label=trim((string)($cloud_usage['account_label']??''));
   $plan_label=$server_ready?trim((string)($projection['plan_label']??'')):'';
-  if($plan_label==='')$plan_label=$server_ready?ucfirst((string)($projection['plan']??'')):(string)($local_quota['label']??'Free');
+  if($plan_label==='')$plan_label=$server_ready?ucfirst((string)($projection['plan']??'')):'Тариф не подтверждён сервером';
   $license_prefix=$server_ready?trim((string)($projection['license_key_prefix']??'')):'';
   $license_status=$server_ready?(string)($projection['license_status']??''):'';
   $license_limit=$server_ready?max(0,(int)($projection['license_activation_limit']??0)):0;
@@ -338,8 +338,8 @@ class OAI_Admin {
      <div class="oai-kpi">—</div>
      <p class="oai-kpi-note">Сайт подключён к Cloud, но подтверждённые серверные данные квоты недоступны. Локальный счётчик не заменяет серверный тариф и баланс.</p>
     <?php else:?>
-     <div class="oai-kpi"><?php echo (int)$local_quota['remaining'];?><small> / <?php echo (int)$local_quota['limit'];?></small></div>
-     <p class="oai-kpi-note">Автономный тариф Free до подключения Cloud: до 50 учитываемых действий за календарный день UTC. После подключения сайта тариф и квоту определяет сервер Cloud.</p>
+     <div class="oai-kpi">—</div>
+     <p class="oai-kpi-note">Тариф и квота не подтверждены сервером. Подключите сайт к WP AI Admin Cloud; до подтверждения платные операции недоступны.</p>
     <?php endif;?>
     <?php if($cloud_usage['state']==='stale'):?><p class="oai-note oai-note-warn">Показаны последние подтверждённые серверные данные; связь с сервером временно недоступна.</p><?php endif;?>
    </section>
@@ -383,7 +383,7 @@ class OAI_Admin {
      <p>Сайт подключён к Cloud, но подтверждённые серверные данные тарифа и квоты сейчас недоступны. Локальный счётчик не подменяет серверный баланс.</p>
     <?php else:?>
      <p>Тариф и лицензия появятся после подключения сайта.</p>
-     <p class="oai-kpi-note">До подключения Cloud действует автономный тариф <?php echo esc_html((string)$local_quota['label']);?>: <?php echo (int)$local_quota['limit'];?> учитываемых действий за календарный день UTC, использовано <?php echo (int)$local_quota['used'];?>.</p>
+      <p class="oai-kpi-note">Локальные тарифы отключены. Тариф, квота и остаток появятся после подключения и проверки данных сервера.</p>
     <?php endif;?>
    <?php endif;?>
    <?php if(!empty($cloud_usage['hash'])):?>
