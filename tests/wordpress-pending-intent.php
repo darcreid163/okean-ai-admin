@@ -11,7 +11,7 @@ function pendingMcp($token,$post,$new='beta',$requestId='pending-mcp'){$body=['j
 function pendingMcpFailure($body,$why){pendingAssert(is_array($body)&&empty($body['result'])&&isset($body['error']),'MCP error expected: '.$why);pendingAssert(($body['error']['code']??0)===-32000,'MCP duplicate error code');pendingAssert(($body['error']['data']['status']??0)===409,'MCP duplicate status');pendingAssert(array_keys($body['error']['data'])===['status'],'MCP duplicate disclosed existing operation evidence');return $body['error'];}
 function pendingMcpId($body){global $wpdb;pendingAssert(is_array($body)&&empty($body['error'])&&isset($body['result']['content'][0]['text']),'MCP success expected');$raw=(string)$body['result']['content'][0]['text'];$payload=json_decode($raw,true);pendingAssert(is_array($payload),'MCP success payload is not JSON: '.substr($raw,0,500));$id=absint($payload['id']??0);if(!$id&&!empty($payload['operation_id'])){$id=absint($wpdb->get_var($wpdb->prepare('SELECT id FROM '.OAI_DB::table().' WHERE operation_id=%s',(string)$payload['operation_id'])));}pendingAssert($id>0,'MCP success payload has no resolvable operation identifier; keys: '.implode(',',array_keys($payload)));PendingFixture::$ids[]=$id;return $id;}function pendingMcpReplay($body){pendingAssert(is_array($body)&&empty($body['error'])&&isset($body['result']['content'][0]['text']),'MCP replay response expected');$payload=json_decode((string)$body['result']['content'][0]['text'],true);pendingAssert(is_array($payload)&&!empty($payload['_oai_quota_replay']),'MCP exact retry did not return quota replay metadata');pendingAssert(($payload['state']??'')==='succeeded'&&($payload['charged_units']??-1)===0,'MCP exact retry replay state/charge mismatch');pendingAssert(array_key_exists('original_output_retained',$payload)&&$payload['original_output_retained']===false,'MCP replay unexpectedly retained original output');return $payload;}
 function pendingRow($target,$after,$meta='{}'){return ['operation_id'=>OAI_Operations::new_id('TEST'),'status'=>'pending','type'=>'option_update','target'=>$target,'before_data'=>'{"old":true}','after_data'=>$after,'meta_data'=>$meta,'risk'=>'high','phase'=>'awaiting_approval','created_at'=>current_time('mysql',true),'expires_at'=>gmdate('Y-m-d H:i:s',time()+3600)];}
-wp_set_current_user(1);global $wpdb;$post=0;$racePost=0;$actor=0;$workers=[];$mcpWorkers=[];$lock='';$other=null;$licensePrior=null;$licenseActivated=false;
+wp_set_current_user(1);global $wpdb;$post=0;$racePost=0;$actor=0;$workers=[];$mcpWorkers=[];$lock='';$other=null;$licensePrior=null;$licenseActivated=false;$pairKey='';$connectedPrior=null;
 try{
  $post=wp_insert_post(['post_title'=>'Disposable pending intent','post_type'=>'page','post_status'=>'draft','post_content'=>'alpha'],true);if(is_wp_error($post))throw new RuntimeException('Cannot create post');
  $id=pendingOk(pendingPatch($post));$row=OAI_DB::get($id);$count=OAI_DB::count_all();
@@ -22,8 +22,17 @@ try{
  pendingAssert(get_post_field('post_content',$post)==='alpha','Planning changed live content');
  // MCP content.patch uses the same canonical identity and atomic guard as REST.
  $licensePrior=get_option('oai_license',null);
- $license=OAI_License::activate_local_owner(1);pendingAssert(!is_wp_error($license)&&!empty($license['active']),'Cannot activate a disposable Local Owner License');$licenseActivated=true;
- $token=OAI_MCP::generate_token(1);
+ $license=OAI_License::activate_local_owner(1);pendingAssert(!is_wp_error($license)&&!empty($license['active']),'Cannot activate the disposable feature-only fixture');$licenseActivated=true;
+ // Exercise the trusted paired-Gateway dispatch path, never the legacy direct token.
+ // This fixture creates only a paired credential; it does not create a plan, quota or tariff.
+ $connectedPrior=get_option(OAI_Gateway_Pairing::CONNECTED_OPTION,null);
+ $token='oai_pair_'.rtrim(strtr(base64_encode(random_bytes(32)),'+/','-_'),'=');
+ $pairKey=OAI_Gateway_Pairing::CREDENTIAL_PREFIX.hash('sha256',$token);
+ $pairRecord=['user_id'=>1,'account_id'=>'1','account_label'=>'Disposable Cloud Gateway fixture','site_url'=>untrailingslashit(home_url('/')),'created_at'=>time(),'usage_projection'=>'wpai-site-usage-v1'];
+ pendingAssert(add_option($pairKey,$pairRecord,'',false),'Cannot issue disposable paired Gateway credential');
+ update_option(OAI_Gateway_Pairing::CONNECTED_OPTION,1,false);
+ $pairCache=new ReflectionProperty(OAI_Gateway_Pairing::class,'connected');$pairCache->setAccessible(true);$pairCache->setValue(null,null);
+ pendingAssert(OAI_Gateway_Pairing::authenticate($token)!==false,'Disposable paired Gateway credential did not authenticate');
  $error=pendingMcpFailure(pendingMcp($token,$post),'MCP duplicate of a REST pending intent was accepted');
  pendingAssert(OAI_DB::count_all()===$count,'MCP duplicate changed the operation count');
  pendingAssert(OAI_DB::get($id)===$row,'MCP duplicate changed the stored row');
@@ -100,6 +109,9 @@ try{
  foreach($workers as [$process,$pipes]){foreach($pipes as $pipe)if(is_resource($pipe))fclose($pipe);if(is_resource($process)){proc_terminate($process);proc_close($process);}}
  foreach($mcpWorkers as [$process,$pipes]){foreach($pipes as $pipe)if(is_resource($pipe))fclose($pipe);if(is_resource($process)){proc_terminate($process);proc_close($process);}}
  putenv('OAI_PENDING_POST');putenv('OAI_PENDING_MCP_TOKEN');wp_set_current_user(1);delete_option('oai_mcp_token_hash');delete_option('oai_mcp_token_user_id');
+ if($pairKey!=='')delete_option($pairKey);
+ if($connectedPrior===null)delete_option(OAI_Gateway_Pairing::CONNECTED_OPTION);else update_option(OAI_Gateway_Pairing::CONNECTED_OPTION,$connectedPrior,false);
+ $pairCache=new ReflectionProperty(OAI_Gateway_Pairing::class,'connected');$pairCache->setAccessible(true);$pairCache->setValue(null,null);
  if($licenseActivated){if($licensePrior===null)delete_option('oai_license');else OAI_License::set_local_license((array)$licensePrior);}
  foreach(PendingFixture::$ids as $id){$wpdb->delete(OAI_DB::audit_table(),['operation_db_id'=>$id]);$wpdb->delete(OAI_DB::table(),['id'=>$id]);}
  if($racePost&&!is_wp_error($racePost))wp_delete_post($racePost,true);
