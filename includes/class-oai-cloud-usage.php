@@ -98,8 +98,9 @@ class OAI_Cloud_Usage {
   if(!is_string($claims['period']??null)||!preg_match('/^[0-9]{4}-[0-9]{2}(-[0-9]{2})?$/D',$claims['period']))return $bad('claims');
   if(!in_array($claims['period_kind']??null,array('calendar_day_utc','calendar_month_utc'),true))return $bad('claims');
   if(!in_array($claims['quota_scheme']??null,array('tariffs_v2','tariffs_v3','legacy_monthly_v1'),true))return $bad('claims');
-  // The Cloud server owns plan/limit/label consistency. Native only enforces
-  // the signed contract shape and the current daily UTC period semantics.
+  // tariffs_v3 is the currently approved daily catalogue. Keep legacy monthly
+  // projections readable, but never let a signed current projection revive
+  // obsolete monthly limits or disagree with the canonical plan identity.
   if(($claims['quota_scheme']??null)==='tariffs_v3'){
    // The server owns the tariff catalogue. Native validates the signed data
    // shape and UTC period contract, never a duplicated plan-to-limit table.
