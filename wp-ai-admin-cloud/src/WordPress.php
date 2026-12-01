@@ -28,6 +28,7 @@ final class WordPress {
     }
     public static function boot(string $file): void {
         add_action('rest_api_init',[self::class,'routes']);
+        add_action('set_user_role',[Settings::class,'roleChanged'],10,3);
         add_action('template_redirect',[Surface::class,'serve'],-10);
         add_filter('rest_post_dispatch',[self::class,'secureRestHeaders'],10,3);
         add_filter('rest_pre_serve_request',[self::class,'emptyNotification'],10,4);
@@ -251,8 +252,9 @@ final class WordPress {
         if (!is_string($auth)||!preg_match('/^Bearer (wpai_cloud_[A-Za-z0-9_-]{43})$/D',$auth,$m)) throw new Fault('bearer_required',401);
         $actor=self::core()->authenticate($m[1],time());
         self::oauth()->binding($actor,time());
-        if (!Settings::eligible($actor['owner'])) throw new Fault('account_unavailable',403);
         Settings::account($actor['owner']);
+        self::core()->ensureAccount($actor['owner']);
+        if (!Settings::eligible($actor['owner'])) throw new Fault('account_unavailable',403);
         return $actor;
     }
     public static function configured(): bool {
