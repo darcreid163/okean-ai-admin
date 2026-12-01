@@ -33,12 +33,16 @@ function wooCpn_action(int $id,string $action) {
     return OAI_AI_Lifecycle_Control::perform($id,$action,'disposable-coupon-lifecycle',1);
 }
 function wooCpn_mcp(string $token,string $name,array $arguments) {
+    // Each distinct JSON-RPC request needs its own ID: Native binds IDs to
+    // canonical arguments to reject accidental replays with changed payloads.
+    static $request_id=0;
+    $request_id++;
     // OAI_MCP::auth() reads the raw server variable, not the REST request header.
     $_SERVER['HTTP_AUTHORIZATION']='Bearer '.$token;
     $request=new WP_REST_Request('POST','/okean-ai/v1/mcp');
     $request->set_header('content-type','application/json');
     $request->set_body(wp_json_encode(array(
-        'jsonrpc'=>'2.0','id'=>1,'method'=>'tools/call',
+        'jsonrpc'=>'2.0','id'=>$request_id,'method'=>'tools/call',
         'params'=>array('name'=>$name,'arguments'=>$arguments),
     )));
     $response=OAI_MCP::handle($request);
