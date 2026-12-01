@@ -278,11 +278,11 @@ final class WordPress {
     }
     public static function provisioningPermission(): bool|\WP_Error {
         // WordPress validates application passwords or cookie+REST nonce. Cloud bearer tokens never authorize provisioning.
-        if (!is_user_logged_in()) return new \\WP_Error('cloud_auth_required','WordPress authentication required',['status'=>401]);
+        if (!is_user_logged_in()) return new \WP_Error('cloud_auth_required','WordPress authentication required',['status'=>401]);
         $owner=(string)get_current_user_id();
         try { Settings::account($owner); self::core()->ensureAccount($owner); }
-        catch (\\Throwable $e) { return new \\WP_Error('cloud_auth_required','WordPress account could not be provisioned',['status'=>401]); }
-        if (!Settings::eligible($owner)) return new \\WP_Error('cloud_auth_required','WordPress authentication required',['status'=>401]);
+        catch (\Throwable $e) { return new \WP_Error('cloud_auth_required','WordPress account could not be provisioned',['status'=>401]); }
+        if (!Settings::eligible($owner)) return new \WP_Error('cloud_auth_required','WordPress authentication required',['status'=>401]);
         if (!is_ssl()) return new \WP_Error('cloud_https_required','HTTPS required',['status'=>403]);
         return true;
     }
@@ -447,7 +447,7 @@ final class WordPress {
                     if(!is_string($p['token']??null)||!is_string($p['client_id']??null))throw new Fault('invalid_request');
                     $oauth->revoke($p['token'],$p['client_id']);return self::response((object)[]);
                 }
-                $eligible=function(string $id): bool { try { Settings::account($id);self::core()->ensureAccount($id);return Settings::eligible($id); } catch(\\Throwable $e){return false;} };
+                $eligible=function(string $id): bool { try { Settings::account($id);self::core()->ensureAccount($id);return Settings::eligible($id); } catch(\Throwable $e){return false;} };
                 return self::response($oauth->exchange($p,time(),$eligible));
             } catch(Fault $e) { return self::response(['error'=>$e->reason],$e->status); }
             catch(\Throwable $e) { return self::response(['error'=>'temporarily_unavailable'],503); }
