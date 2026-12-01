@@ -1,4 +1,7 @@
-# Beta readiness — final five-tier daily tariff policy (16 November 2026)
+# Beta readiness — historical snapshot (16 November 2026)
+
+> **ARCHIVED / SUPERSEDED — do not use this file as the current tariff, implementation, CI, or release-status source.** Its prices, plan descriptions, version numbers, run IDs, and migration statements reflect the 16 November 2026 decision snapshot and are not the current approved catalogue. The current active catalogue is defined by [TARIFF-CATALOGUE-POLICY.md](TARIFF-CATALOGUE-POLICY.md); the current release qualification and blockers are in [RELEASE-AUDIT-2026-11-30.md](RELEASE-AUDIT-2026-11-30.md). For new purchases and licences, use only the five current plans and prices in the catalogue policy. This archive is retained solely as historical decision evidence.
+
 
 **Status: merged and packaged; production activation is pending.** The owner has approved the final five daily quotas. Implementation merged to `main` via PR #206, squash commit `0874c1c51a8fe367cc7f0ad27fc37bc9cd432cb7`; issue #205 is closed. Exact-head Cloud Core CI run #334 and Native validation run #344 passed. Candidate package built from tested head `d33436f6df3d7b91deb8d4d3f07d01684757f9e9`; do not claim the new catalogue is live until deployed and its runtime API is rechecked.
 
