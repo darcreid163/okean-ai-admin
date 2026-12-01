@@ -29,6 +29,10 @@ function is_ssl() { global $ssl; return $ssl; }
 function get_current_user_id() { return 42; }
 function get_user_by($field,$value) { return (object)['ID'=>$value]; }
 function user_can($user,$capability) { return current_user_can($capability); }
+$userMeta=[];
+function get_user_meta($id,$key,$single=false) { global $userMeta; return $userMeta[(int)$id][$key]??''; }
+function update_user_meta($id,$key,$value) { global $userMeta; $userMeta[(int)$id][$key]=$value; return true; }
+function delete_user_meta($id,$key) { global $userMeta; unset($userMeta[(int)$id][$key]); return true; }
 function wp_get_environment_type() { return 'production'; }
 function wp_generate_uuid4() { return '00000000-0000-4000-8000-000000000000'; }
 function wp_json_encode($value,$flags=0) { return json_encode($value,$flags); }
