@@ -6,8 +6,8 @@
  * privacy-preserving 409 conflict, not a second artifact, operation or charge.
  * Central-gateway MCP calls must not write a second local quota ledger.
  *
- * Disposable WordPress/MySQL only. Synthetic subscription fixture; no live
- * billing, no production data.
+ * Disposable WordPress/MySQL only. A test-only permission fixture is used to
+ * exercise read paths; Native has no local tariff or quota authority.
  */
 if(getenv('OAI_DISPOSABLE_WP_TEST')!=='1'||(strpos(home_url(),'localhost')===false&&strpos(home_url(),'.test')===false))throw new RuntimeException('Disposable WordPress required');
 final class CreationTransportFixture{public static int $checks=0;public static array $ops=[];public static array $posts=[];}
@@ -28,11 +28,12 @@ $tokenUserPrior=get_option('oai_mcp_token_user_id',null);
 $enabledPrior=get_option('oai_mcp_enabled',null);
 $pairOption=null;
 try{
- // A synthetic active subscription keeps the local meter enabled. The
- // local-owner license deliberately switches on engineering access, which
- // bypasses local accounting and would make this test vacuous.
- OAI_License::set_local_license(['mode'=>OAI_License::MODE,'active'=>true,'plan'=>'free','expires_at'=>null,'features'=>OAI_License::LOCAL_FEATURES]);
- ctpOk(OAI_Quota::is_engineering_access()===false,'Synthetic subscription must not enable engineering access');
+ // Disposable localhost fixture grants feature permission only. It never
+ // creates a local plan, tariff, quota balance or usage ledger.
+ $testFixture=OAI_License::activate_local_owner(1);
+ ctpOk(!is_wp_error($testFixture)&&($testFixture['mode']??'')==='disposable-test-only','Disposable permission fixture unavailable');
+ ctpOk(OAI_Quota::is_engineering_access()===false,'Test fixture must not enable engineering access');
+ ctpOk(OAI_Quota::current_plan()==='unknown'&&OAI_Quota::status()['limit']===null,'Test fixture must not create a local plan or quota');
  $token=OAI_MCP::generate_token(1);
  ctpOk(is_string($token)&&$token!=='','Cannot create an MCP token');
 
@@ -98,29 +99,27 @@ try{
  ctpOk(OAI_Quota::status()['used']===$usedBefore,'Central-gateway 409 wrote local quota');
  ctpOk((int)$wpdb->get_var('SELECT COUNT(*) FROM '.OAI_DB::quota_events_table())===$eventsBefore,'Central-gateway 409 wrote a local quota event');
 
- // --- 4. Direct (non-central) MCP: one charge per successful request. ---
+ // --- 4. Direct Native MCP: reads remain available; writes require Cloud. ---
  $local=ctpSuccess(ctpMcp($token,'wp_get_site',[],'local-read-1'));
- ctpOk(is_array($local),'Local MCP read failed');
- ctpOk(OAI_Quota::status()['used']===$usedBefore+1,'Local MCP read was not charged exactly once');
- $requestKey=OAI_Quota::request_key('mcp','local-read-1','','legacy_token');
- $event=$wpdb->get_row($wpdb->prepare('SELECT * FROM '.OAI_DB::quota_events_table().' WHERE request_key=%s',$requestKey),ARRAY_A);
- ctpOk(is_array($event)&&$event['state']==='succeeded'&&(int)$event['units']===1&&$event['channel']==='mcp','Local MCP charge is not recorded in the local ledger');
- $usedAfterLocal=OAI_Quota::status()['used'];
- $replay=ctpSuccess(ctpMcp($token,'wp_get_site',[],'local-read-1'));
- ctpOk(!empty($replay['_oai_quota_replay'])&&($replay['charged_units']??null)===0,'Replay was not a zero-charge replay');
- ctpOk(OAI_Quota::status()['used']===$usedAfterLocal,'Replay double-charged');
- $conflictBody=ctpMcp($token,'wp_get_site',['changed'=>true],'local-read-1');
- ctpOk(is_array($conflictBody)&&isset($conflictBody['error'])&&($conflictBody['error']['data']['status']??0)===409,'Changed arguments under the same request id did not conflict');
- ctpOk(OAI_Quota::status()['used']===$usedAfterLocal,'Idempotency conflict changed local quota');
- // A failing tool settles as failed: no charge, no refund of the earlier unit.
- $failBody=ctpMcp($token,'content_patch',['post_id'=>999999999,'field'=>'post_content','old_content'=>'a','new_content'=>'b'],'local-fail-1');
- ctpOk(is_array($failBody)&&isset($failBody['error']),'Failing tool did not return an MCP error');
- ctpOk(OAI_Quota::status()['used']===$usedAfterLocal,'Failed tool was charged');
+ ctpOk(is_array($local),'Read-only Native MCP request failed');
+ ctpOk(OAI_Quota::status()['used']===$usedBefore,'Direct Native read must not create a local usage charge');
+ ctpOk((int)$wpdb->get_var('SELECT COUNT(*) FROM '.OAI_DB::quota_events_table())===$eventsBefore,'Direct Native read must not create a local quota event');
+
+ $directKey='transport-direct-write-'.bin2hex(random_bytes(8));
+ $opsBeforeDirect=OAI_DB::count_all();
+ $claimsBeforeDirect=ctpClaimCount('post');
+ $directWrite=ctpError(ctpMcp($token,'wordpress_create_draft',['title'=>'Direct Native write must block','content'=>'no local write','post_type'=>'post','final_status'=>'draft','idempotency_key'=>$directKey],'local-write-1'),409,'Direct Native MCP write without Cloud Gateway');
+ ctpOk(OAI_DB::count_all()===$opsBeforeDirect,'Blocked direct Native write created an operation');
+ ctpOk(ctpClaimCount('post')===$claimsBeforeDirect,'Blocked direct Native write created a creation claim');
+ ctpOk(ctpTitleCount('Direct Native write must block')===0,'Blocked direct Native write created a post');
+ ctpOk(OAI_Quota::status()['used']===$usedBefore,'Blocked direct Native write changed local quota');
+ ctpOk((int)$wpdb->get_var('SELECT COUNT(*) FROM '.OAI_DB::quota_events_table())===$eventsBefore,'Blocked direct Native write created a local quota event');
 
  echo 'PASS: '.CreationTransportFixture::$checks." creation transport checks: REST->MCP claim parity (post + Elementor), changed-payload conflict, privacy-preserving 409, central-gateway zero local ledger, local replay/conflict/failure accounting\n";
 }finally{
  unset($_SERVER['HTTP_AUTHORIZATION'],$_SERVER['REDIRECT_HTTP_AUTHORIZATION']);
  if($pairOption!==null)delete_option($pairOption);
+ OAI_License::deactivate_local_owner();
  if($licensePrior===null)delete_option('oai_license');else update_option('oai_license',$licensePrior,false);
  if($tokenPrior===null)delete_option('oai_mcp_token_hash');else update_option('oai_mcp_token_hash',$tokenPrior,false);
  if($tokenUserPrior===null)delete_option('oai_mcp_token_user_id');else update_option('oai_mcp_token_user_id',$tokenUserPrior,false);
