@@ -116,7 +116,9 @@ $currentV3['period']='2026-11-06';$currentV3['period_kind']='calendar_day_utc';$
 $currentV3['period_start_utc']='2026-11-06T00:00:00Z';$currentV3['period_end_utc']='2026-11-07T00:00:00Z';
 $currentResult=OAI_Cloud_Usage::verify(usageSigned($currentV3,$secret,$now,$site,$siteId),$context,$now);
 usageAssert($currentResult['valid']===true,'Current PRO++ tariffs_v3 projection rejected: '.$currentResult['reason']);
-usageAssert(OAI_Cloud_Usage::public_projection($currentResult['claims'])['plan_label']==='PRO++','Current PRO++ label not canonicalized');
+$projectionMethod=new ReflectionMethod(OAI_Cloud_Usage::class,'public_projection');
+$projectionMethod->setAccessible(true);
+usageAssert($projectionMethod->invoke(null,$currentResult['claims'])['plan_label']==='PRO++','Current PRO++ label not canonicalized');
 $wrongV3Limit=$currentV3;$wrongV3Limit['limit']=50;$wrongV3Limit['remaining']=0;
 usageAssert(OAI_Cloud_Usage::verify(usageSigned($wrongV3Limit,$secret,$now,$site,$siteId),$context,$now)['reason']==='tariff_limit','Current PRO++ with Free quota accepted');
 $wrongV3Period=$currentV3;$wrongV3Period['period_kind']='calendar_month_utc';$wrongV3Period['period']='2026-11';
