@@ -48,7 +48,7 @@ class OAI_Control_Plane {
   foreach($claims['features'] as $feature)if(!is_string($feature)||!in_array($feature,$allowed,true))return $fail('features');
   if(count(array_unique($claims['features']))!==count($claims['features']))return $fail('features');
   $quota=$claims['quota']??null;
-  if(!is_array($quota)||!is_int($quota['limit']??null)||$quota['limit']!==$plan_limits[$plan]||($quota['period']??null)!=='day')return $fail('quota');
+  if(!is_array($quota)||!is_int($quota['limit']??null)||$quota['limit']<1||$quota['limit']>10000000||($quota['period']??null)!=='day')return $fail('quota');
   return array('valid'=>true,'claims'=>$claims);
  }
 }
