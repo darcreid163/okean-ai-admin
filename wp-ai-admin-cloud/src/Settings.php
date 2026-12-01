@@ -38,7 +38,9 @@ final class Settings {
             // Missing/inaccessible Cloud licence tables must never grant access.
             return false;
         }
-        if (!is_array($row) || ($row['status']??'')!==Licenses::ACTIVE) return false;
+        // A server-issued Free baseline is assigned to every account, but it
+        // does not bypass the existing subscriber/beta-access boundary.
+        if (!is_array($row) || ($row['status']??'')!==Licenses::ACTIVE || ($row['plan']??'')==='free') return false;
         $now=time();
         return (int)($row['starts_at']??0)<=$now
             && ($row['expires_at']===null || (int)$row['expires_at']>$now);
