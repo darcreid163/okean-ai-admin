@@ -4,10 +4,16 @@ if (!defined('ABSPATH')) exit;
 
 class OAI_Quota {
  private static $central_dispatch_depth=0;
- private const READ_ONLY_LOCAL_TOOLS=array('wp_get_site','wp_list_plugins','wp_list_themes','wp_read_post','gutenberg_get_blocks','elementor_get_structure','woocommerce_search_products');
 
- /** Direct Native MCP may expose only explicitly read-only tools without Cloud metering. */
- public static function units($tool){return in_array(str_replace('.','_',strtolower((string)$tool)),self::READ_ONLY_LOCAL_TOOLS,true)?0:1;}
+ /** Direct Native MCP may execute only tools absent from the canonical write-tool registry. */
+ public static function units($tool){
+  if(!class_exists('OAI_Platform'))return 1;
+  $normalized=str_replace('.','_',strtolower((string)$tool));
+  foreach(OAI_Platform::write_tools() as $writeTool){
+   if(str_replace('.','_',strtolower((string)$writeTool))===$normalized)return 1;
+  }
+  return 0;
+ }
  public static function plans(){return array();}
  public static function is_engineering_access(){return false;}
 
