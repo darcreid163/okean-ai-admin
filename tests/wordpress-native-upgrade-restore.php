@@ -26,7 +26,7 @@ if ($phase==='seed') {
     update_option('oai_mcp_token_hash',hash('sha256','synthetic-manual-upgrade-token'),false);
     update_option('oai_bearer_token','wpai_legacy_upgrade_bearer_'.str_repeat('b',32),false);
     update_option('oai_bearer_user_id',1,false);
-    update_option(OAI_Gateway_Pairing::CREDENTIAL_PREFIX.hash('sha256',$token),['user_id'=>1,'account_id'=>'1','account_label'=>'Synthetic upgrade owner','created_at'=>time(),'usage_projection'=>'wpai-site-usage-v1','signing_public_key'=>str_repeat('A',43),'signing_key_id'=>'0123456789abcdef'],false);
+    update_option(OAI_Gateway_Pairing::CREDENTIAL_PREFIX.hash('sha256',$token),['user_id'=>1,'account_id'=>'1','account_label'=>'Synthetic upgrade owner','created_at'=>time()],false);
     update_option('wpai_upgrade_sentinel','before-upgrade',false);
     $client='synthetic-upgrade-client';
     nativeRestoreAssert($wpdb->insert($tables[1],['client_id'=>$client,'client_name'=>'Synthetic upgrade acceptance','redirect_uris'=>'["https://example.invalid/callback"]','created_at'=>$now])===1,'Cannot seed OAuth client');
@@ -93,5 +93,5 @@ nativeRestoreAssert(is_array(OAI_Gateway_Pairing::authenticate($token)),'Retaine
 nativeRestoreAssert(is_array(OAI_MCP_OAuth::authenticate_access_token($oauthToken)),'Retained OAuth credential no longer authenticates');
 nativeRestoreAssert(OAI_MCP_OAuth::authenticate_access_token('synthetic-revoked-access')===false,'Revoked OAuth credential became valid');
 nativeRestoreAssert(OAI_Gateway_Pairing::authenticate('oai_pair_'.str_repeat('z',43))===false,'Unknown paired credential became valid');
-if(in_array($phase,['upgraded','repeat','upgraded-again'],true))nativeRestoreAssert(OAI_License::MODE==='cloud-authoritative' && !method_exists('OAI_License','activate_local_owner'),'Legacy local licence must remain inert; Local Owner API must be absent');
+nativeRestoreAssert(OAI_License::MODE==='cloud-authoritative' && !method_exists('OAI_License','activate_local_owner'),'Legacy local licence must remain inert; Local Owner API must be absent');
 echo 'PASS: '.$phase.' identities, license, paired credential, OAuth client/code/token and pending operation'."\n";
