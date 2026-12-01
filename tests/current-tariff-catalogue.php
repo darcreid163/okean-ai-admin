@@ -69,4 +69,22 @@ foreach (array('free:lifetime', 'daily:month', 'daily:year', 'pro:month', 'pro:y
     $assert(isset($seen[$key]), "missing current checkout mapping {$key}");
 }
 $assert(($data['automatic_money_debits'] ?? true) === false, 'automatic money debits must remain disabled');
+
+// Native verifies the server signature and contract shape; it must not ship
+// its own plan catalogue, plan-to-limit mapping or standalone Free fallback.
+$nativeFiles = array(
+    dirname(__DIR__) . '/includes/class-oai-quota.php',
+    dirname(__DIR__) . '/includes/class-oai-cloud-usage.php',
+    dirname(__DIR__) . '/includes/class-oai-control-plane.php',
+    dirname(__DIR__) . '/includes/class-oai-license.php',
+);
+foreach ($nativeFiles as $nativeFile) {
+    $assert(is_file($nativeFile), 'Native entitlement source file is missing');
+    $source = (string) file_get_contents($nativeFile);
+    $assert(!preg_match('/\\b(?:PLAN_LIMITS|PLAN_LABELS|plan_limits|local_plan|LOCAL_PLAN|LOCAL_MODE)\\b/', $source),
+        'Native still contains a local tariff/plan authority in ' . basename($nativeFile));
+}
+$nativeQuota = (string) file_get_contents(dirname(__DIR__) . '/includes/class-oai-quota.php');
+$assert(str_contains($nativeQuota, "'source'=>'cloud'"), 'Native quota projection must identify Cloud as its source');
+$assert(str_contains($nativeQuota, "'not_paired'"), 'Unpaired Native site must fail closed instead of assigning Free');
 echo "PASS: single active tariffs-v5 catalogue, exact five slugs, UTC quotas, approved prices and checkout mappings\n";
