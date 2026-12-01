@@ -1,23 +1,23 @@
 # WP AI Admin — основной репозиторий разработки
 
-**Актуальность: 30 ноября 2026.** Этот репозиторий `darcreid163/okean-ai-admin` — основной монорепозиторий Native + Cloud Core. Репозиторий сейчас **PUBLIC**: считайте все ветки, коммиты, PR, логи CI и артефакты публично раскрытыми. Не добавляйте сюда секреты, ключи, персональные данные, production-бэкапы, дампы БД или конфигурацию с учетными данными.
+**Актуальность: 1 декабря 2026.** Этот репозиторий `darcreid163/okean-ai-admin` — основной монорепозиторий Native + Cloud Core. Репозиторий сейчас **PUBLIC**: считайте все ветки, коммиты, PR, логи CI и артефакты публично раскрытыми. Не добавляйте сюда секреты, ключи, персональные данные, production-бэкапы, дампы БД или конфигурацию с учетными данными.
 
 ## Текущий кандидат
 
-- Основной интеграционный PR: [#253](https://github.com/darcreid163/okean-ai-admin/pull/253).
-- Ветка: `codex/robokassa-paid-entitlements-reconciled`.
-- Состояние PR: OPEN, Draft, не влит в `main`.
-- Native: **2.1.18**, DB schema 25.
-- Cloud Core: **0.3.13-dev**, Gateway schema 4.
-- Последний executable/test candidate до исправления точного MCP replay: `5d47ca696b07b65e5bdfc26a8fc6b52cbe774e45`; последующие обновления этого статуса в Release Audit — документационные.
-- Ветка содержит тесты, проверяющие daily signed activation fixture, отдельные JSON-RPC IDs для разных payload, точный replay одинакового запроса и единый активный каталог тарифов v5.
-- Последний полностью квалифицированный executable baseline: `1681bedf19194a01936a806350306b1b1464ea1b` — Native, Cloud Core и Secret History Scan прошли на одном SHA.
-- Exact-head Native, Cloud Core и Secret History Scan для `c75f8bfe3a40ea5fa30da459c03b4700f6a6946a` запущены: Native run `46583107445`, Cloud Core run `46583107463`, Secret History Scan run `46583107453`. До завершения всех трёх и проверки логов кандидат не квалифицирован.
-- Ветка синхронизирована с `main` по истории: merge commit `0c7884777c1149f8eb35055ab7f90b2383c3f791` включает `main` (`a06c68e52ad17f52bb16902e2f75211500a30163`) вторым родителем. GitHub compare подтверждает 0 commits behind и `mergeable:true`. PR #253 остаётся Draft/open и не влит в `main`.
+- Основной монорепозиторий: `darcreid163/okean-ai-admin`; рабочая ветка по умолчанию — `main`.
+- Последний подтвержденный merge в main: PR #268, merge commit `5b2f0508c5eb68846009e17d5d18455a5aa10097`.
+- PR #253 — merged; он объединил Native/Cloud тарифы и Robokassa entitlement reconciliation.
+- PR #268 — merged; Cloud Core создаёт серверный бессрочный FREE entitlement при первичном provision аккаунта до проверки eligibility.
+- Native: **2.1.19 candidate**, DB schema 25. PR #269: Cloud — единственный источник тарифов/квот; локальные тарифы, Local Owner entitlement и локальное списание отключаются.
+- PR #269: [security/server-only-entitlements-v2](https://github.com/darcreid163/okean-ai-admin/pull/269), текущий проверяемый HEAD `4ff9ed4980d3178e1c2311a9a6b351788bdd1493`. Native PHP matrix прошла; WordPress smoke matrix ещё выполняется. До завершения exact-head CI PR не квалифицирован и не влит.
+- Cloud Core: **0.3.13-dev**, Gateway schema 4; исходный код Free provisioning уже в main, но фактическая установка этого кандидата на `wpaiadmin.ru` отдельно не подтверждена.
+- Native показывает тариф и квоту только из свежей подписанной Cloud projection. Без pairing или при stale/unknown projection тариф и остаток не подменяются локальным Free.
+- Прямые Native MCP/OAuth/Agent подключения ограничены read-only поверхностью; billable MCP/Agent writes должны идти через Cloud Gateway. wp-admin human approval flow сохраняется.
+- При обновлении Native build 2.1.19 AI Lifecycle Control и Test Automation sessions сбрасываются в disabled как мера безопасности; администратор должен проверить и при необходимости включить их повторно.
 
-**Не выполнять** force-push, merge PR #253 в `main`, tag, публикацию, production deployment, включение платных платежей или изменение production-данных без отдельного подтверждения и прохождения релизных ворот.
+**Не выполнять** production deployment, выпуск публичного релиза/tag, включение платных платежей или изменение production-данных до завершения exact-head CI, установки кандидатов и live acceptance.
 
-Актуальный статус, подтвержденные тесты, ограничения и блокеры: [Consolidated Beta Release Audit](docs/RELEASE-AUDIT-2026-11-30.md). Текущий release tracker: [Issue #40](https://github.com/darcreid163/okean-ai-admin/issues/40). Навигация по документации: [docs/README.md](docs/README.md). Ветка также содержит [руководство пользователя на русском](docs/USER-DOCUMENTATION-DRAFT-RU.md), [карту данных и черновик Privacy](docs/PRIVACY-AND-DATA-DISCLOSURE-DRAFT.md) и [юридический чек-лист](docs/LEGAL-COMPLIANCE-CHECKLIST.md); это внутренние черновики, не готовые к публикации.
+Актуальные релизные блокеры: Robokassa Test Mode checkout → callback → email → одноразовый показ ключа → Native activation → refund/concurrency E2E; ChatGPT OAuth expiry/reconnect; независимый security review; финальные Terms/Privacy/refund/support/subprocessor/retention данные; WordPress.org official readme validator и проверка точного Native ZIP. Документы и юридические черновики перечислены в [docs/README.md](docs/README.md).
 
 ## Коммерческая модель
 
