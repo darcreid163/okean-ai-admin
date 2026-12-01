@@ -125,7 +125,7 @@ Settings::account('42');check($snapshot()===$before,'Existing account changed by
 $admin=false;
 Settings::account('43');
 check(get_user_meta(43,'wpai_gateway_access',true)==='1','New Cloud account did not receive Gateway access marker');
-$core->ensureAccount('43');
+WordPress::operatorCore()->ensureAccount('43');
 check(WPAICloudGateway\Settings::eligible('43'),'New subscriber did not receive an active server-issued Free entitlement');
 Settings::roleChanged(43,'subscriber',['administrator']);
 check(get_user_meta(43,'wpai_gateway_access',true)==='' && get_user_meta(43,'wpai_gateway_access_revoked',true)==='1','Administrator demotion did not revoke Gateway access');
