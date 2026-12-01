@@ -37,7 +37,6 @@ taLifecycleAssert(!OAI_Test_Automation::has_session(), 'Unexpected pre-existing 
 taLifecycleAssert(!OAI_AI_Lifecycle_Control::is_active(), 'Unexpected pre-existing AI Lifecycle Control setting');
 
 $client = 'qa-scoped-client-'.wp_generate_password(12, false, false);
-$license_before = get_option('oai_license', null);
 $before_inventory = OAI_QA_Fixtures::inventory($admin_id);
 $before_gutenberg = get_posts(array(
     'post_type'=>'page','post_status'=>array('draft','private'),'author'=>$admin_id,
@@ -98,36 +97,38 @@ try {
     taLifecycleAssert(get_option($keys[0]) === 'before', 'Scoped rollback did not restore the exact original value');
     taLifecycleVerify((int)$operation['id'], 'Scoped rollback');
 
-    // This disposable CI site has no customer subscription. Activate the
-    // built-in Local Owner License only for the test window so premium
-    // WooCommerce/Elementor lifecycle handlers exercise their real path.
-    $test_license = OAI_License::activate_local_owner($admin_id);
-    taLifecycleAssert(!is_wp_error($test_license) && !empty($test_license['active']), 'Could not activate disposable Local Owner License for regression matrix');
-
-    // Run the product's complete sequential regression matrix against the
-    // managed drafts created for this exact short-lived session. Each write
-    // must use the scoped sandbox lifecycle and restore its baseline.
-    $matrix = OAI_Regression_Matrix::run(array('iterations'=>1), $client, $admin_id);
-    taLifecycleAssert(!is_wp_error($matrix), 'Scoped regression matrix failed to start: '.(is_wp_error($matrix) ? $matrix->get_error_code() : ''));
-    $matrix_failures = array_values(array_filter((array)($matrix['tools'] ?? array()), static function($item) {
-        return is_array($item) && ($item['status'] ?? '') === 'FAIL';
-    }));
-    taLifecycleAssert(($matrix['status'] ?? '') === 'PASS' && !empty($matrix['baseline_restored'])
-        && absint($matrix['summary']['FAIL'] ?? -1) === 0,
-        'Scoped regression matrix did not pass with all baselines restored: '.wp_json_encode(array(
-            'summary'=>$matrix['summary'] ?? array(),
-            'failures'=>$matrix_failures,
-            'mutation_runs'=>$matrix['mutation_runs'] ?? array(),
-        ), JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES));
-    $matrix_tools = array();
-    foreach ((array)($matrix['tools'] ?? array()) as $tool_result) {
-        if (is_array($tool_result) && !empty($tool_result['tool'])) $matrix_tools[(string)$tool_result['tool']] = (string)($tool_result['status'] ?? '');
-    }
-    foreach (array('content.patch','woocommerce.patch','elementor.patch_widget','wp.option_update_sandbox','file.write_sandbox','gutenberg.patch','media.upload_sandbox','menu.create_sandbox') as $required_tool) {
-        taLifecycleAssert(($matrix_tools[$required_tool] ?? '') === 'PASS', 'Required scoped write-family regression did not pass: '.$required_tool.'='.($matrix_tools[$required_tool] ?? 'missing'));
-    }
-    foreach (OAI_QA_Fixtures::inventory($admin_id) as $fixture_kind=>$fixture) {
-        taLifecycleAssert(!empty($fixture['baseline_intact']), 'Managed QA fixture baseline changed after regression matrix: '.$fixture_kind);
+    // The disposable Native smoke site is intentionally unpaired. It must
+    // not mint a Local Owner entitlement to run premium regression writes.
+    // The full write-family matrix runs only when a fresh server entitlement
+    // is available; this fixture verifies the unpaired fail-closed boundary.
+    $cloud_access = OAI_License::can('mcp_apply');
+    if (is_wp_error($cloud_access)) {
+        taLifecycleAssert($cloud_access->get_error_code() === 'oai_cloud_pairing_required',
+            'Unpaired disposable site must fail specifically at the Cloud entitlement boundary: '.$cloud_access->get_error_code());
+        echo "SKIP: premium regression matrix requires a paired server entitlement; local Local Owner issuance is disabled\\n";
+    } else {
+        $matrix = OAI_Regression_Matrix::run(array('iterations'=>1), $client, $admin_id);
+        taLifecycleAssert(!is_wp_error($matrix), 'Scoped regression matrix failed to start: '.(is_wp_error($matrix) ? $matrix->get_error_code() : ''));
+        $matrix_failures = array_values(array_filter((array)($matrix['tools'] ?? array()), static function($item) {
+            return is_array($item) && ($item['status'] ?? '') === 'FAIL';
+        }));
+        taLifecycleAssert(($matrix['status'] ?? '') === 'PASS' && !empty($matrix['baseline_restored'])
+            && absint($matrix['summary']['FAIL'] ?? -1) === 0,
+            'Scoped regression matrix did not pass with all baselines restored: '.wp_json_encode(array(
+                'summary'=>$matrix['summary'] ?? array(),
+                'failures'=>$matrix_failures,
+                'mutation_runs'=>$matrix['mutation_runs'] ?? array(),
+            ), JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES));
+        $matrix_tools = array();
+        foreach ((array)($matrix['tools'] ?? array()) as $tool_result) {
+            if (is_array($tool_result) && !empty($tool_result['tool'])) $matrix_tools[(string)$tool_result['tool']] = (string)($tool_result['status'] ?? '');
+        }
+        foreach (array('content.patch','woocommerce.patch','elementor.patch_widget','wp.option_update_sandbox','file.write_sandbox','gutenberg.patch','media.upload_sandbox','menu.create_sandbox') as $required_tool) {
+            taLifecycleAssert(($matrix_tools[$required_tool] ?? '') === 'PASS', 'Required scoped write-family regression did not pass: '.$required_tool.'='.($matrix_tools[$required_tool] ?? 'missing'));
+        }
+        foreach (OAI_QA_Fixtures::inventory($admin_id) as $fixture_kind=>$fixture) {
+            taLifecycleAssert(!empty($fixture['baseline_intact']), 'Managed QA fixture baseline changed after regression matrix: '.$fixture_kind);
+        }
     }
 
     // An untagged operation created by the same administrator must not fall
@@ -177,8 +178,6 @@ try {
     $auth_property->setValue(null, $previous_auth);
     OAI_Test_Automation::disable('ci_cleanup', $admin_id);
     OAI_AI_Lifecycle_Control::disable($admin_id, 'ci_cleanup');
-    if ($license_before === null) OAI_License::deactivate_local_owner();
-    else update_option('oai_license', $license_before, false);
     global $wpdb;
     foreach ($operation_ids as $id) {
         $row = OAI_DB::get($id);
