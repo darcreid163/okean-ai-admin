@@ -65,14 +65,4 @@ class OAI_License {
   return true;
  }
 
- /** Legacy local licence writers are intentionally disabled; they never grant access. */
- public static function set_local_license(array $data){
-  return new WP_Error('oai_local_entitlements_disabled','Local licences and tariff changes are disabled. Use the WP AI Admin Cloud account.',array('status'=>409));
- }
- public static function activate_local_owner($user_id=0){
-  return new WP_Error('oai_local_entitlements_disabled','A Local Owner licence can no longer be issued. Connect through the WP AI Admin Cloud Gateway.',array('status'=>409));
- }
- public static function deactivate_local_owner(){
-  return new WP_Error('oai_local_entitlements_disabled','Local licence management is disabled; server licences are managed in the Cloud account.',array('status'=>409));
- }
 }
