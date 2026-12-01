@@ -8,6 +8,11 @@ namespace WPAICloudGateway {
 namespace {
     define('ARRAY_A', 'ARRAY_A');
     function get_user_by($field, $id) { return (int)$id > 0 ? (object)['ID' => (int)$id] : false; }
+    $gatewayAccess = null;
+    $gatewayAccessRevoked = null;
+    function get_user_meta($id, $key, $single = false) { global $gatewayAccess, $gatewayAccessRevoked; return $key === 'wpai_gateway_access' ? $gatewayAccess : ($key === 'wpai_gateway_access_revoked' ? $gatewayAccessRevoked : ''); }
+    function update_user_meta($id, $key, $value) { global $gatewayAccess, $gatewayAccessRevoked; if ($key === 'wpai_gateway_access') $gatewayAccess = (string)$value; if ($key === 'wpai_gateway_access_revoked') $gatewayAccessRevoked = (string)$value; return true; }
+    function delete_user_meta($id, $key) { global $gatewayAccess, $gatewayAccessRevoked; if ($key === 'wpai_gateway_access') $gatewayAccess = null; if ($key === 'wpai_gateway_access_revoked') $gatewayAccessRevoked = null; return true; }
     $canManageOptions = false;
     function user_can($user, $capability) { global $canManageOptions; return $capability === 'read' || ($capability === 'manage_options' && $canManageOptions); }
     function get_option($name, $default = false) { return $default; }
@@ -31,6 +36,15 @@ namespace {
     $now = time();
 
     $wpdb->row = ['plan'=>'free','status'=>'active','starts_at'=>$now-60,'expires_at'=>null];
+    $check(!\\WPAICloudGateway\\Settings::eligible('42'), 'A subscriber without a provisioned gateway marker must remain blocked');
+    \\WPAICloudGateway\\Settings::grantGatewayAccess('42');
+    $check(\\WPAICloudGateway\\Settings::eligible('42'), 'A newly provisioned Free account receives least-privilege gateway access');
+    \\WPAICloudGateway\\Settings::roleChanged(42, 'subscriber', ['administrator']);
+    $check(!\\WPAICloudGateway\\Settings::eligible('42'), 'Demoting an administrator revokes the gateway marker');
+    $gatewayAccessRevoked = null;
+    \\WPAICloudGateway\\Settings::grantGatewayAccess('42');
+    $check(!\\WPAICloudGateway\\Settings::eligible('42'), 'A revoked gateway marker is not automatically re-granted');
+    $gatewayAccess = '1'; $gatewayAccessRevoked = null;
     $check(\WPAICloudGateway\Settings::eligible('42'), 'An active server-issued Free baseline must make a new authenticated account eligible');
 
     $wpdb->row = ['plan'=>'businesspro','status'=>'active','starts_at'=>$now-60,'expires_at'=>null];
