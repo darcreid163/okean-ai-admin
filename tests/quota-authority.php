@@ -33,7 +33,7 @@ $GLOBALS['test_options'] = array();
 
 class OAI_Cloud_Usage {
     public static $state = 'verified';
-    public static $projection = array('plan'=>'businesspro','plan_label'=>'PRO++','limit'=>10000,'used'=>125,'reserved'=>5,'remaining'=>9870,'period'=>'2026-12-01','period_kind'=>'calendar_day_utc','period_end_utc'=>'2026-12-02T00:00:00Z','quota_status'=>'approved','expires_at'=>time()+300);
+    public static $projection = array('plan'=>'businesspro','plan_label'=>'PRO++','limit'=>10000,'used'=>125,'reserved'=>5,'remaining'=>9870,'period'=>'2026-12-01','period_kind'=>'calendar_day_utc','period_end_utc'=>'2026-12-02T00:00:00Z','quota_status'=>'approved');
     public static function status($refresh=false,$include_local=true) { return array('state'=>self::$state,'available'=>self::$state==='verified','reason'=>self::$state==='verified'?'':'unavailable','projection'=>self::$state==='verified'?self::$projection:null,'checked_at'=>time()); }
 }
 
