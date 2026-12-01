@@ -240,13 +240,14 @@ cloudUpgradeAssert($actor['owner']==='1' && $actor['site_ids']===[$state['site']
 cloudUpgradeReject(fn()=>WordPress::authenticateHeader('Bearer '.$state['revoked_token']['access_token']),'invalid_or_expired_token');
 cloudUpgradeReject(fn()=>WordPress::authenticateHeader('Bearer wpai_cloud_'.str_repeat('z',43)),'invalid_or_expired_token');
 $otherActor=WordPress::authenticateHeader('Bearer '.$state['other_token']['access_token']);
+$upgradeNow=time(); // Do not rewind below the start time of newly bound candidate entitlements.
 cloudUpgradeReject(fn()=>$core->catalog($actor,$state['other_site']['id'],time()),'scope_or_site_denied');
 cloudUpgradeReject(fn()=>$core->catalog($otherActor,$state['site']['id'],time()),'scope_or_site_denied');
 cloudUpgradeAssert(count($core->catalog($actor,$state['site']['id'],time()))===2,'Historical sealed site credential failed');
-$cached=$core->call($actor,$state['site']['id'],'wp_get_site',[],'synthetic-upgrade-read',$state['now']);
+$cached=$core->call($actor,$state['site']['id'],'wp_get_site',[],'synthetic-upgrade-read',$upgradeNow);
 cloudUpgradeAssert(cloudUpgradeSame($cached,$state['receipt']) && $transport->executions===0,'Cached receipt lost/decryption failed/re-executed');
-cloudUpgradeReject(fn()=>$core->call($actor,$state['site']['id'],'operation_apply',[],'synthetic-upgrade-uncertain',$state['now']),'request_outcome_pending_reconciliation');
-$currentUsage=$core->usage('1',$state['now']);
+cloudUpgradeReject(fn()=>$core->call($actor,$state['site']['id'],'operation_apply',[],'synthetic-upgrade-uncertain',$upgradeNow),'request_outcome_pending_reconciliation');
+$currentUsage=$core->usage('1',$upgradeNow);
 $expectedUsage=$state['usage'];
 // The policy version and Batch availability are release/capability flags, not
 // quota terms: the version moves to the candidate and Batch follows the
@@ -272,7 +273,7 @@ $cutoverAccount=$store->row('SELECT plan,quota_scheme FROM '.$store->table('acco
 if(WPAI_CLOUD_VERSION==='0.3.11') cloudUpgradeAssert($cutoverAccount['plan']==='pro' && $cutoverAccount['quota_scheme']==='legacy_monthly_v1','Historical source altered the retired account');
 else cloudUpgradeAssert($cutoverAccount['plan']==='pro' && $cutoverAccount['quota_scheme']==='tariffs_v3','Retired account was not transferred once');
 $policyPrefix=WPAI_CLOUD_VERSION==='0.3.11'?'tariffs-v2-':'tariffs-v5-';
-cloudUpgradeAssert(str_starts_with($core->usage('1',$state['now'])['policy_version'],$policyPrefix),'Quota policy version does not match the installed source');
+cloudUpgradeAssert(str_starts_with($core->usage('1',$upgradeNow)['policy_version'],$policyPrefix),'Quota policy version does not match the installed source');
 $health=rest_do_request(new WP_REST_Request('GET','/wpai-cloud/v1/health'))->get_data();
 cloudUpgradeAssert($health['configured']===true && $health['oauth']===true && $health['version']===WPAI_CLOUD_VERSION,'Health REST handler failed');
 $init=cloudUpgradeMcp($state['token']['access_token'],'initialize',['protocolVersion'=>'2025-06-18','capabilities'=>(object)[],'clientInfo'=>['name'=>'upgrade-fixture','version'=>'1']]);
