@@ -8,7 +8,8 @@ namespace WPAICloudGateway {
 namespace {
     define('ARRAY_A', 'ARRAY_A');
     function get_user_by($field, $id) { return (int)$id > 0 ? (object)['ID' => (int)$id] : false; }
-    function user_can($user, $capability) { return $capability === 'read'; }
+    $canManageOptions = true;
+    function user_can($user, $capability) { global $canManageOptions; return $capability === 'read' || ($capability === 'manage_options' && $canManageOptions); }
     function get_option($name, $default = false) { return $default; }
 
     final class FreeBaselineWpdb {
