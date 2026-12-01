@@ -35,8 +35,9 @@ try{
  pendingAssert(OAI_DB::count_all()===$count+1,'MCP first intent did not create exactly one row');
  pendingAssert(get_post_field('post_content',$post)==='alpha','MCP first intent wrote live content');
  $mcpCount=OAI_DB::count_all();
- pendingMcpFailure(pendingMcp($token,$post,'mcp-delta','pending-mcp-delta'),'MCP retry was accepted');
- pendingAssert(OAI_DB::count_all()===$mcpCount,'MCP retry changed the operation count');
+ $mcpReplay=pendingMcpId(pendingMcp($token,$post,'mcp-delta','pending-mcp-delta'));
+ pendingAssert($mcpReplay===$mcpId,'Exact MCP retry did not replay the original operation');
+ pendingAssert(OAI_DB::count_all()===$mcpCount,'Exact MCP retry created another operation');
  pendingMcpId(pendingMcp($token,$post,'mcp-delta-other','pending-mcp-delta-other'));
  pendingAssert(OAI_DB::count_all()===$mcpCount+1,'MCP rejected a genuinely different payload');
  OAI_DB::update($mcpId,['status'=>'applied']);
