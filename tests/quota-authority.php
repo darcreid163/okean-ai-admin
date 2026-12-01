@@ -79,6 +79,11 @@ check($unpaired['plan']==='unknown'&&$unpaired['limit']===null&&$unpaired['remai
 check(OAI_License::status()['active']===false,'legacy local-owner option grants no active licence');
 check(OAI_License::user_status()['plan']==='unknown','user-facing status ignores local oai_plan and oai_license');
 check(is_wp_error(OAI_License::can('mcp')),'unpaired MCP access is denied');
+$GLOBALS['test_options']['oai_pair_credential_'.str_repeat('b',64)]=array('user_id'=>7);
+$reset();
+check(!OAI_Gateway_Pairing::is_connected(),'legacy pairing without a signed usage key is rejected');
+unset($GLOBALS['test_options']['oai_pair_credential_'.str_repeat('b',64)]);
+$reset();
 check(!method_exists('OAI_License','activate_local_owner'),'Local Owner licence issuance code is removed');
 $called=false;
 $blocked=OAI_Quota::run_metered('a'.str_repeat('0',63),'test','fingerprint',static function()use(&$called){$called=true;return true;},1);
