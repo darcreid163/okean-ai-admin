@@ -244,7 +244,7 @@ class OAI_Admin {
   $connected=class_exists('OAI_Gateway_Pairing')&&OAI_Gateway_Pairing::is_connected();
   $account_label=trim((string)($cloud_usage['account_label']??''));
   $plan_label=$server_ready?trim((string)($projection['plan_label']??'')):'';
-  if($plan_label==='')$plan_label=$server_ready?ucfirst((string)($projection['plan']??'')):(string)($local_quota['label']??'Free');
+  if($plan_label==='')$plan_label=$server_ready?ucfirst((string)($projection['plan']??'')):'Тариф не подтверждён сервером';
   $license_prefix=$server_ready?trim((string)($projection['license_key_prefix']??'')):'';
   $license_status=$server_ready?(string)($projection['license_status']??''):'';
   $license_limit=$server_ready?max(0,(int)($projection['license_activation_limit']??0)):0;
