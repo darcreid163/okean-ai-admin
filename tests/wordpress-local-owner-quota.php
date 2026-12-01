@@ -27,7 +27,7 @@ try{
     $status=OAI_Quota::status();
     $assert($status['limit']===null&&$status['remaining']===null&&$status['plan']==='unknown','unpaired quota must remain unknown with null balances');
     $assert(OAI_License::status()['active']===false,'forged Local Owner licence must not activate');
-    $assert(is_wp_error(OAI_License::activate_local_owner($adminId)),'Local Owner activation must be rejected');
+    $assert(!method_exists('OAI_License','activate_local_owner'),'Local Owner activation code must be removed');
     $assert(is_wp_error(OAI_License::can('mcp_apply')),'unpaired write permission must be rejected');
     $executed=false;
     $result=OAI_Quota::run_metered('a'.str_repeat('0',63),'local-owner-acceptance',hash('sha256','local-action'),static function()use(&$executed){$executed=true;return true;},1);
