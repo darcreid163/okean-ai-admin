@@ -45,6 +45,8 @@ try {
         $created=WP_Application_Passwords::create_new_application_password(1,['name'=>'wpai-readonly-regression']);
         bearerHashAssert(is_array($created)&&isset($created[0],$created[1]['uuid'])&&$admin,'Could not create disposable Application Password');
         $basic='Basic '.base64_encode($admin->user_login.':'.$created[0]);
+        // WP-CLI does not define REST_REQUEST; reproduce the core REST auth filter.
+        add_filter('application_password_is_api_request','__return_true');
         if(function_exists('wp_is_application_passwords_available')&&wp_is_application_passwords_available()){
             $appRead=new WP_REST_Request('GET','/okean-ai/v1/status');
             $appRead->set_header('authorization',$basic);
@@ -58,6 +60,7 @@ try {
         $appWrite->set_header('authorization',$basic);
         wp_set_current_user(1);
         bearerHashAssert(OAI_REST::perm($appWrite)===false,'Application Password POST write bypassed the external read-only boundary');
+        remove_filter('application_password_is_api_request','__return_true');
         WP_Application_Passwords::delete_application_password(1,$created[1]['uuid']);
     }
 
