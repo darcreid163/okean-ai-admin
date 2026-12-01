@@ -88,7 +88,7 @@ WP AI Admin exposes an MCP connection for compatible clients. The client must su
 
 = Do I need WP AI Admin Cloud? =
 
-A direct MCP OAuth connection is supported where a compatible client and configuration are available. The optional Cloud service adds centralized account/site management, server-authoritative usage information and licensing features. Cloud features require an active service connection and separate service terms.
+Direct Native MCP/OAuth access is limited to read-only tools. Billable MCP/Agent actions and all Native MCP writes must go through an active WP AI Admin Cloud Gateway connection so the server can authorize and account for usage. The Cloud service is the source of truth for licences, plans and quotas; an unpaired or unverified Native site has no local tariff fallback.
 
 = Are WooCommerce and Elementor required? =
 
