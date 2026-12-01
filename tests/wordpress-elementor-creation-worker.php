@@ -4,6 +4,9 @@ if(getenv('OAI_DISPOSABLE_WP_TEST')!=='1'||!in_array(wp_parse_url(home_url(),PHP
 $token=(string)getenv('OAI_ELEMENTOR_TEST_TOKEN');
 if(!preg_match('/^[a-f0-9]{16}$/D',$token))throw new RuntimeException('Invalid Elementor fixture token');
 wp_set_current_user(1);
+$fixture=OAI_License::activate_local_owner(1);
+if(is_wp_error($fixture))throw new RuntimeException('Disposable worker permission fixture unavailable');
+register_shutdown_function(static function(){OAI_License::deactivate_local_owner();});
 $r=new WP_REST_Request('POST','/okean-ai/v1/elementor/create-page');
 $r->set_param('title','WP AI Elementor Parallel '.$token);
 $r->set_param('idempotency_key','elementor-parallel-'.$token);
