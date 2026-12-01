@@ -124,6 +124,12 @@ For security issues, follow the private reporting instructions in the project's 
 
 == Changelog ==
 
+= 2.1.19 =
+* Security: make WP AI Admin Cloud the sole source of licence, tariff and quota authority; remove standalone Native Local Owner and local quota fallback.
+* Security: block direct Native MCP/Agent billable writes and restrict external REST bearer/Application Password credentials to read-only requests; preserve the wp-admin human approval flow.
+* Fix: distinguish signed Cloud projection expiry from the actual licence expiry so perpetual Free entitlements remain valid.
+* Compatibility: preserve legacy local licence records as inert history and show unknown quota until a fresh signed Cloud projection is verified.
+
 = 2.1.18 =
 * Security: make request rate-limit admission atomic across concurrent requests and fail closed if counter storage is unavailable.
 * Database: add the Native v25 rate-counter table with bounded expiry cleanup; preserve existing operations, OAuth records and quota data during upgrade.
@@ -138,6 +144,9 @@ For security issues, follow the private reporting instructions in the project's 
 * Earlier security, compatibility and lifecycle improvements.
 
 == Upgrade Notice ==
+
+= 2.1.19 =
+Cloud now owns all plan and quota decisions. Paired sites display the signed server entitlement; unpaired or unverified sites no longer receive a local Free fallback. Reconnect a site if its existing pairing does not provide a current signed usage projection.
 
 = 2.1.18 =
 Security and compatibility update. Rate-limit admission is now atomic across concurrent requests. The database upgrade adds a dedicated counter table and preserves existing operation, connection and quota records.
