@@ -7,7 +7,7 @@ function pendingOk($out){if(is_wp_error($out))throw new RuntimeException('Unexpe
 function pendingError($out,$code){pendingAssert(is_wp_error($out)&&$out->get_error_code()===$code,'Expected '.$code);pendingAssert(array_keys($out->get_error_data())===['status'],'Existing operation identifier/evidence disclosed');}
 function pendingPatch($post,$new='beta'){$r=new WP_REST_Request('POST','/okean-ai/v1/content/patch');foreach(['post_id'=>$post,'field'=>'post_content','old_content'=>'alpha','new_content'=>$new] as $k=>$v)$r->set_param($k,$v);return OAI_REST::content_patch($r);}
 final class PendingMcpRequest{private $body;public function __construct($body){$this->body=$body;}public function get_json_params(){return $this->body;}}
-function pendingMcp($token,$post,$new='beta'){$body=['jsonrpc'=>'2.0','id'=>'pending-mcp','method'=>'tools/call','params'=>['name'=>'content.patch','arguments'=>['post_id'=>(int)$post,'field'=>'post_content','old_content'=>'alpha','new_content'=>$new]]];$_SERVER['HTTP_AUTHORIZATION']='Bearer '.$token;return OAI_MCP::handle(new PendingMcpRequest($body))->get_data();}
+function pendingMcp($token,$post,$new='beta',$requestId='pending-mcp'){$body=['jsonrpc'=>'2.0','id'=>$requestId,'method'=>'tools/call','params'=>['name'=>'content.patch','arguments'=>['post_id'=>(int)$post,'field'=>'post_content','old_content'=>'alpha','new_content'=>$new]]];$_SERVER['HTTP_AUTHORIZATION']='Bearer '.$token;return OAI_MCP::handle(new PendingMcpRequest($body))->get_data();}
 function pendingMcpFailure($body,$why){pendingAssert(is_array($body)&&empty($body['result'])&&isset($body['error']),'MCP error expected: '.$why);pendingAssert(($body['error']['code']??0)===-32000,'MCP duplicate error code');pendingAssert(($body['error']['data']['status']??0)===409,'MCP duplicate status');pendingAssert(array_keys($body['error']['data'])===['status'],'MCP duplicate disclosed existing operation evidence');return $body['error'];}
 function pendingMcpId($body){pendingAssert(is_array($body)&&empty($body['error'])&&isset($body['result']['content'][0]['text']),'MCP success expected');$payload=json_decode($body['result']['content'][0]['text'],true);pendingAssert(is_array($payload)&&!empty($payload['id']),'MCP success payload has no operation');$id=(int)$payload['id'];PendingFixture::$ids[]=$id;return $id;}
 function pendingRow($target,$after,$meta='{}'){return ['operation_id'=>OAI_Operations::new_id('TEST'),'status'=>'pending','type'=>'option_update','target'=>$target,'before_data'=>'{"old":true}','after_data'=>$after,'meta_data'=>$meta,'risk'=>'high','phase'=>'awaiting_approval','created_at'=>current_time('mysql',true),'expires_at'=>gmdate('Y-m-d H:i:s',time()+3600)];}
@@ -30,14 +30,14 @@ try{
  pendingAssert($wpdb->get_results($wpdb->prepare('SELECT * FROM '.OAI_DB::audit_table().' WHERE operation_db_id=%d',$id),ARRAY_A)===$audits,'MCP duplicate changed audit');
  pendingAssert(get_post_field('post_content',$post)==='alpha','MCP planning changed live content');
  pendingAssert(!isset($error['data']['id'])&&!isset($error['data']['operation_id']),'MCP duplicate returned an operation identifier');
- $mcpId=pendingMcpId(pendingMcp($token,$post,'mcp-delta'));
+ $mcpId=pendingMcpId(pendingMcp($token,$post,'mcp-delta','pending-mcp-delta-after-terminal'));
  pendingAssert($mcpId!==$id,'MCP reused another intent');
  pendingAssert(OAI_DB::count_all()===$count+1,'MCP first intent did not create exactly one row');
  pendingAssert(get_post_field('post_content',$post)==='alpha','MCP first intent wrote live content');
  $mcpCount=OAI_DB::count_all();
  pendingMcpFailure(pendingMcp($token,$post,'mcp-delta'),'MCP retry was accepted');
  pendingAssert(OAI_DB::count_all()===$mcpCount,'MCP retry changed the operation count');
- pendingMcpId(pendingMcp($token,$post,'mcp-delta-other'));
+ pendingMcpId(pendingMcp($token,$post,'mcp-delta-other','pending-mcp-delta-other'));
  pendingAssert(OAI_DB::count_all()===$mcpCount+1,'MCP rejected a genuinely different payload');
  OAI_DB::update($mcpId,['status'=>'applied']);
  $mcpAfterApply=pendingMcpId(pendingMcp($token,$post,'mcp-delta'));
