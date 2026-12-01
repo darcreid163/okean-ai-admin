@@ -2,6 +2,11 @@
 
 This directory contains current operating documents and dated historical evidence. Dated snapshots remain available for traceability, but only the current release audit and canonical GitHub tracker define the latest Beta status.
 
+## Tariff catalogue policy
+
+- [Active tariff catalogue and historical-record policy](TARIFF-CATALOGUE-POLICY.md) — the only active five-tier catalogue, retired aliases, historical entitlement compatibility and data-preservation rules.
+- `tests/current-tariff-catalogue.php` is executed by Cloud CI to prevent stale active tariff definitions from returning.
+
 ## Current release authority
 
 1. [Consolidated Beta Release Audit — 30 November 2026](RELEASE-AUDIT-2026-11-30.md) — current candidate and branch comparison, live read-only observations, exact-SHA CI evidence, release blockers, acceptance criteria and execution order.
