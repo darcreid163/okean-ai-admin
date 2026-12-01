@@ -16,6 +16,15 @@ function ciRestAliasCreate($title,array $data){
  $request->set_param('data_b64',base64_encode(wp_json_encode($data)));
  return OAI_REST::elementor_create_page($request);
 }
+function ciPairToken(int $userId,array &$options){
+ $token='oai_pair_'.rtrim(strtr(base64_encode(random_bytes(32)),'+/','-_'),'=');
+ $option=OAI_Gateway_Pairing::CREDENTIAL_PREFIX.hash('sha256',$token);
+ ciAssert(add_option($option,array('user_id'=>$userId),'',false),'Cannot create disposable Cloud credential for user '.$userId);
+ $options[]=$option;
+ $reflection=new ReflectionClass('OAI_Gateway_Pairing');$reflection->setStaticPropertyValue('connected',null);
+ ciAssert(OAI_Gateway_Pairing::is_connected(),'Disposable Cloud credential was not recognized');
+ return $token;
+}
 function ciMcpCreate($token,$title,array $data,$requestId=null){
  $_SERVER['HTTP_AUTHORIZATION']='Bearer '.$token;
  // A JSON-RPC id identifies one request for quota replay. Keep it unique
@@ -47,7 +56,9 @@ function ciMcpResult($response){
 wp_set_current_user(1);
 ciAssert(current_user_can('manage_options'),'Disposable administrator required');
 $license=OAI_License::activate_local_owner(1);
-ciAssert(!is_wp_error($license),'Disposable license activation failed');
+ciAssert(!is_wp_error($license),'Disposable feature fixture activation failed');
+$pairOptions=array();
+$pairToken=ciPairToken(1,$pairOptions);
 ciAssert(OAI_Elementor::available()&&current_user_can('edit_pages'),'Elementor/page edit support unavailable');
 ciAssert(class_exists('OAI_Creation_Intent'),'Canonical creation intent contract is not loaded');
 
@@ -82,27 +93,37 @@ ciAssert(ciPages()===$startPages+1&&OAI_DB::count_all()===$startOps+1,'REST alia
 // Entry point 2: MCP with plain aliases and the identical normalized payload.
 $token=OAI_MCP::generate_token(1);
 ciAssert(is_string($token)&&$token!=='','Cannot issue a disposable MCP token');
-$duplicate=ciMcpError(ciMcpCreate($token,$title,$data));
+$duplicate=ciMcpError(ciMcpCreate($pairToken,$title,$data));
 ciAssert((int)($duplicate['data']['status']??0)===409,'MCP duplicate status is not 409: '.substr(wp_json_encode($duplicate),0,300));
 ciAssert(stripos((string)($duplicate['message']??''),'reconciliation')!==false,'MCP duplicate is not a held intent');
 ciAssert(ciPages()===$startPages+1&&OAI_DB::count_all()===$startOps+1,'MCP duplicate created a page or operation');
 
 // A deliberately different payload is a new intent for the same actor.
-$different=ciMcpResult(ciMcpCreate($token,'WP AI Canonical Intent Page Different',$data));
+$different=ciMcpResult(ciMcpCreate($pairToken,'WP AI Canonical Intent Page Different',$data));
 ciAssert(isset($different['id'])&&(int)$different['id']>0,'Different payload was not admitted: '.substr(wp_json_encode($different),0,300));
 ciAssert(ciPages()===$startPages+2&&OAI_DB::count_all()===$startOps+2,'Different payload did not create exactly one page');
+
+// A direct Native token cannot execute billable MCP writes without Cloud.
+$blocked=ciMcpError(ciMcpCreate($token,'WP AI Direct Native Write Blocked',$data));
+ciAssert((int)($blocked['data']['status']??0)===409,'Direct Native MCP write was not blocked');
 
 // Actor is part of the intent identity; the same payload is independent for
 // another authorized owner and must not be blocked by the first owner's claim.
 $other=wp_create_user('creation-intent-other','ci-local-only-password','creation-intent-other@example.invalid');
 ciAssert(!is_wp_error($other),'Cannot provision a second creation actor');
 (new WP_User((int)$other))->set_role('administrator');
-$otherToken=OAI_MCP::generate_token((int)$other);
-ciAssert(is_string($otherToken)&&$otherToken!=='','Cannot issue an alternate-actor MCP token');
+wp_set_current_user((int)$other);
+$otherFixture=OAI_License::activate_local_owner((int)$other);
+ciAssert(!is_wp_error($otherFixture),'Cannot activate second disposable feature fixture');
+$otherToken=ciPairToken((int)$other,$pairOptions);
 $crossActor=ciMcpResult(ciMcpCreate($otherToken,$title,$data));
 ciAssert(isset($crossActor['id'])&&(int)$crossActor['id']>0,'Another actor was blocked by the first owner claim');
 ciAssert(ciPages()===$startPages+3&&OAI_DB::count_all()===$startOps+3,'Actor identity is not part of the intent');
 
 wp_set_current_user(1);
 unset($_SERVER['HTTP_AUTHORIZATION']);
+foreach($pairOptions as $option)delete_option($option);
+delete_option(OAI_Gateway_Pairing::CONNECTED_OPTION);
+$pairReflection=new ReflectionClass('OAI_Gateway_Pairing');$pairReflection->setStaticPropertyValue('connected',null);
+OAI_License::deactivate_local_owner();
 echo 'PASS canonical creation intent: '.CreationIntentChecks::$count." checks, REST/MCP aliases, actor isolation\n";
