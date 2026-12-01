@@ -69,7 +69,7 @@ namespace {
         'Cloud portal must provision the server Free entitlement before checking eligibility');
 
     $wordpress = file_get_contents(__DIR__ . '/../src/WordPress.php');
-    if (!is_string($wordpress)) throw new \\RuntimeException('Cloud WordPress source unavailable');
+    if (!is_string($wordpress)) throw new \RuntimeException('Cloud WordPress source unavailable');
     $provision = strpos($wordpress, 'Settings::account($owner); self::core()->ensureAccount($owner);');
     $permission = strpos($wordpress, 'if (!Settings::eligible($owner))', $provision === false ? 0 : $provision);
     $check($provision !== false && $permission > $provision,
