@@ -121,6 +121,15 @@ check(Settings::policy()['periods']===['free'=>'calendar_day_utc','daily'=>'cale
 check(str_starts_with(Settings::policy()['version'],'tariffs-v5-'),'Quota policy version was not bumped to v5');
 check(!array_key_exists('legacy_plans',Settings::policy()),'Retired monthly catalogue must not ship');
 Settings::account('42');check($snapshot()===$before,'Existing account changed by bridge');
+// A first-time non-admin Cloud account receives the least-privilege marker exactly once.
+$admin=false;
+Settings::account('43');
+check(get_user_meta(43,'wpai_gateway_access',true)==='1','New Cloud account did not receive Gateway access marker');
+Settings::roleChanged(43,'subscriber',['administrator']);
+check(get_user_meta(43,'wpai_gateway_access',true)==='' && get_user_meta(43,'wpai_gateway_access_revoked',true)==='1','Administrator demotion did not revoke Gateway access');
+Settings::account('43');
+check(get_user_meta(43,'wpai_gateway_access',true)==='' && get_user_meta(43,'wpai_gateway_access_revoked',true)==='1','Existing revoked account was silently re-granted Gateway access');
+$admin=true;
 $wpdb->query("UPDATE ".WPAI_Cloud_DB::table('accounts')." SET status='suspended' WHERE wp_user_id=42");
 rejects(fn()=>Settings::account('42'),'core_account_unavailable');
 $wpdb->query("UPDATE ".WPAI_Cloud_DB::table('accounts')." SET status='active' WHERE wp_user_id=42");
