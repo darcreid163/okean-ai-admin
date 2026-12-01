@@ -69,9 +69,9 @@ Update through the WordPress Plugins screen or install a newer official ZIP. Bac
 
 == Frequently Asked Questions ==
 
-= What is the standalone Local Owner quota? =
+= Does Native assign a local tariff before Cloud pairing? =
 
-Before a site is connected to WP AI Admin Cloud, an administrator-approved Local Owner site uses the Native Free plan, limited to 50 billable tool actions per UTC calendar day. Service helpers designated as zero-unit by the quota policy are not deducted. After a valid Cloud connection, the Cloud account plan and signed server quota are authoritative.
+No. Native has no standalone tariff catalogue, Local Owner licence or local quota fallback. Until a fresh signed entitlement is received from WP AI Admin Cloud, the plan and quota are shown as unknown and billable MCP/Agent actions are blocked. The Cloud Gateway is the sole authority for plan, quota and usage.
 
 
 = Can an AI assistant change my live site without review? =
