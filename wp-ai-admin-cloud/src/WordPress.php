@@ -278,13 +278,15 @@ final class WordPress {
         catch (\Throwable $e) { error_log('WP AI Admin Cloud: '.get_class($e).': '.$e->getMessage()); return self::response(['error'=>'cloud_service_unavailable'],503); }
     }
     public static function provisioningPermission(): bool|\WP_Error {
-        // WordPress validates application passwords or cookie+REST nonce. Cloud bearer tokens never authorize provisioning.
+        // Reject insecure provisioning before creating a Cloud account or issuing
+        // its first-time Gateway marker. WordPress validates credentials; Cloud bearer
+        // tokens never authorize provisioning.
         if (!is_user_logged_in()) return new \WP_Error('cloud_auth_required','WordPress authentication required',['status'=>401]);
+        if (!is_ssl()) return new \WP_Error('cloud_https_required','HTTPS required',['status'=>403]);
         $owner=(string)get_current_user_id();
         try { Settings::account($owner); self::core()->ensureAccount($owner); }
         catch (\Throwable $e) { return new \WP_Error('cloud_auth_required','WordPress account could not be provisioned',['status'=>401]); }
         if (!Settings::eligible($owner)) return new \WP_Error('cloud_auth_required','WordPress authentication required',['status'=>401]);
-        if (!is_ssl()) return new \WP_Error('cloud_https_required','HTTPS required',['status'=>403]);
         return true;
     }
     private static function requireProvisioning(): void {
