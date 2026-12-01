@@ -51,7 +51,7 @@ try{
  ctpOk(is_array($claim)&&!empty($claim['payload_fingerprint']),'REST claim record is missing its payload fingerprint');
  $titleCount=ctpTitleCount('Transport parity post');
  ctpOk($titleCount===1,'REST created an unexpected number of posts');
- $body=ctpMcp($token,'wordpress_create_draft',['title'=>'Transport parity post','content'=>'transport body','post_type'=>'post','final_status'=>'draft','idempotency_key'=>$key],'transport-rest-retry');
+ $body=ctpMcp($pairToken,'wordpress_create_draft',['title'=>'Transport parity post','content'=>'transport body','post_type'=>'post','final_status'=>'draft','idempotency_key'=>$key],'transport-rest-retry');
  $error=ctpError($body,409,'MCP retry of a REST post creation claim');
  ctpOk(array_keys($error['data'])===['status'],'MCP 409 disclosed claim/operation evidence');
  ctpOk(OAI_DB::count_all()===$opsAfterRest,'MCP retry created a second operation');
@@ -78,7 +78,7 @@ try{
   CreationTransportFixture::$ops[]=(int)$page['id'];
   $opsAfterPage=OAI_DB::count_all();
   $pageClaims=ctpClaimCount('elementor_page');
-  $pageError=ctpError(ctpMcp($token,'elementor_create_draft',['title'=>'Transport Elementor parity','idempotency_key'=>$eKey,'data'=>[['id'=>'a1b2c3d','elType'=>'container','settings'=>[],'elements'=>[]]]],'transport-elementor-retry'),409,'MCP retry of a REST Elementor page claim');
+  $pageError=ctpError(ctpMcp($pairToken,'elementor_create_draft',['title'=>'Transport Elementor parity','idempotency_key'=>$eKey,'data'=>[['id'=>'a1b2c3d','elType'=>'container','settings'=>[],'elements'=>[]]]],'transport-elementor-retry'),409,'MCP retry of a REST Elementor page claim');
   ctpOk(stripos((string)$pageError['message'],'reconciliation')!==false,'Elementor retry did not surface the pending claim');
   ctpOk(OAI_DB::count_all()===$opsAfterPage,'Elementor retry created a second operation');
   ctpOk(ctpClaimCount('elementor_page')===$pageClaims,'Elementor retry created a second claim');
