@@ -42,8 +42,19 @@ if ! wp_test plugin get elementor >/dev/null 2>&1; then install_ci_plugin elemen
 if ! wp_test plugin get woocommerce >/dev/null 2>&1; then install_ci_plugin woocommerce "${WOO_TEST_VERSION:-latest}"; else wp_test plugin is-active woocommerce || wp_test plugin activate woocommerce; fi
 mkdir -p "$WORK/site/wp-content/plugins/okean-ai-admin"
 cp -R okean-ai-admin.php includes starter-themes README.txt "$WORK/site/wp-content/plugins/okean-ai-admin/"
-wp_test plugin activate okean-ai-admin
-wp_test eval '$plugins=(array)get_option("active_plugins",array()); $state=array("active_plugins"=>$plugins,"elementor_version"=>defined("ELEMENTOR_VERSION")?ELEMENTOR_VERSION:null,"elementor_plugin_class"=>class_exists("Elementor\\Plugin"),"woocommerce_simple_class"=>class_exists("WC_Product_Simple"),"woocommerce_variable_class"=>class_exists("WC_Product_Variable")); echo "Native smoke dependency bootstrap: ".wp_json_encode($state,JSON_UNESCAPED_SLASHES)."\\n";'
+if ! wp_test plugin activate okean-ai-admin --debug >"$WORK/native-activation.log" 2>&1; then
+  cat "$WORK/native-activation.log" >&2
+  wp_test plugin list >&2 || true
+  [[ ! -f "$WORK/site/wp-content/debug.log" ]] || tail -n 120 "$WORK/site/wp-content/debug.log" >&2
+  exit 1
+fi
+cat "$WORK/native-activation.log"
+if ! wp_test plugin is-active okean-ai-admin; then
+  echo "Native plugin did not remain active after activation" >&2
+  wp_test plugin list >&2 || true
+  exit 1
+fi
+wp_test eval 'if (!defined("OAI_DB_VERSION") || OAI_DB_VERSION < 25 || !class_exists("OAI_Quota")) { throw new RuntimeException("Current Native bootstrap/schema 25 did not load"); } $plugins=(array)get_option("active_plugins",array()); $state=array("db_version"=>OAI_DB_VERSION,"active_plugins"=>$plugins,"elementor_version"=>defined("ELEMENTOR_VERSION")?ELEMENTOR_VERSION:null,"elementor_plugin_class"=>class_exists("Elementor\\Plugin"),"woocommerce_simple_class"=>class_exists("WC_Product_Simple"),"woocommerce_variable_class"=>class_exists("WC_Product_Variable")); echo "Native smoke dependency bootstrap: ".wp_json_encode($state,JSON_UNESCAPED_SLASHES)."\\n";'
 # Local Owner is only a local installation capability; it must not create a tariff or quota.
 OAI_DISPOSABLE_WP_TEST=1 wp_test eval-file "$GITHUB_WORKSPACE/tests/wordpress-local-owner-quota.php"
 # Run the complete live Native self-test against the freshly installed current schema.
