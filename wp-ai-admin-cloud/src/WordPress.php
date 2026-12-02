@@ -53,7 +53,7 @@ final class WordPress {
             // Grant the ordinary-user access marker only after the server licence
             // exists. grantGatewayAccess preserves an explicit revocation marker.
             Settings::grantGatewayAccess($owner);
-        } catch (\\Throwable $e) {
+        } catch (\Throwable $e) {
             // Never interrupt WordPress registration if Cloud is temporarily down.
             // The first authenticated service request retries provisioning.
             error_log('WP AI Admin FREE provisioning deferred: '.get_class($e));
