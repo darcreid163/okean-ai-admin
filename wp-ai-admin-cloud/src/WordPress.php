@@ -282,29 +282,29 @@ final class WordPress {
             $owner=(string)$userId;
             Settings::account($owner);
             self::core()->ensureAccount($owner);
-        } catch (\\Throwable $e) {
+        } catch (\Throwable $e) {
             // Registration must not fail because the optional Cloud service is unavailable.
             // The same idempotent provisioning runs again before the user's first API access.
             error_log('[WP AI Admin Cloud] free_registration_provision_failed type='.get_class($e));
         }
     }
 
-    public static function provisioningPermission(): bool|\\WP_Error {
+    public static function provisioningPermission(): bool|\WP_Error {
         // WordPress validates application passwords or cookie+REST nonce. Cloud bearer tokens never authorize provisioning.
-        if (!is_user_logged_in()) return new \\WP_Error('cloud_auth_required','WordPress authentication required',['status'=>401]);
-        if (!is_ssl()) return new \\WP_Error('cloud_https_required','HTTPS required',['status'=>403]);
+        if (!is_user_logged_in()) return new \WP_Error('cloud_auth_required','WordPress authentication required',['status'=>401]);
+        if (!is_ssl()) return new \WP_Error('cloud_https_required','HTTPS required',['status'=>403]);
         $owner=(string)get_current_user_id();
         try {
             // Provision before checking the entitlement: new subscribers must
             // not be blocked by the very Free licence this request needs to create.
             Settings::account($owner);
             self::core()->ensureAccount($owner);
-            if (!Settings::eligible($owner)) return new \\WP_Error('cloud_entitlement_required','An active server entitlement is required',['status'=>403]);
+            if (!Settings::eligible($owner)) return new \WP_Error('cloud_entitlement_required','An active server entitlement is required',['status'=>403]);
         } catch (Fault $e) {
-            return new \\WP_Error($e->reason,'Cloud account provisioning failed',['status'=>$e->status]);
-        } catch (\\Throwable $e) {
+            return new \WP_Error($e->reason,'Cloud account provisioning failed',['status'=>$e->status]);
+        } catch (\Throwable $e) {
             error_log('[WP AI Admin Cloud] free_access_provision_failed type='.get_class($e));
-            return new \\WP_Error('cloud_provisioning_unavailable','Cloud account provisioning is temporarily unavailable',['status'=>503]);
+            return new \WP_Error('cloud_provisioning_unavailable','Cloud account provisioning is temporarily unavailable',['status'=>503]);
         }
         return true;
     }
