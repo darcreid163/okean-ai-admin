@@ -21,8 +21,8 @@ final class Settings {
     public static function eligible(string $owner): bool {
         $user=get_user_by('id',(int)$owner);
         if(!$user||!user_can($user,'read'))return false;
-        // Backfill the access marker for existing ordinary users on their first
-        // authenticated request. Explicit revocation remains non-overridable.
+        // Backfill the access marker for every registered WordPress user on
+        // their first authenticated request. Entitlement validity is enforced below.
         self::grantGatewayAccess($owner);
         if(get_user_meta((int)$owner,self::ACCESS_META,true)!=='1')return false;
 
@@ -153,9 +153,8 @@ final class Settings {
             $row=$wpdb->get_row($wpdb->prepare("SELECT id,status FROM $table WHERE wp_user_id=%d",(int)$owner),ARRAY_A);
         }
         if (!$row || $row['status']!=='active') throw new Fault('core_account_unavailable',403);
-        // All ordinary registered users are admitted to the Free baseline.
-        // A prior explicit revocation (for example, administrator demotion)
-        // is preserved and cannot be undone by automatic provisioning.
+        // Every registered user is admitted to the Free baseline. WordPress
+        // role changes do not revoke service access; account/license status does.
         self::grantGatewayAccess($owner);
     }
 }
