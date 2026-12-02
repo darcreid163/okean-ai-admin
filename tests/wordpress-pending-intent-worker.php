@@ -4,7 +4,7 @@ wp_set_current_user(1);
 if(getenv('OAI_PENDING_MCP_TOKEN')){
  $body=['jsonrpc'=>'2.0','id'=>'pending-worker','method'=>'tools/call','params'=>['name'=>'content.patch','arguments'=>['post_id'=>(int)getenv('OAI_PENDING_POST'),'field'=>'post_content','old_content'=>'alpha','new_content'=>'concurrent']]];
  $request=new WP_REST_Request('POST','/okean-ai/mcp');$request->set_header('content-type','application/json');$request->set_body(wp_json_encode($body));$_SERVER['HTTP_AUTHORIZATION']='Bearer '.getenv('OAI_PENDING_MCP_TOKEN');
- $data=OAI_MCP::handle($request)->get_data();
+ $response=OAI_Quota::without_local_metering(function()use($request){return OAI_MCP::handle($request);});$data=$response->get_data();
  if(isset($data['error'])){$status=absint($data['error']['data']['status']??0);echo wp_json_encode($status===409?['error'=>'oai_duplicate_pending']:['error'=>'rpc_error','status'=>$status,'message'=>(string)($data['error']['message']??'')]);exit;}
  $payload=json_decode((string)($data['result']['content'][0]['text']??''),true);
  if(is_array($payload)&&!empty($payload['_oai_quota_replay'])){echo wp_json_encode(['replay'=>true,'state'=>(string)($payload['state']??'')]);exit;}
