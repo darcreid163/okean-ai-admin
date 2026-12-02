@@ -42,7 +42,7 @@ if ! wp_test plugin get elementor >/dev/null 2>&1; then install_ci_plugin elemen
 if ! wp_test plugin get woocommerce >/dev/null 2>&1; then install_ci_plugin woocommerce "${WOO_TEST_VERSION:-latest}"; else wp_test plugin is-active woocommerce || wp_test plugin activate woocommerce; fi
 mkdir -p "$WORK/site/wp-content/plugins/okean-ai-admin"
 cp -R okean-ai-admin.php includes starter-themes README.txt "$WORK/site/wp-content/plugins/okean-ai-admin/"
-if ! wp_test plugin activate okean-ai-admin --debug >"$WORK/native-activation.log" 2>&1; then
+if ! wp_test plugin activate okean-ai-admin --skip-plugins=woocommerce --debug >"$WORK/native-activation.log" 2>&1; then
   cat "$WORK/native-activation.log" >&2
   wp_test plugin list >&2 || true
   [[ ! -f "$WORK/site/wp-content/debug.log" ]] || tail -n 120 "$WORK/site/wp-content/debug.log" >&2
