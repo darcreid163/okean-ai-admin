@@ -11,7 +11,7 @@ function pendingMcp($token,$post,$new='beta',$requestId='pending-mcp'){$body=['j
 function pendingMcpFailure($body,$why){pendingAssert(is_array($body)&&empty($body['result'])&&isset($body['error']),'MCP error expected: '.$why);pendingAssert(($body['error']['code']??0)===-32000,'MCP duplicate error code');pendingAssert(($body['error']['data']['status']??0)===409,'MCP duplicate status');pendingAssert(array_keys($body['error']['data'])===['status'],'MCP duplicate disclosed existing operation evidence');return $body['error'];}
 function pendingMcpId($body){global $wpdb;pendingAssert(is_array($body)&&empty($body['error'])&&isset($body['result']['content'][0]['text']),'MCP success expected');$raw=(string)$body['result']['content'][0]['text'];$payload=json_decode($raw,true);pendingAssert(is_array($payload),'MCP success payload is not JSON: '.substr($raw,0,500));$id=absint($payload['id']??0);if(!$id&&!empty($payload['operation_id'])){$id=absint($wpdb->get_var($wpdb->prepare('SELECT id FROM '.OAI_DB::table().' WHERE operation_id=%s',(string)$payload['operation_id'])));}pendingAssert($id>0,'MCP success payload has no resolvable operation identifier; keys: '.implode(',',array_keys($payload)));PendingFixture::$ids[]=$id;return $id;}function pendingMcpReplay($body){pendingAssert(is_array($body)&&empty($body['error'])&&isset($body['result']['content'][0]['text']),'MCP replay response expected');$payload=json_decode((string)$body['result']['content'][0]['text'],true);pendingAssert(is_array($payload)&&!empty($payload['_oai_quota_replay']),'MCP exact retry did not return quota replay metadata');pendingAssert(($payload['state']??'')==='succeeded'&&($payload['charged_units']??-1)===0,'MCP exact retry replay state/charge mismatch');pendingAssert(array_key_exists('original_output_retained',$payload)&&$payload['original_output_retained']===false,'MCP replay unexpectedly retained original output');return $payload;}
 function pendingRow($target,$after,$meta='{}'){return ['operation_id'=>OAI_Operations::new_id('TEST'),'status'=>'pending','type'=>'option_update','target'=>$target,'before_data'=>'{"old":true}','after_data'=>$after,'meta_data'=>$meta,'risk'=>'high','phase'=>'awaiting_approval','created_at'=>current_time('mysql',true),'expires_at'=>gmdate('Y-m-d H:i:s',time()+3600)];}
-wp_set_current_user(1);global $wpdb;$post=0;$racePost=0;$actor=0;$workers=[];$mcpWorkers=[];$lock='';$other=null;$licensePrior=null;$licenseActivated=false;
+wp_set_current_user(1);global $wpdb;$post=0;$racePost=0;$actor=0;$workers=[];$mcpWorkers=[];$lock='';$other=null;$licensePrior=null;$licenseActivated=false;$pairOption=null;
 try{
  $post=wp_insert_post(['post_title'=>'Disposable pending intent','post_type'=>'page','post_status'=>'draft','post_content'=>'alpha'],true);if(is_wp_error($post))throw new RuntimeException('Cannot create post');
  $id=pendingOk(pendingPatch($post));$row=OAI_DB::get($id);$count=OAI_DB::count_all();
@@ -23,7 +23,10 @@ try{
  // MCP content.patch uses the same canonical identity and atomic guard as REST.
  $licensePrior=get_option('oai_license',null);
  $license=OAI_License::activate_local_owner(1);pendingAssert(!is_wp_error($license)&&!empty($license['active']),'Cannot activate a disposable Local Owner License');$licenseActivated=true;
- $token=OAI_MCP::generate_token(1);
+ // Use a disposable paired Gateway credential. Local Owner is not a quota.
+ $token='oai_pair_'.rtrim(strtr(base64_encode(random_bytes(32)),'+/','-_'),'=');
+ $pairOption=OAI_Gateway_Pairing::CREDENTIAL_PREFIX.hash('sha256',$token);
+ pendingAssert(add_option($pairOption,['user_id'=>1,'account_id'=>'pending-intent-fixture','account_label'=>'Disposable pending-intent fixture','site_url'=>untrailingslashit(home_url('/')),'created_at'=>time()],'',false),'Cannot create paired MCP fixture credential');
  $error=pendingMcpFailure(pendingMcp($token,$post),'MCP duplicate of a REST pending intent was accepted');
  pendingAssert(OAI_DB::count_all()===$count,'MCP duplicate changed the operation count');
  pendingAssert(OAI_DB::get($id)===$row,'MCP duplicate changed the stored row');
@@ -35,9 +38,10 @@ try{
  pendingAssert(OAI_DB::count_all()===$count+1,'MCP first intent did not create exactly one row');
  pendingAssert(get_post_field('post_content',$post)==='alpha','MCP first intent wrote live content');
  $mcpCount=OAI_DB::count_all();
- $mcpReplay=pendingMcpReplay(pendingMcp($token,$post,'mcp-delta','pending-mcp-delta'));
- pendingAssert($mcpReplay['state']==='succeeded','Exact MCP retry did not confirm the original successful outcome');
- pendingAssert(OAI_DB::count_all()===$mcpCount,'Exact MCP retry created another operation');
+ // Native does not emulate Gateway quota replay. A duplicate reaches the
+ // canonical pending-intent guard and must be rejected without a new row.
+ pendingMcpFailure(pendingMcp($token,$post,'mcp-delta','pending-mcp-delta'),'Repeated paired request was not rejected by the intent guard');
+ pendingAssert(OAI_DB::count_all()===$mcpCount,'Repeated paired request created another operation');
  pendingMcpId(pendingMcp($token,$post,'mcp-delta-other','pending-mcp-delta-other'));
  pendingAssert(OAI_DB::count_all()===$mcpCount+1,'MCP rejected a genuinely different payload');
  OAI_DB::update($mcpId,['status'=>'applied']);
@@ -91,7 +95,7 @@ try{
  $wins=0;$replays=0;$errors=0;
  foreach($mcpWorkers as [$process,$pipes]){$text=stream_get_contents($pipes[1]);$stderr=stream_get_contents($pipes[2]);fclose($pipes[1]);fclose($pipes[2]);$exit=proc_close($process);$out=json_decode($text,true);pendingAssert($exit===0&&is_array($out),'MCP worker failed: '.$stderr);if(isset($out['id'])){$wins++;PendingFixture::$ids[]=(int)$out['id'];}elseif(!empty($out['replay'])&&($out['state']??'')==='succeeded')$replays++;elseif(isset($out['error']))$errors++;else pendingAssert(false,'MCP worker returned neither operation nor successful replay');}
  $mcpWorkers=[];putenv('OAI_PENDING_MCP_TOKEN');
- pendingAssert($wins===1&&$replays===5&&$errors===0,'Concurrent MCP requests did not produce one execution and five safe quota replays');
+ pendingAssert($wins===1&&$errors===5&&$replays===0,'Concurrent paired MCP requests did not produce one operation and five safe duplicate rejections');
  pendingAssert(OAI_DB::count_all()===$raceBefore+1,'MCP race changed the operation count by more than one');
  pendingAssert(get_post_field('post_content',$racePost)==='alpha','Concurrent MCP planning wrote live content');
  pendingAssert(get_post_field('post_content',$post)==='alpha','Concurrent planning wrote live content');
@@ -99,7 +103,7 @@ try{
 }finally{
  foreach($workers as [$process,$pipes]){foreach($pipes as $pipe)if(is_resource($pipe))fclose($pipe);if(is_resource($process)){proc_terminate($process);proc_close($process);}}
  foreach($mcpWorkers as [$process,$pipes]){foreach($pipes as $pipe)if(is_resource($pipe))fclose($pipe);if(is_resource($process)){proc_terminate($process);proc_close($process);}}
- putenv('OAI_PENDING_POST');putenv('OAI_PENDING_MCP_TOKEN');wp_set_current_user(1);delete_option('oai_mcp_token_hash');delete_option('oai_mcp_token_user_id');
+ putenv('OAI_PENDING_POST');putenv('OAI_PENDING_MCP_TOKEN');wp_set_current_user(1);if($pairOption!==null)delete_option($pairOption);delete_option('oai_mcp_token_hash');delete_option('oai_mcp_token_user_id');
  if($licenseActivated){if($licensePrior===null)delete_option('oai_license');else OAI_License::set_local_license((array)$licensePrior);}
  foreach(PendingFixture::$ids as $id){$wpdb->delete(OAI_DB::audit_table(),['operation_db_id'=>$id]);$wpdb->delete(OAI_DB::table(),['id'=>$id]);}
  if($racePost&&!is_wp_error($racePost))wp_delete_post($racePost,true);
