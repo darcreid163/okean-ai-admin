@@ -69,12 +69,11 @@ namespace {
     $wpdb->row = null;
     $canManageOptions = true;
     $check(!\WPAICloudGateway\Settings::eligible('42'), 'Administrator role alone must not grant an unlicensed paid or Free entitlement');
-    $gatewayAccess='1'; $gatewayAccessRevoked=null;
-    \WPAICloudGateway\Settings::roleChanged(42,'subscriber',['administrator']);
-    $check(!\WPAICloudGateway\Settings::eligible('42'), 'Administrator demotion must revoke the Gateway access marker');
-    \WPAICloudGateway\Settings::grantGatewayAccess('42');
-    $check(!\WPAICloudGateway\Settings::eligible('42'), 'Automatic Free provisioning must not reverse an explicit role revocation');
-    $gatewayAccess='1'; $gatewayAccessRevoked=null;
+    // WordPress role changes are not service revocations: registered subscribers
+    // retain access while their server-issued FREE licence remains active.
+    $wpdb->row = ['plan'=>'free','status'=>'active','starts_at'=>$now-60,'expires_at'=>null];
+    \\WPAICloudGateway\\Settings::grantGatewayAccess('42');
+    $check(\\WPAICloudGateway\\Settings::eligible('42'), 'A registered subscriber must retain FREE access regardless of WordPress role');
 
     $surface = file_get_contents(__DIR__ . '/../src/Surface.php');
     if (!is_string($surface)) throw new \RuntimeException('Cloud Surface source unavailable');
@@ -106,9 +105,9 @@ CODE;
     $registrationGrant = strpos($wordpress, 'Settings::grantGatewayAccess($owner);', $registrationEnsure === false ? 0 : $registrationEnsure);
     $check($registrationMethod !== false && $registrationEnsure > $registrationMethod && $registrationGrant > $registrationEnsure,
         'Registration must create the Free licence and grant access immediately, respecting explicit revocation');
-    $check(strpos($wordpress, "add_action('set_user_role',[Settings::class,'roleChanged']") !== false
-        && strpos($wordpress, "add_action('remove_user_role',[Settings::class,'roleRemoved']") !== false,
-        'Administrator demotion/removal must revoke previously granted Gateway access');
+    $check(strpos($wordpress, "add_action('set_user_role',[Settings::class,'roleChanged']") === false
+        && strpos($wordpress, "add_action('remove_user_role',[Settings::class,'roleRemoved']") === false,
+        'WordPress role changes must not revoke registered-user Gateway entitlement');
     $permission = strpos($wordpress, 'public static function provisioningPermission():');
     $provision = strpos($wordpress, 'self::core()->ensureAccount($owner);', $permission === false ? 0 : $permission);
     $eligible = strpos($wordpress, 'Settings::eligible($owner)', $permission === false ? 0 : $permission);
