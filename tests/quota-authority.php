@@ -1,10 +1,10 @@
 <?php
 /**
- * Regression tests for standalone Local Owner quota authority.
+ * Regression tests for server-only quota authority.
  *
- * A valid unpaired Local Owner licence is the Free plan: it grants the normal
- * Free feature set but must always be metered at 50 actions per UTC day.
- * Pairing must never restore the historical unlimited engineering bypass.
+ * An unpaired installation has no quota authority, even with a valid Local Owner
+ * record or stale local plan option. Only a verified Cloud projection supplies
+ * a tariff and quota. Pairing loss must fail closed.
  *
  * Run: php tests/quota-authority.php
  */
@@ -66,14 +66,11 @@ $reset();
 check(!OAI_Gateway_Pairing::is_connected(), 'standalone site is not marked as paired');
 check(!OAI_Quota::is_engineering_access(), 'standalone Local Owner is never exempt from quota metering');
 $GLOBALS['test_options']['oai_plan'] = 'businesspro';
-check(OAI_Quota::current_plan() === 'free', 'unpaired Local Owner is pinned to Free even if a stale paid local plan exists');
+check(OAI_Quota::current_plan() === 'unknown', 'unpaired Local Owner and stale paid local option cannot grant any tariff');
 $status = OAI_Quota::status();
-check($status['plan'] === 'free' && $status['label'] === 'Free', 'Local Owner dashboard status is Free');
-check($status['limit'] === 50 && $status['remaining'] === 50, 'Local Owner receives exactly 50 Free actions per day');
-check(OAI_License::user_status()['plan']==='free', 'unpaired user-facing license status remains Free');
-check($status['period'] === 'day', 'Local Owner Free quota resets daily');
-check($status['period_key'] === gmdate('Y-m-d'), 'standalone daily quota period uses UTC calendar day');
-check(OAI_Quota::plans()['businesspro']['limit'] === 10000, 'Native fallback catalogue includes the approved PRO++ quota');
+check($status['plan'] === 'unknown' && $status['label'] === 'Тариф не подтверждён сервером', 'unpaired dashboard does not invent a local tariff');
+check($status['limit'] === null && $status['remaining'] === null && empty($status['available']), 'unpaired installation has no local quota or billable balance');
+check(OAI_License::user_status()['plan']==='unknown', 'unpaired user-facing status never labels Local Owner as Free');
 
 $GLOBALS['test_options']['oai_pair_credential_' . str_repeat('a', 64)] = array('user_id' => 7);
 $reset();
@@ -94,7 +91,8 @@ unset($GLOBALS['test_options']['oai_pair_credential_' . str_repeat('a', 64)]);
 $reset();
 check(!OAI_Gateway_Pairing::is_connected(), 'site without credentials is not marked as paired');
 check(!OAI_Quota::is_engineering_access(), 'removing Cloud pairing never restores unlimited Local Owner access');
-check(OAI_Quota::current_plan() === 'free', 'unpaired Local Owner remains on Free after Cloud disconnect');
-check(OAI_License::user_status()['plan']==='free', 'user-facing license status returns to Free after Cloud disconnect');
+check(OAI_Quota::current_plan() === 'unknown', 'Cloud disconnect removes tariff authority instead of restoring local Free');
+check(OAI_Quota::status()['limit']===null && empty(OAI_Quota::status()['available']), 'Cloud disconnect fails closed for quota reads');
+check(OAI_License::user_status()['plan']==='unknown', 'user-facing license status remains unknown after Cloud disconnect');
 
 echo "All quota authority regression tests passed.\n";
