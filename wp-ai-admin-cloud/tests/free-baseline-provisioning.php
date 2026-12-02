@@ -119,8 +119,8 @@ CODE;
     $check(strpos($wordpress, 'Settings::account($id);self::core()->ensureAccount($id);return Settings::eligible($id);') !== false,
         'OAuth token exchange must provision the server entitlement before the access check');
     $authHeader = strpos($wordpress, 'public static function authenticateHeader(string $auth)');
-    $authEnsure = strpos($wordpress, 'self::core()->ensureAccount($actor[\\'owner\\']);', $authHeader === false ? 0 : $authHeader);
-    $authEligible = strpos($wordpress, 'Settings::eligible($actor[\\'owner\\'])', $authEnsure === false ? 0 : $authEnsure);
+    $authEnsure = strpos($wordpress, 'self::core()->ensureAccount($actor[\'owner\']);', $authHeader === false ? 0 : $authHeader);
+    $authEligible = strpos($wordpress, 'Settings::eligible($actor[\'owner\'])', $authEnsure === false ? 0 : $authEnsure);
     $check($authHeader !== false && $authEnsure > $authHeader && $authEligible > $authEnsure,
         'MCP bearer authorization must synchronize Free fallback before checking entitlement');
 
