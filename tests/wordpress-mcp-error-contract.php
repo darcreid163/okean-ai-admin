@@ -20,8 +20,10 @@ function meText(array $body){return json_decode((string)($body['result']['conten
 wp_set_current_user(1);
 $license=OAI_License::activate_local_owner(1);
 meAssert(!is_wp_error($license),'Disposable license activation failed');
-$token=OAI_MCP::generate_token(1);
-meAssert(is_string($token)&&$token!=='','Cannot issue a disposable MCP token');
+// Real metered tool calls must use the same paired Gateway identity as production.
+$token='oai_pair_'.rtrim(strtr(base64_encode(random_bytes(32)),'+/','-_'),'=');
+$pairOption=OAI_Gateway_Pairing::CREDENTIAL_PREFIX.hash('sha256',$token);
+meAssert(add_option($pairOption,array('user_id'=>1,'account_id'=>'mcp-error-contract-fixture','account_label'=>'MCP error contract fixture','site_url'=>untrailingslashit(home_url('/')),'created_at'=>time()),'',false),'Cannot create synthetic paired Gateway credential');
 
 // Successful business result: no isError flag.
 $ok=meBody(OAI_MCP::tool_result('ok',['ok'=>true,'id'=>7,'status'=>'publish']));
@@ -79,5 +81,6 @@ $realFail=meBody(meCall($token,'wp_read_post',['post_id'=>99999999]));
 meAssert(isset($realFail['error'])&&!isset($realFail['result']),'Real missing post was not a JSON-RPC error');
 
 unset($_SERVER['HTTP_AUTHORIZATION']);
+delete_option($pairOption);
 wp_set_current_user(1);
 echo 'PASS '.$mcp_error_checks." real WordPress MCP error-contract assertions\n";
