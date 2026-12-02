@@ -395,7 +395,17 @@ final class WordPress {
             if(!Settings::eligible($target)) throw new Fault('target_account_ineligible',409);
             return self::core()->reactivateAccount((string)get_current_user_id(),$target,time());
         });
-        $admin('/accounts/(?P<owner>[0-9]+)/plan',function($r) { $p=self::body($r); if (!is_string($p['plan']??null)) throw new Fault('plan_required'); self::owner(); self::core()->setPlan((string)get_current_user_id(),$r['owner'],$p['plan'],time()); return ['updated'=>true]; });
+        $admin('/accounts/(?P<owner>[0-9]+)/plan',function($r) {
+            $p=self::body($r);
+            if (!is_string($p['plan']??null)) throw new Fault('plan_required');
+            // Direct plan mutation is retained only for the zero-cost baseline.
+            // Every paid plan must pass through the server licence registry:
+            // verified Robokassa settlement or administrator-only key issuance.
+            if ($p['plan']!=='free') throw new Fault('paid_plan_requires_license_issue',403);
+            self::owner();
+            self::core()->setPlan((string)get_current_user_id(),$r['owner'],'free',time());
+            return ['updated'=>true,'plan'=>'free'];
+        });
         $admin('/licenses',function($r) {
             $p=self::body($r);
             if(!is_string($p['plan']??null)||$p['plan']==='') throw new Fault('plan_required');
