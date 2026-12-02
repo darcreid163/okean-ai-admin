@@ -189,14 +189,11 @@ if($phase==='seed') {
         $freeUsage=$core->usage($freeOwner,time());
         cloudUpgradeAssert($freeUsage['plan']==='free' && $freeUsage['limit']===50 && $freeUsage['period_kind']===QuotaPolicy::DAY,'New registration did not receive the 50/day FREE quota');
         cloudUpgradeAssert(Settings::eligible($freeOwner),'New registration is not eligible for full service access');
-        if ($phase==='upgraded') {
-            // Carry the legitimate registration fixture through the paired
-            // backup/restore assertions that follow this first upgrade phase.
-            $state['rows']=cloudUpgradeRows($store);
-            $state['options']=cloudUpgradeOptions();
-            $state['tables']=$wpdb->get_col('SHOW TABLES');
-            cloudUpgradeAssert(file_put_contents($snapshot,Security::canonical($state))!==false,'Cannot persist FREE registration fixture snapshot');
-        }
+        // Keep the original pre-upgrade snapshot immutable. The restore phase
+        // imports before.sql (the historical 0.3.11 database), so comparing it
+        // against post-upgrade FREE rows would falsely report data loss. The
+        // current upgraded database is independently checked above and again
+        // by the repeat/upgraded-again phases.
     }
     $actualTables=$wpdb->get_col('SHOW TABLES');
     $expectedTables=$state['tables'];
