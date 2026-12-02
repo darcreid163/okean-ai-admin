@@ -31,30 +31,35 @@ final class Settings {
         $accounts=$wpdb->prefix.'wpai_gateway_accounts';
         $licenses=$wpdb->prefix.'wpai_gateway_licenses';
         $audit=$wpdb->prefix.'wpai_gateway_audit';
-        $sql="SELECT a.plan AS account_plan,a.quota_scheme AS account_scheme,
-                l.plan,l.status,l.starts_at,l.expires_at,
-                EXISTS(SELECT 1 FROM `{$audit}` au WHERE au.owner=a.owner AND au.event='quota_scheme_retired') AS legacy_migrated
-            FROM `{$accounts}` a
-            LEFT JOIN `{$licenses}` l ON l.id=a.license_id
-            WHERE a.owner=%s AND a.disabled=0
-            LIMIT 1";
         try {
-            $row=$wpdb->get_row($wpdb->prepare($sql,$owner),ARRAY_A);
+            $accountSql="SELECT a.plan AS account_plan,a.quota_scheme AS account_scheme,
+                    EXISTS(SELECT 1 FROM `{$audit}` au WHERE au.owner=a.owner AND au.event='quota_scheme_retired') AS legacy_migrated
+                FROM `{$accounts}` a
+                WHERE a.owner=%s AND a.disabled=0
+                LIMIT 1";
+            $account=$wpdb->get_row($wpdb->prepare($accountSql,$owner),ARRAY_A);
+            if (!is_array($account)) return false;
+
+            // Owner-approved legacy quota cutovers are grandfathered server-side:
+            // the audit event is written only after the migration validates and
+            // transfers a historical account. This is not a new paid-plan grant.
+            if ((int)($account['legacy_migrated']??0)===1
+                && is_string($account['account_plan']??null) && $account['account_plan']!=='') return true;
+
+            $licenseSql="SELECT l.plan,l.status,l.starts_at,l.expires_at
+                FROM `{$accounts}` a
+                INNER JOIN `{$licenses}` l ON l.id=a.license_id
+                WHERE a.owner=%s AND a.disabled=0
+                LIMIT 1";
+            $row=$wpdb->get_row($wpdb->prepare($licenseSql,$owner),ARRAY_A);
         } catch (\Throwable $e) {
             // Missing/inaccessible Cloud licence tables must never grant access.
             return false;
         }
-        if (!is_array($row)) return false;
+        if (!is_array($row) || ($row['status']??'')!==Licenses::ACTIVE || !is_string($row['plan']??null) || $row['plan']==='') return false;
         $now=time();
-        if (($row['status']??'')===Licenses::ACTIVE && is_string($row['plan']??null) && $row['plan']!==''
-            && (int)($row['starts_at']??0)<=$now
-            && ($row['expires_at']===null || (int)$row['expires_at']>$now)) return true;
-
-        // Owner-approved legacy quota cutovers are grandfathered server-side:
-        // the audit event is written only after the migration validates and
-        // transfers a historical account. This is not a new paid-plan grant.
-        return (int)($row['legacy_migrated']??0)===1
-            && is_string($row['account_plan']??null) && $row['account_plan']!=='';
+        return (int)($row['starts_at']??0)<=$now
+            && ($row['expires_at']===null || (int)$row['expires_at']>$now);
     }
     public static function grantGatewayAccess(string $owner): void {
         $user=get_user_by('id',(int)$owner);
