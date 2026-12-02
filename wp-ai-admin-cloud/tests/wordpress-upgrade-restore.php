@@ -277,7 +277,17 @@ if (method_exists($store,'ensureSseQueueSchema')) {
 cloudUpgradeAssert(hash_equals($state['keys_sha256'],hash('sha256',$keys['vault'].$keys['signing'])) && Settings::keys()===$keys,'Vault/signing key changed');
 $repeatOptions=cloudUpgradeOptions();
 if(WPAI_CLOUD_VERSION!=='0.3.11') $repeatOptions=array_values(array_filter($repeatOptions,static fn($option)=>($option['option_name']??'')!=='wpai_gateway_quota_cutover_v1'));
-cloudUpgradeAssert(cloudUpgradeSame($repeatOptions,$state['options']),'Repeated key preparation rewrote wrapped keys or other gateway settings');
+if (!cloudUpgradeSame($repeatOptions,$state['options'])) {
+    $expectedByName=[];$actualByName=[];
+    foreach($state['options'] as $option)$expectedByName[(string)$option['option_name']]=$option;
+    foreach($repeatOptions as $option)$actualByName[(string)$option['option_name']]=$option;
+    $changed=[];
+    foreach(array_unique(array_merge(array_keys($expectedByName),array_keys($actualByName))) as $name) {
+        $before=$expectedByName[$name]??null;$after=$actualByName[$name]??null;
+        if(!cloudUpgradeSame($before,$after))$changed[]=$name;
+    }
+    throw new RuntimeException('Repeated key preparation changed gateway option names: '.implode(',',$changed));
+}
 $keyAutoload=$wpdb->get_var("SELECT autoload FROM $wpdb->options WHERE option_name='wpai_gateway_wrapped_keys_v1'");
 cloudUpgradeAssert(in_array($keyAutoload,['no','off','auto-off'],true),'Wrapped keys became autoloaded');
 cloudUpgradeAssert($signer->publicKey()===$state['public_key'],'Signing identity changed');
