@@ -26,14 +26,21 @@ final class Core {
         $account=$this->store->row('SELECT owner,plan,quota_scheme,license_id FROM '.$this->store->table('accounts').' WHERE owner=?',[$owner]);
         if ($account && empty($account['license_id'])) {
             $plan=(string)$account['plan']; $scheme=(string)$account['quota_scheme'];
-            // Historical accounts are normalised to the final daily catalogue.
-            // Unknown or mismatched slugs are left alone so automatic issuance
-            // never guesses a quota or turns a working account into a failure.
+            // FREE is the only plan that may be provisioned from an account
+            // row alone. A paid-looking legacy value is not proof of purchase.
             $targetPlan=QuotaPolicy::normalizePlan($scheme,$plan);
             $targetScheme=QuotaPolicy::assignmentScheme($this->policy,$scheme);
-            if ($targetPlan!==null && QuotaPolicy::offers($this->policy,$targetScheme,$targetPlan) && empty($this->policy['incompatible_plans'][$targetScheme.'|'.$targetPlan])) {
-                Licenses::ensureBound($this->store,$this->policy,$owner,$targetPlan,$targetScheme,time());
+            if ($targetPlan===null || !QuotaPolicy::offers($this->policy,$targetScheme,$targetPlan) || !empty($this->policy['incompatible_plans'][$targetScheme.'|'.$targetPlan])) return;
+            if ($targetPlan!=='free') {
+                // A paid historical entitlement may be recovered only when the
+                // owner-approved quota cutover recorded this exact target plan.
+                // The audit fingerprint binds owner + target scheme + plan, so
+                // a mutable account.plan value cannot borrow another migration.
+                $migrationKey=hash('sha256',$owner.'|'.$targetScheme.'|'.$targetPlan);
+                $migration=$this->store->row('SELECT request_key FROM '.$this->store->table('audit').' WHERE owner=? AND event=? AND request_key=? LIMIT 1',[$owner,'quota_scheme_retired',$migrationKey]);
+                if (!$migration) return;
             }
+            Licenses::ensureBound($this->store,$this->policy,$owner,$targetPlan,$targetScheme,time());
         }
     }
     /**
@@ -94,7 +101,7 @@ final class Core {
                 }
                 $updated=$store->execute('UPDATE '.$store->table('accounts').' SET plan=?,quota_scheme=?,sequence=sequence+1 WHERE owner=? AND plan=? AND quota_scheme=?',[$target,$active,$row['owner'],$row['plan'],$scheme])->rowCount();
                 if($updated!==1) continue;
-                $store->audit($row['owner'],'','quota_scheme_retired',hash('sha256',$row['owner'].'|'.$scheme.'|'.$active),$now);
+                $store->audit($row['owner'],'','quota_scheme_retired',hash('sha256',$row['owner'].'|'.$active.'|'.$target),$now);
                 if($target!==(string)$row['plan']) $store->audit($row['owner'],'','plan_slug_retired',hash('sha256',$row['owner'].'|'.$row['plan'].'|'.$target),$now);
                 ++$changed;
             }
