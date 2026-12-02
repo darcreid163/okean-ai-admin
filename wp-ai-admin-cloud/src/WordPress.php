@@ -254,8 +254,9 @@ final class WordPress {
         if (!is_string($auth)||!preg_match('/^Bearer (wpai_cloud_[A-Za-z0-9_-]{43})$/D',$auth,$m)) throw new Fault('bearer_required',401);
         $actor=self::core()->authenticate($m[1],time());
         self::oauth()->binding($actor,time());
-        if (!Settings::eligible($actor['owner'])) throw new Fault('account_unavailable',403);
         Settings::account($actor['owner']);
+        self::core()->ensureAccount($actor['owner']);
+        if (!Settings::eligible($actor['owner'])) throw new Fault('account_unavailable',403);
         return $actor;
     }
     public static function configured(): bool {
@@ -284,6 +285,9 @@ final class WordPress {
             $owner=(string)$userId;
             Settings::account($owner);
             self::core()->ensureAccount($owner);
+            // Newly registered users receive the access marker together with
+            // their server-issued FREE licence; explicit revocation is respected.
+            Settings::grantGatewayAccess($owner);
         } catch (\Throwable $e) {
             // Registration must not fail because the optional Cloud service is unavailable.
             // The same idempotent provisioning runs again before the user's first API access.
@@ -481,7 +485,7 @@ final class WordPress {
                     if(!is_string($p['token']??null)||!is_string($p['client_id']??null))throw new Fault('invalid_request');
                     $oauth->revoke($p['token'],$p['client_id']);return self::response((object)[]);
                 }
-                $eligible=function(string $id): bool { try { if(!Settings::eligible($id))return false;Settings::account($id);return true; } catch(\Throwable $e){return false;} };
+                $eligible=function(string $id): bool { try { Settings::account($id);self::core()->ensureAccount($id);return Settings::eligible($id); } catch(\Throwable $e){return false;} };
                 return self::response($oauth->exchange($p,time(),$eligible));
             } catch(Fault $e) { return self::response(['error'=>$e->reason],$e->status); }
             catch(\Throwable $e) { return self::response(['error'=>'temporarily_unavailable'],503); }
