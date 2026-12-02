@@ -121,7 +121,9 @@ final class Core {
                 }
                 $updated=$store->execute('UPDATE '.$store->table('accounts').' SET plan=?,quota_scheme=?,sequence=sequence+1 WHERE owner=? AND plan=? AND quota_scheme=?',[$target,$active,$row['owner'],$row['plan'],$scheme])->rowCount();
                 if($updated!==1) continue;
-                $store->audit($row['owner'],'','quota_scheme_retired',hash('sha256',$row['owner'].'|'.$scheme.'|'.$active),$now);
+                // Bind grandfathered access evidence to the exact final
+                // plan, not merely the fact that some quota cutover occurred.
+                $store->audit($row['owner'],'','quota_scheme_retired',hash('sha256',$row['owner'].'|'.$active.'|'.$target),$now);
                 if($target!==(string)$row['plan']) $store->audit($row['owner'],'','plan_slug_retired',hash('sha256',$row['owner'].'|'.$row['plan'].'|'.$target),$now);
                 ++$changed;
             }
