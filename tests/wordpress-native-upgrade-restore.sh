@@ -26,6 +26,8 @@ mkdir -p "$BACKUP/native" "$PLUGIN"
 git -C "$ROOT" archive "$BASELINE" okean-ai-admin.php includes starter-themes | tar -x -C "$BACKUP/native"
 cp -a "$BACKUP/native/." "$PLUGIN/"
 wp_upgrade plugin activate okean-ai-admin
+# Verify the historical bootstrap is actually loaded before the eval-file acceptance uses its classes.
+wp_upgrade eval 'if (!class_exists("OAI_DB") || !defined("OAI_VERSION")) { throw new RuntimeException("Historical Native bootstrap did not load; active_plugins=".wp_json_encode((array)get_option("active_plugins",array()))."; plugin_file=".realpath(WP_PLUGIN_DIR."/okean-ai-admin/okean-ai-admin.php")); } echo "PASS: historical Native bootstrap loaded: ".OAI_VERSION."\\n";'
 WPAI_UPGRADE_PHASE=seed wp_upgrade eval-file "$ROOT/tests/wordpress-native-upgrade-restore.php"
 wp_upgrade db export "$BACKUP/before.sql" --single-transaction
 CONFIG_HASH="$(sha256sum "$SITE/wp-config.php")"
