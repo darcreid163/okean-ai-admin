@@ -72,7 +72,10 @@ try {
     taLifecycleAssert(!is_wp_error($session) && !empty($session['active']), 'Could not enable short-lived Test Automation session: '.wp_json_encode($session));
     $lifecycle = OAI_AI_Lifecycle_Control::enable($admin_id);
     taLifecycleAssert(!is_wp_error($lifecycle) && !empty($lifecycle['active']), 'Could not enable overlapping AI Lifecycle Control');
-    $auth_property->setValue(null, array('client_id'=>$client,'user_id'=>$admin_id,'scope'=>'mcp:write'));
+    // This lifecycle suite validates Native operation safety, not Cloud billing. Mark its
+    // synthetic MCP principal as already admitted by the Gateway; the separate
+    // creation-transport suite verifies the real central-ledger boundary.
+    $auth_property->setValue(null, array('client_id'=>$client,'user_id'=>$admin_id,'scope'=>'mcp:read mcp:write','quota_authority'=>'central_gateway'));
 
     // The operation is explicitly tagged to the active Test Automation session.
     $operation = taLifecycleOperation($keys[0], 'after');
@@ -120,11 +123,15 @@ try {
         'woocommerce_simple_loaded'=>class_exists('WC_Product_Simple'),
         'woocommerce_variable_loaded'=>class_exists('WC_Product_Variable'),
     ), JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES));
+    global $wpdb;
+    $quota_events_before=(int)$wpdb->get_var('SELECT COUNT(*) FROM '.OAI_DB::quota_events_table());
     $matrix = OAI_Regression_Matrix::run(array('iterations'=>1), $client, $admin_id);
     taLifecycleAssert(!is_wp_error($matrix), 'Scoped regression matrix failed to start: '.(is_wp_error($matrix) ? $matrix->get_error_code() : ''));
     $matrix_failures = array_values(array_filter((array)($matrix['tools'] ?? array()), static function($item) {
         return is_array($item) && ($item['status'] ?? '') === 'FAIL';
     }));
+    taLifecycleAssert((int)$wpdb->get_var('SELECT COUNT(*) FROM '.OAI_DB::quota_events_table())===$quota_events_before,
+        'Gateway-authorized lifecycle matrix wrote a duplicate Native quota event');
     taLifecycleAssert(($matrix['status'] ?? '') === 'PASS' && !empty($matrix['baseline_restored'])
         && absint($matrix['summary']['FAIL'] ?? -1) === 0,
         'Scoped regression matrix did not pass with all baselines restored: '.wp_json_encode(array(
