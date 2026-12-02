@@ -269,8 +269,10 @@ final class WordPress {
         if (!is_string($auth)||!preg_match('/^Bearer (wpai_cloud_[A-Za-z0-9_-]{43})$/D',$auth,$m)) throw new Fault('bearer_required',401);
         $actor=self::core()->authenticate($m[1],time());
         self::oauth()->binding($actor,time());
+        // Revoked/expired paid licences fall back to a newly issued server FREE
+        // entitlement before the next MCP request is authorized.
+        self::provisionUser((int)$actor['owner']);
         if (!Settings::eligible($actor['owner'])) throw new Fault('account_unavailable',403);
-        Settings::account($actor['owner']);
         return $actor;
     }
     public static function configured(): bool {
