@@ -108,7 +108,11 @@ try {
     // Run the product's complete sequential regression matrix against the
     // managed drafts created for this exact short-lived session. Each write
     // must use the scoped sandbox lifecycle and restore its baseline.
-    $matrix = OAI_Regression_Matrix::run(array('iterations'=>1), $client, $admin_id);
+    $fixture_args = OAI_Test_Automation::regression_fixture_args();
+    $required_fixture_args = array('content_post_id','elementor_post_id','elementor_widget_id','product_id');
+    $missing_fixture_args = array_values(array_filter($required_fixture_args, static function($key) use ($fixture_args) { return empty($fixture_args[$key]); }));
+    taLifecycleAssert(!$missing_fixture_args, 'Scoped regression fixture args missing: '.wp_json_encode(array('missing'=>$missing_fixture_args,'args'=>$fixture_args,'status'=>OAI_Test_Automation::status())));
+    $matrix = OAI_Regression_Matrix::run(array_merge($fixture_args,array('iterations'=>1)), $client, $admin_id);
     taLifecycleAssert(!is_wp_error($matrix), 'Scoped regression matrix failed to start: '.(is_wp_error($matrix) ? $matrix->get_error_code() : ''));
     $matrix_failures = array_values(array_filter((array)($matrix['tools'] ?? array()), static function($item) {
         return is_array($item) && ($item['status'] ?? '') === 'FAIL';
