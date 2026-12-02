@@ -57,7 +57,7 @@ echo "PASS: current Native plugin activation succeeded"
 # Verify activation in the same WordPress bootstrap used by the following
 # runtime probe; WP-CLI's is-active command has inconsistent slug handling
 # for a plugin installed under a nested directory.
-wp_test eval 'if(!defined("OAI_DB_VERSION") || !class_exists("OAI_DB")){ throw new RuntimeException("Current Native plugin activation did not bootstrap OAI_DB"); } echo "PASS: current Native runtime bootstrap confirmed\\n";'
+wp_test eval 'global $wpdb; $active=(array)get_option("active_plugins",array()); $network=(array)get_site_option("active_sitewide_plugins",array()); $plugins=get_plugins(); $probe=array("active_plugins"=>$active,"network_active"=>array_keys($network),"plugin_keys"=>array_keys($plugins),"plugin_dir"=>WP_PLUGIN_DIR,"main_file"=>WP_PLUGIN_DIR."/okean-ai-admin/okean-ai-admin.php","main_file_exists"=>is_file(WP_PLUGIN_DIR."/okean-ai-admin/okean-ai-admin.php"),"db_prefix"=>$wpdb->prefix,"db_version_defined"=>defined("OAI_DB_VERSION"),"db_class_loaded"=>class_exists("OAI_DB")); echo "Native activation diagnostic: ".wp_json_encode($probe)."\\n"; if(!defined("OAI_DB_VERSION") || !class_exists("OAI_DB")){ throw new RuntimeException("Current Native plugin activation did not bootstrap OAI_DB"); } echo "PASS: current Native runtime bootstrap confirmed\\n";'
 # The paired historical-code/database restore can leave WooCommerce's
 # install routine pending on fresh/latest WordPress profiles. Reconcile its
 # schema explicitly on this disposable site before creating managed QA products.
