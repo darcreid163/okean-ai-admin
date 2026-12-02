@@ -41,7 +41,7 @@ final class Core {
              ORDER BY issued_at DESC LIMIT 1',
             [$owner,Licenses::ACTIVE,$now,$now]
         );
-        if ($issued) {
+        if ($issued && QuotaPolicy::offers($this->policy,(string)$issued['quota_scheme'],(string)$issued['plan'])) {
             $this->store->execute(
                 'UPDATE '.$this->store->table('accounts').' SET plan=?,quota_scheme=?,license_id=?,sequence=sequence+1 WHERE owner=? AND license_id IS NULL',
                 [$issued['plan'],$issued['quota_scheme'],$issued['id'],$owner]
