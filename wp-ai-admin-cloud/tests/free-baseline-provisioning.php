@@ -74,6 +74,8 @@ namespace {
     $eligible = strpos($wordpress, 'Settings::eligible($owner)', $permission === false ? 0 : $permission);
     $check($permission !== false && $provision > $permission && $eligible > $provision,
         'Authenticated API access must provision Free before entitlement validation');
+    $check(strpos($wordpress, 'paid_plan_requires_license_issue') !== false,
+        'Direct account plan endpoint must reject paid plans outside licence issuance');
 
     $licenses = file_get_contents(__DIR__ . '/../src/Licenses.php');
     if (!is_string($licenses)) throw new \RuntimeException('Licenses source unavailable');
