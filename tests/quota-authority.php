@@ -45,7 +45,7 @@ class OAI_DB {
 class OAI_Cloud_Usage {
     public static $state = 'verified';
     public static $projection = array('plan'=>'businesspro','plan_label'=>'PRO++','limit'=>10000,'used'=>125,'reserved'=>5,'remaining'=>9870,'period'=>'2026-12-01','period_kind'=>'calendar_day_utc','period_end_utc'=>'2026-12-02T00:00:00Z','quota_status'=>'approved');
-    public static function status($refresh=false,$include_local=true) { return array('state'=>self::$state,'available'=>self::$state==='verified','reason'=>self::$state==='verified'?'':'unavailable','projection'=>self::$state==='verified'?self::$projection:null,'checked_at'=>time()); }
+    public static function status($refresh=false,$include_local=true) { return array('state'=>self::$state,'available'=>self::$state==='verified','reason'=>self::$state==='verified'?'':'unavailable','projection'=>in_array(self::$state,array('verified','stale'),true)?self::$projection:null,'checked_at'=>time()); }
 }
 
 require dirname(__DIR__) . '/includes/class-oai-license.php';
@@ -79,6 +79,20 @@ check(!OAI_Quota::is_engineering_access(), 'paired site cannot use an unlimited 
 check(OAI_Quota::current_plan() === 'businesspro', 'after pairing the signed Cloud PRO++ plan overrides standalone Local Owner Free');
 $cloudStatus=OAI_Quota::status();
 check($cloudStatus['plan']==='businesspro'&&$cloudStatus['label']==='PRO++'&&$cloudStatus['limit']===10000&&$cloudStatus['remaining']===9870&&$cloudStatus['source']==='cloud','paired status exposes the authoritative PRO++ quota to Native/MCP clients');
+OAI_Cloud_Usage::$state='stale';
+$staleStatus=OAI_Quota::status();
+check($staleStatus['plan']==='businesspro'&&$staleStatus['state']==='stale','stale signed projection remains displayable');
+check(empty($staleStatus['available']),'stale signed projection cannot authorize a new billable dispatch');
+OAI_Cloud_Usage::$state='verified';
+OAI_Cloud_Usage::$projection['quota_status']='requires_owner_approval';
+OAI_Cloud_Usage::$projection['limit']=null;
+OAI_Cloud_Usage::$projection['remaining']=null;
+$pendingStatus=OAI_Quota::status();
+check($pendingStatus['plan']==='businesspro'&&$pendingStatus['quota_status']==='requires_owner_approval','pending signed plan remains displayable');
+check(empty($pendingStatus['available'])&&$pendingStatus['limit']===null,'pending owner approval cannot authorize billable dispatch');
+OAI_Cloud_Usage::$projection['quota_status']='approved';
+OAI_Cloud_Usage::$projection['limit']=10000;
+OAI_Cloud_Usage::$projection['remaining']=9870;
 $userLicense=OAI_License::user_status();
 check($userLicense['plan']==='businesspro'&&$userLicense['plan_label']==='PRO++'&&$userLicense['quota']['limit']===10000,'user-facing license/MCP info no longer reports local Free for a paid paired site');
 OAI_Cloud_Usage::$state='unknown';
