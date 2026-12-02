@@ -6,7 +6,14 @@
  * OAI_DISPOSABLE_WP_TEST=1 wp eval-file tests/wordpress-local-owner-quota.php
  */
 if (!defined('WP_CLI') || !WP_CLI || getenv('OAI_DISPOSABLE_WP_TEST') !== '1' || !defined('OAI_DB_VERSION') || OAI_DB_VERSION < 25) {
-    throw new RuntimeException('Disposable WP-CLI, explicit test opt-in and Native DB schema 25 required');
+    $diagnostic = array(
+        'wp_cli' => defined('WP_CLI') ? (bool)WP_CLI : false,
+        'disposable_opt_in' => getenv('OAI_DISPOSABLE_WP_TEST') === '1',
+        'native_db_version' => defined('OAI_DB_VERSION') ? OAI_DB_VERSION : null,
+        'active_plugins' => (array)get_option('active_plugins', array()),
+        'native_plugin_file' => defined('WP_PLUGIN_DIR') ? is_file(WP_PLUGIN_DIR.'/okean-ai-admin/okean-ai-admin.php') : false,
+    );
+    throw new RuntimeException('Disposable WP-CLI, explicit test opt-in and Native DB schema 25 required: '.wp_json_encode($diagnostic));
 }
 
 if (!class_exists('OAI_Quota') || !class_exists('OAI_License') || !class_exists('OAI_Gateway_Pairing')) {
