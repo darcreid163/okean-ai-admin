@@ -72,6 +72,10 @@ namespace {
         'First authenticated REST access must provision Free before the entitlement check');
     $check(str_contains($wordpress, 'self::provisionUser((int)$id); return Settings::eligible($id);'),
         'OAuth token exchange must provision Free before evaluating account access');
+    $check(str_contains($wordpress, '$core->assertActiveAccount($owner,false,time());') && str_contains($wordpress, '$core->ensureAccount($owner);'),
+        'Expired paid licences must be synchronized to the FREE fallback and reprovisioned before access checks');
+    $check(str_contains($wordpress, '$core->ensureAccount($owner);') && str_contains($wordpress, '$core->assertActiveAccount($owner,false,time());'),
+        'Provisioning must preserve server-owned licence state while repairing expiry transitions');
 
     echo 'PASS ' . $checks . ' Free baseline provisioning assertions' . PHP_EOL;
 }
