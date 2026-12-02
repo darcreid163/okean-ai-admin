@@ -72,8 +72,8 @@ namespace {
     // WordPress role changes are not service revocations: registered subscribers
     // retain access while their server-issued FREE licence remains active.
     $wpdb->row = ['plan'=>'free','status'=>'active','starts_at'=>$now-60,'expires_at'=>null];
-    \\WPAICloudGateway\\Settings::grantGatewayAccess('42');
-    $check(\\WPAICloudGateway\\Settings::eligible('42'), 'A registered subscriber must retain FREE access regardless of WordPress role');
+    \WPAICloudGateway\Settings::grantGatewayAccess('42');
+    $check(\WPAICloudGateway\Settings::eligible('42'), 'A registered subscriber must retain FREE access regardless of WordPress role');
 
     $surface = file_get_contents(__DIR__ . '/../src/Surface.php');
     if (!is_string($surface)) throw new \RuntimeException('Cloud Surface source unavailable');
