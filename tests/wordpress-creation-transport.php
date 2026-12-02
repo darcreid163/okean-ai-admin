@@ -18,7 +18,7 @@ function ctpGatewayMcp($token,$tool,array $args,$id){$_SERVER['HTTP_AUTHORIZATIO
 function ctpRestPost($key,$title,$content){$r=new WP_REST_Request('POST','/okean-ai/v1/posts/create');foreach(['title'=>$title,'content'=>$content,'post_type'=>'post','final_status'=>'draft','idempotency_key'=>$key] as $k=>$v)$r->set_param($k,$v);return OAI_REST::post_create_draft($r);}
 function ctpRestElementor($key,$title){$r=new WP_REST_Request('POST','/okean-ai/v1/elementor/create-page');$r->set_param('title',$title);$r->set_param('idempotency_key',$key);$r->set_param('data',[['id'=>'a1b2c3d','elType'=>'container','settings'=>[],'elements'=>[]]]);return OAI_REST::elementor_create_page($r);}
 function ctpError($body,$status,$why){ctpOk(is_array($body)&&empty($body['result'])&&isset($body['error']),'MCP error expected: '.$why);ctpOk(($body['error']['code']??0)===-32000,'Unexpected MCP error code: '.$why);ctpOk(($body['error']['data']['status']??0)===$status,'Expected HTTP-like status '.$status.': '.$why);return $body['error'];}
-function ctpSuccess($body){ctpOk(is_array($body)&&empty($body['error'])&&isset($body['result']['content'][0]['text']),'MCP success expected');$out=json_decode($body['result']['content'][0]['text'],true);ctpOk(is_array($out),'MCP success payload is not JSON');return $out;}
+function ctpSuccess($body,$why=''){ctpOk(is_array($body)&&empty($body['error'])&&isset($body['result']['content'][0]['text']),'MCP success expected'.($why!==''?' ('.$why.')':'').'; response='.wp_json_encode($body,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES));$out=json_decode($body['result']['content'][0]['text'],true);ctpOk(is_array($out),'MCP success payload is not JSON');return $out;}
 function ctpClaimCount($family){global $wpdb;return (int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->options} WHERE option_name LIKE %s",$wpdb->esc_like('oai_'.$family.'_creation_').'%'));}
 function ctpTitleCount($title){global $wpdb;return (int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_title=%s AND post_status NOT IN ('trash','auto-draft')",$title));}
 wp_set_current_user(1);
@@ -70,7 +70,7 @@ try{
  ctpOk(ctpTitleCount('Transport parity post')===$titleCount,'Payload conflict created a post');
  // A different key with the same payload is a new, allowed creation.
  $freshKey='transport-post-'.bin2hex(random_bytes(8));
- $fresh=ctpSuccess(ctpGatewayMcp($pairToken,'wordpress_create_draft',['title'=>'Transport parity post','content'=>'transport body','post_type'=>'post','final_status'=>'draft','idempotency_key'=>$freshKey],'transport-fresh-key'));
+ $fresh=ctpSuccess(ctpGatewayMcp($pairToken,'wordpress_create_draft',['title'=>'Transport parity post','content'=>'transport body','post_type'=>'post','final_status'=>'draft','idempotency_key'=>$freshKey],'transport-fresh-key'),'fresh-key creation');
  ctpOk(!empty($fresh['id'])&&!empty($fresh['post_id']),'A different key was rejected');
  CreationTransportFixture::$ops[]=(int)$fresh['id'];
  CreationTransportFixture::$posts[]=(int)$fresh['post_id'];
