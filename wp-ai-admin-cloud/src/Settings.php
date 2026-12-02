@@ -36,27 +36,42 @@ final class Settings {
         $licenses=$wpdb->prefix.'wpai_gateway_licenses';
         $audit=$wpdb->prefix.'wpai_gateway_audit';
         try {
-            $accountSql="SELECT a.plan AS account_plan,a.quota_scheme AS account_scheme,
-                    EXISTS(SELECT 1 FROM `{$audit}` au WHERE au.owner=a.owner AND au.event='quota_scheme_retired') AS legacy_migrated
+            $accountSql="SELECT a.plan AS account_plan,a.quota_scheme AS account_scheme
                 FROM `{$accounts}` a
                 WHERE a.owner=%s AND a.disabled=0
                 LIMIT 1";
             $account=$wpdb->get_row($wpdb->prepare($accountSql,$owner),ARRAY_A);
-            if (!is_array($account)) return false;
+        } catch (\\Throwable $e) {
+            return false;
+        }
+        if (!is_array($account)) return false;
 
-            // Owner-approved legacy quota cutovers are grandfathered server-side:
-            // the audit event is written only after the migration validates and
-            // transfers a historical account. This is not a new paid-plan grant.
-            if ((int)($account['legacy_migrated']??0)===1
-                && is_string($account['account_plan']??null) && $account['account_plan']!=='') return true;
+        // Historical accounts without a linked licence may retain access only
+        // when migration evidence is bound to this exact owner, active scheme
+        // and plan. A generic quota_scheme_retired event is not sufficient proof.
+        $accountPlan=(string)($account['account_plan']??'');
+        $accountScheme=(string)($account['account_scheme']??'');
+        if ($accountPlan!=='' && $accountScheme!=='') {
+            $migrationKey=hash('sha256',$owner.'|'.$accountScheme.'|'.$accountPlan);
+            try {
+                $migrationSql="SELECT request_key FROM `{$audit}`
+                    WHERE owner=%s AND event=%s AND request_key=%s LIMIT 1";
+                $migration=$wpdb->get_var($wpdb->prepare($migrationSql,$owner,'quota_scheme_retired',$migrationKey));
+                if (is_string($migration) && hash_equals($migrationKey,$migration)) return true;
+            } catch (\\Throwable $e) {
+                // Older schemas may not contain the audit table; the normal
+                // licence lookup below remains available and fail-closed.
+            }
+        }
 
+        try {
             $licenseSql="SELECT l.plan,l.status,l.starts_at,l.expires_at
                 FROM `{$accounts}` a
                 INNER JOIN `{$licenses}` l ON l.id=a.license_id
                 WHERE a.owner=%s AND a.disabled=0
                 LIMIT 1";
             $row=$wpdb->get_row($wpdb->prepare($licenseSql,$owner),ARRAY_A);
-        } catch (\Throwable $e) {
+        } catch (\\Throwable $e) {
             // Missing/inaccessible Cloud licence tables must never grant access.
             return false;
         }
