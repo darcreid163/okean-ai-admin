@@ -21,7 +21,11 @@ final class Settings {
     }
     public static function eligible(string $owner): bool {
         $user=get_user_by('id',(int)$owner);
-        if(!$user||!user_can($user,'read')||get_user_meta((int)$owner,self::ACCESS_META,true)!=='1')return false;
+        if(!$user||!user_can($user,'read'))return false;
+        // Backfill the access marker for existing ordinary users on their first
+        // authenticated request. Explicit revocation remains non-overridable.
+        self::grantGatewayAccess($owner);
+        if(get_user_meta((int)$owner,self::ACCESS_META,true)!=='1')return false;
 
         // Access is determined only by a valid server-side entitlement.
         // Every authenticated WordPress user receives an automatic Free
