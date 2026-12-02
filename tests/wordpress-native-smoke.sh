@@ -54,7 +54,7 @@ if ! wp_test plugin activate okean-ai-admin/okean-ai-admin.php; then
   exit 1
 fi
 echo "PASS: current Native plugin activation succeeded"
-wp_test plugin is-active okean-ai-admin
+wp_test plugin is-active okean-ai-admin/okean-ai-admin.php
 # The paired historical-code/database restore can leave WooCommerce's
 # install routine pending on fresh/latest WordPress profiles. Reconcile its
 # schema explicitly on this disposable site before creating managed QA products.
