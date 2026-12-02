@@ -80,4 +80,4 @@ meAssert(isset($realFail['error'])&&!isset($realFail['result']),'Real missing po
 
 unset($_SERVER['HTTP_AUTHORIZATION']);
 wp_set_current_user(1);
-echo 'PASS '.$mcp_error_checks." real WordPress MCP error-contract assertions\\n";
+echo 'PASS '.$mcp_error_checks." real WordPress MCP error-contract assertions\n";
