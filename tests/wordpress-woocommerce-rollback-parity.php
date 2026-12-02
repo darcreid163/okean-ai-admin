@@ -122,7 +122,13 @@ try {
     $tax2=wp_insert_term('OAI rollback newer '.wp_generate_uuid4(),'product_cat');
     wooRP(!is_wp_error($tax2),'Could not create newer rollback-parity category');
     $term2=(int)$tax2['term_id'];
-    wp_set_object_terms($pid,array_merge([$term2],(array)$applied2['categories']),'product_cat');
+    $assigned2=wp_set_object_terms($pid,array_merge([$term2],(array)$applied2['categories']),'product_cat');
+    wooRP(!is_wp_error($assigned2),'Could not apply newer taxonomy edit for rollback conflict test');
+    clean_post_cache($pid);
+    wp_cache_delete($pid,'products');
+    $taxonomyNow=wooRP_ok(OAI_WooCommerce::get_full($pid),'Read newer taxonomy snapshot');
+    wooRP(in_array($term2,(array)$taxonomyNow['categories'],true),
+        'Taxonomy fixture did not persist the newer category before rollback');
     $blocked2=OAI_AI_Lifecycle_Control::perform($opid2,'rollback','disposable-rollback-parity',1);
     wooRP(is_wp_error($blocked2) && $blocked2->get_error_code()==='oai_rollback_conflict',
         'Rollback overwrote a newer taxonomy edit');
