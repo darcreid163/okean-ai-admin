@@ -41,7 +41,7 @@ final class Settings {
                 WHERE a.owner=%s AND a.disabled=0
                 LIMIT 1";
             $account=$wpdb->get_row($wpdb->prepare($accountSql,$owner),ARRAY_A);
-        } catch (\\Throwable $e) {
+        } catch (\Throwable $e) {
             return false;
         }
         if (!is_array($account)) return false;
@@ -58,7 +58,7 @@ final class Settings {
                     WHERE owner=%s AND event=%s AND request_key=%s LIMIT 1";
                 $migration=$wpdb->get_var($wpdb->prepare($migrationSql,$owner,'quota_scheme_retired',$migrationKey));
                 if (is_string($migration) && hash_equals($migrationKey,$migration)) return true;
-            } catch (\\Throwable $e) {
+            } catch (\Throwable $e) {
                 // Older schemas may not contain the audit table; the normal
                 // licence lookup below remains available and fail-closed.
             }
@@ -71,7 +71,7 @@ final class Settings {
                 WHERE a.owner=%s AND a.disabled=0
                 LIMIT 1";
             $row=$wpdb->get_row($wpdb->prepare($licenseSql,$owner),ARRAY_A);
-        } catch (\\Throwable $e) {
+        } catch (\Throwable $e) {
             // Missing/inaccessible Cloud licence tables must never grant access.
             return false;
         }
