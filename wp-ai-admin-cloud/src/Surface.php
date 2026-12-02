@@ -76,15 +76,14 @@ final class Surface {
             // Provision the server-owned Free baseline before checking access.
             // New users therefore receive the same signed entitlement as every
             // other account before pairing, OAuth consent or MCP authentication.
-            Settings::account($owner);
+            WordPress::provisionUser((int)$owner);
             $core=WordPress::operatorCore();
-            $core->ensureAccount($owner);
-            if(!Settings::eligible($owner))throw new Fault('beta_access_not_granted',403);
+            if(!Settings::eligible($owner))throw new Fault('account_unavailable',403);
             if($kind==='portal')self::portal($owner,$core);elseif($kind==='pair_callback')self::paired($owner);else self::consent($owner,$core);
         } catch(Fault $e) {
             $message=match($e->reason) {
                 'cloud_not_configured'=>'Gateway ещё не включён. Администратору нужно включить его в разделе WP AI Admin Cloud.',
-                'beta_access_not_granted'=>'Доступ к тестированию для этой учётной записи пока не открыт.',
+                'account_unavailable'=>'Для учётной записи пока недоступна действующая серверная лицензия. Повторите попытку позже или обратитесь в поддержку.',
                 'pairing_client_update_required'=>'Обновите WP AI Admin на подключаемом сайте до версии 2.1.11 или новее.',
                 'pairing_central_host_required'=>'Начните подключение в кабинете на wpaiadmin.ru.',
                 'pairing_request_expired','pairing_request_already_used','invalid_pairing_state','invalid_pairing_code'=>'Ссылка подключения истекла или уже использована. Начните подключение заново.',
