@@ -55,14 +55,14 @@ namespace {
     $check(!\\WPAICloudGateway\\Settings::eligible('0'), 'A missing WordPress user must be rejected');
 
     $surface = file_get_contents(__DIR__ . '/../src/Surface.php');
-    if (!is_string($surface)) throw new \\RuntimeException('Cloud Surface source unavailable');
+    if (!is_string($surface)) throw new \RuntimeException('Cloud Surface source unavailable');
     $provision = strpos($surface, 'WordPress::provisionUser((int)$owner);');
     $eligible = strpos($surface, 'Settings::eligible($owner)', $provision === false ? 0 : $provision);
     $check($provision !== false && $eligible > $provision,
         'Cloud portal must provision the server Free entitlement before checking eligibility');
 
     $wordpress = file_get_contents(__DIR__ . '/../src/WordPress.php');
-    if (!is_string($wordpress)) throw new \\RuntimeException('Cloud WordPress source unavailable');
+    if (!is_string($wordpress)) throw new \RuntimeException('Cloud WordPress source unavailable');
     $check(str_contains($wordpress, "add_action('user_register',[self::class,'provisionRegisteredUser'],10,1);"),
         'New WordPress registrations must trigger immediate server Free provisioning');
     $permission = strpos($wordpress, 'public static function provisioningPermission()');
