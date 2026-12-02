@@ -32,27 +32,27 @@ namespace {
     $now = time();
 
     $wpdb->row = ['plan'=>'free','status'=>'active','starts_at'=>$now-60,'expires_at'=>null];
-    $check(\\WPAICloudGateway\\Settings::eligible('42'), 'An active server-issued Free licence must grant ordinary users full service access');
+    $check(\WPAICloudGateway\Settings::eligible('42'), 'An active server-issued Free licence must grant ordinary users full service access');
 
     $wpdb->row = ['plan'=>'businesspro','status'=>'active','starts_at'=>$now-60,'expires_at'=>null];
-    $check(\\WPAICloudGateway\\Settings::eligible('42'), 'An active paid account must remain eligible');
+    $check(\WPAICloudGateway\Settings::eligible('42'), 'An active paid account must remain eligible');
 
     $wpdb->row = ['plan'=>'free','status'=>'revoked','starts_at'=>$now-600,'expires_at'=>null];
-    $check(!\\WPAICloudGateway\\Settings::eligible('42'), 'A legacy beta allowlist entry must not bypass a revoked licence');
+    $check(!\WPAICloudGateway\Settings::eligible('42'), 'A legacy beta allowlist entry must not bypass a revoked licence');
 
     $canManageOptions = true;
-    $check(!\\WPAICloudGateway\\Settings::eligible('42'), 'Administrator role must not bypass a revoked server licence');
+    $check(!\WPAICloudGateway\Settings::eligible('42'), 'Administrator role must not bypass a revoked server licence');
     $canManageOptions = false;
 
     $wpdb->row = ['plan'=>'free','status'=>'expired','starts_at'=>$now-600,'expires_at'=>null];
-    $check(!\\WPAICloudGateway\\Settings::eligible('42'), 'An expired entitlement must be rejected');
+    $check(!\WPAICloudGateway\Settings::eligible('42'), 'An expired entitlement must be rejected');
 
     $wpdb->row = ['plan'=>'free','status'=>'active','starts_at'=>$now+600,'expires_at'=>null];
-    $check(!\\WPAICloudGateway\\Settings::eligible('42'), 'A future entitlement must be rejected');
+    $check(!\WPAICloudGateway\Settings::eligible('42'), 'A future entitlement must be rejected');
 
     $wpdb->row = null;
-    $check(!\\WPAICloudGateway\\Settings::eligible('42'), 'An account without a server entitlement must not pass even if legacy beta metadata exists');
-    $check(!\\WPAICloudGateway\\Settings::eligible('0'), 'A missing WordPress user must be rejected');
+    $check(!\WPAICloudGateway\Settings::eligible('42'), 'An account without a server entitlement must not pass even if legacy beta metadata exists');
+    $check(!\WPAICloudGateway\Settings::eligible('0'), 'A missing WordPress user must be rejected');
 
     $surface = file_get_contents(__DIR__ . '/../src/Surface.php');
     if (!is_string($surface)) throw new \RuntimeException('Cloud Surface source unavailable');
