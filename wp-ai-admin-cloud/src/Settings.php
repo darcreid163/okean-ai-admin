@@ -30,9 +30,12 @@ final class Settings {
         global $wpdb;
         $accounts=$wpdb->prefix.'wpai_gateway_accounts';
         $licenses=$wpdb->prefix.'wpai_gateway_licenses';
-        $sql="SELECT l.plan,l.status,l.starts_at,l.expires_at
+        $audit=$wpdb->prefix.'wpai_gateway_audit';
+        $sql="SELECT a.plan AS account_plan,a.quota_scheme AS account_scheme,
+                l.plan,l.status,l.starts_at,l.expires_at,
+                EXISTS(SELECT 1 FROM `{$audit}` au WHERE au.owner=a.owner AND au.event='quota_scheme_retired') AS legacy_migrated
             FROM `{$accounts}` a
-            INNER JOIN `{$licenses}` l ON l.id=a.license_id
+            LEFT JOIN `{$licenses}` l ON l.id=a.license_id
             WHERE a.owner=%s AND a.disabled=0
             LIMIT 1";
         try {
@@ -41,10 +44,17 @@ final class Settings {
             // Missing/inaccessible Cloud licence tables must never grant access.
             return false;
         }
-        if (!is_array($row) || ($row['status']??'')!==Licenses::ACTIVE || !is_string($row['plan']??null) || $row['plan']==='') return false;
+        if (!is_array($row)) return false;
         $now=time();
-        return (int)($row['starts_at']??0)<=$now
-            && ($row['expires_at']===null || (int)$row['expires_at']>$now);
+        if (($row['status']??'')===Licenses::ACTIVE && is_string($row['plan']??null) && $row['plan']!==''
+            && (int)($row['starts_at']??0)<=$now
+            && ($row['expires_at']===null || (int)$row['expires_at']>$now)) return true;
+
+        // Owner-approved legacy quota cutovers are grandfathered server-side:
+        // the audit event is written only after the migration validates and
+        // transfers a historical account. This is not a new paid-plan grant.
+        return (int)($row['legacy_migrated']??0)===1
+            && is_string($row['account_plan']??null) && $row['account_plan']!=='';
     }
     public static function grantGatewayAccess(string $owner): void {
         $user=get_user_by('id',(int)$owner);
