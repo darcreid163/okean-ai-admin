@@ -37,7 +37,6 @@ try{
  $token=OAI_MCP::generate_token(1);
  ctpOk(is_string($token)&&$token!=='','Cannot create an MCP token');
  // REST->MCP retry assertions model a request already admitted by the
- // central Gateway. Create the synthetic paired credential before its first use.
  // REST->MCP retry assertions model a request already admitted by the
  // central Gateway. Create the synthetic paired credential before its first use.
  $pairToken='oai_pair_'.rtrim(strtr(base64_encode(random_bytes(32)),'+/','-_'),'=');
