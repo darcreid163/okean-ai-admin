@@ -14,7 +14,8 @@ wp_set_current_user(1);
 nativeRestoreAssert(current_user_can('manage_options'),'Disposable administrator missing');
 $token='oai_pair_'.str_repeat('u',43);
 $oauthToken='synthetic-upgrade-oauth-access';
-$pairCredentialOption='oai_pair_credential_'.hash('sha256',$token); // Literal key also exists before the pairing class was introduced.\n$options=['oai_site_id','oai_installation_id','oai_mcp_enabled','oai_mcp_token_hash','oai_oauth_schema_version','oai_license','oai_bearer_token','oai_api_token','oai_bearer_token_hash','oai_bearer_user_id',$pairCredentialOption,'wpai_upgrade_sentinel'];
+$pairCredentialOption='oai_pair_credential_'.hash('sha256',$token); // Literal key also exists before the pairing class was introduced.
+$options=['oai_site_id','oai_installation_id','oai_mcp_enabled','oai_mcp_token_hash','oai_oauth_schema_version','oai_license','oai_bearer_token','oai_api_token','oai_bearer_token_hash','oai_bearer_user_id',$pairCredentialOption,'wpai_upgrade_sentinel'];
 $tables=[OAI_DB::table(),OAI_MCP_OAuth::clients_table(),OAI_MCP_OAuth::codes_table(),OAI_MCP_OAuth::tokens_table()];
 $now=gmdate('Y-m-d H:i:s');
 if ($phase==='seed') {
@@ -89,9 +90,14 @@ wp_set_current_user(0);nativeRestoreAssert(OAI_REST::perm($bearerRequest)===true
 wp_set_current_user(0);$badBearer=new WP_REST_Request('GET','/okean-ai/v1/status');$badBearer->set_header('authorization','Bearer '.$legacyBearer.'-wrong');
 nativeRestoreAssert(OAI_REST::perm($badBearer)===false,'Wrong REST bearer token was accepted');wp_set_current_user(1);
 if(method_exists('OAI_REST','token_hash')){$bearerAutoload=$wpdb->get_var($wpdb->prepare('SELECT autoload FROM '.$wpdb->options.' WHERE option_name=%s','oai_bearer_token_hash'));nativeRestoreAssert(in_array($bearerAutoload,['no','off','auto-off'],true),'REST bearer hash became autoloaded');}
-if (class_exists('OAI_Gateway_Pairing')) {\n    nativeRestoreAssert(is_array(OAI_Gateway_Pairing::authenticate($token)),'Retained paired credential no longer authenticates');\n} elseif ($phase!=='seed') {\n    throw new RuntimeException('Candidate Native did not load the gateway pairing class');\n}
+if (class_exists('OAI_Gateway_Pairing')) {
+    nativeRestoreAssert(is_array(OAI_Gateway_Pairing::authenticate($token)),'Retained paired credential no longer authenticates');
+} elseif ($phase!=='seed') {
+    throw new RuntimeException('Candidate Native did not load the gateway pairing class');
+}
 nativeRestoreAssert(is_array(OAI_MCP_OAuth::authenticate_access_token($oauthToken)),'Retained OAuth credential no longer authenticates');
 nativeRestoreAssert(OAI_MCP_OAuth::authenticate_access_token('synthetic-revoked-access')===false,'Revoked OAuth credential became valid');
 if (class_exists('OAI_Gateway_Pairing')) nativeRestoreAssert(OAI_Gateway_Pairing::authenticate('oai_pair_'.str_repeat('z',43))===false,'Unknown paired credential became valid');
 nativeRestoreAssert(OAI_License::status()['active']===true,'Retained local license invalid');
-echo 'PASS: '.$phase.' identities, license, paired credential, OAuth client/code/token and pending operation'."\n";
+echo 'PASS: '.$phase.' identities, license, paired credential, OAuth client/code/token and pending operation'."
+";
