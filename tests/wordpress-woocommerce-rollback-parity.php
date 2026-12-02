@@ -122,7 +122,12 @@ try {
     $tax2=wp_insert_term('OAI rollback newer '.wp_generate_uuid4(),'product_cat');
     wooRP(!is_wp_error($tax2),'Could not create newer rollback-parity category');
     $term2=(int)$tax2['term_id'];
-    wp_set_object_terms($pid,array_merge([$term2],(array)$applied2['categories']),'product_cat');
+    wp_set_object_terms($pid,array_values(array_unique(array_merge([$term2],array_map('absint',(array)$applied2['categories'])))),'product_cat');
+    clean_object_term_cache($pid,'product');
+    $taxonomy_ids=array_values(array_map('intval',(array)wp_get_object_terms($pid,'product_cat',['fields'=>'ids'])));
+    if(!in_array($term2,$taxonomy_ids,true)) throw new RuntimeException('Taxonomy fixture edit was not persisted: '.wp_json_encode(['new_term'=>$term2,'actual'=>$taxonomy_ids,'applied'=>$applied2['categories']]));
+    $current_taxonomy_snapshot=wooRP_ok(OAI_WooCommerce::get_full($pid),'Read taxonomy-edited snapshot');
+    if(in_array($term2,(array)$current_taxonomy_snapshot['categories'],true)===false) throw new RuntimeException('Taxonomy edit absent from WooCommerce snapshot: '.wp_json_encode(['new_term'=>$term2,'snapshot'=>$current_taxonomy_snapshot['categories'],'actual'=>$taxonomy_ids]));
     $blocked2=OAI_AI_Lifecycle_Control::perform($opid2,'rollback','disposable-rollback-parity',1);
     wooRP(is_wp_error($blocked2) && $blocked2->get_error_code()==='oai_rollback_conflict',
         'Rollback overwrote a newer taxonomy edit');
