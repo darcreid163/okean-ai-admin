@@ -58,18 +58,26 @@ $entity=meBody(OAI_MCP::tool_result('entity',['ok'=>true,'status'=>'publish','id
 meAssert(!isset($entity['result']['isError']),'Entity status "publish" was mistaken for an HTTP failure');
 
 // Real tools/call through the public handler: success is unflagged, a real
-// WordPress failure is a JSON-RPC error.
+// WordPress failure is a JSON-RPC error. Use a dedicated test client address
+// so earlier MCP acceptance suites cannot exhaust this client's shared bucket.
 final class McpErrorRequest { public function __construct(private $body){} public function get_json_params(){return $this->body;} }
 function meCall($token,string $name,array $arguments){
+    $previous_remote_addr=$_SERVER['REMOTE_ADDR']??null;
+    $_SERVER['REMOTE_ADDR']='198.51.100.136'; // RFC 5737 TEST-NET-2; disposable test only.
     $_SERVER['HTTP_AUTHORIZATION']='Bearer '.$token;
-    return OAI_MCP::handle(new McpErrorRequest(['jsonrpc'=>'2.0','id'=>'contract','method'=>'tools/call','params'=>['name'=>$name,'arguments'=>$arguments]]));
+    try {
+        return OAI_MCP::handle(new McpErrorRequest(['jsonrpc'=>'2.0','id'=>'contract','method'=>'tools/call','params'=>['name'=>$name,'arguments'=>$arguments]]));
+    } finally {
+        if($previous_remote_addr===null) unset($_SERVER['REMOTE_ADDR']);
+        else $_SERVER['REMOTE_ADDR']=$previous_remote_addr;
+    }
 }
 $realOk=meBody(meCall($token,'wp_get_site',[]));
-meAssert(isset($realOk['result'])&&!isset($realOk['error']),'Real wp_get_site call failed');
+meAssert(isset($realOk['result'])&&!isset($realOk['error']),'Real wp_get_site call failed: '.wp_json_encode($realOk));
 meAssert(!isset($realOk['result']['isError']),'Real successful tool was flagged as an error');
 $realFail=meBody(meCall($token,'wp_read_post',['post_id'=>99999999]));
 meAssert(isset($realFail['error'])&&!isset($realFail['result']),'Real missing post was not a JSON-RPC error');
 
 unset($_SERVER['HTTP_AUTHORIZATION']);
 wp_set_current_user(1);
-echo 'PASS '.$mcp_error_checks." real WordPress MCP error-contract assertions\n";
+echo 'PASS '.$mcp_error_checks." real WordPress MCP error-contract assertions\\n";
