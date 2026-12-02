@@ -9,7 +9,12 @@ namespace {
     define('ARRAY_A', 'ARRAY_A');
     function get_user_by($field, $id) { return (int)$id > 0 ? (object)['ID' => (int)$id] : false; }
     $canManageOptions = false;
+    $gatewayAccess = null;
+    $gatewayAccessRevoked = null;
     function user_can($user, $capability) { global $canManageOptions; return $capability === 'read' || ($capability === 'manage_options' && $canManageOptions); }
+    function get_user_meta($id,$key,$single=false) { global $gatewayAccess,$gatewayAccessRevoked; return $key==='wpai_gateway_access'?$gatewayAccess:($key==='wpai_gateway_access_revoked'?$gatewayAccessRevoked:''); }
+    function update_user_meta($id,$key,$value) { global $gatewayAccess,$gatewayAccessRevoked; if($key==='wpai_gateway_access')$gatewayAccess=(string)$value; if($key==='wpai_gateway_access_revoked')$gatewayAccessRevoked=(string)$value; return true; }
+    function delete_user_meta($id,$key) { global $gatewayAccess,$gatewayAccessRevoked; if($key==='wpai_gateway_access')$gatewayAccess=null; if($key==='wpai_gateway_access_revoked')$gatewayAccessRevoked=null; return true; }
 
     final class FreeBaselineWpdb {
         public string $prefix = 'wpai_';
@@ -30,7 +35,8 @@ namespace {
     $now = time();
 
     $wpdb->row = ['plan'=>'free','status'=>'active','starts_at'=>$now-60,'expires_at'=>null];
-    $check(\WPAICloudGateway\Settings::eligible('42'), 'An active server-issued Free baseline must grant ordinary registered users access');
+    \WPAICloudGateway\Settings::grantGatewayAccess('42');
+    $check(\WPAICloudGateway\Settings::eligible('42'), 'A newly registered ordinary user must receive an active Free entitlement');
 
     $wpdb->row = ['plan'=>'daily','status'=>'active','starts_at'=>$now-60,'expires_at'=>null];
     $check(\WPAICloudGateway\Settings::eligible('42'), 'An active paid entitlement must remain eligible');
@@ -48,6 +54,12 @@ namespace {
     $check(!\WPAICloudGateway\Settings::eligible('42'), 'Missing server-side entitlement must fail closed');
     $canManageOptions = true;
     $check(!\WPAICloudGateway\Settings::eligible('42'), 'Administrator role alone must not grant an unlicensed paid or Free entitlement');
+    $gatewayAccess='1'; $gatewayAccessRevoked=null;
+    \WPAICloudGateway\Settings::roleChanged(42,'subscriber',['administrator']);
+    $check(!\WPAICloudGateway\Settings::eligible('42'), 'Administrator demotion must revoke the Gateway access marker');
+    \WPAICloudGateway\Settings::grantGatewayAccess('42');
+    $check(!\WPAICloudGateway\Settings::eligible('42'), 'Automatic Free provisioning must not reverse an explicit role revocation');
+    $gatewayAccess='1'; $gatewayAccessRevoked=null;
 
     $surface = file_get_contents(__DIR__ . '/../src/Surface.php');
     if (!is_string($surface)) throw new \RuntimeException('Cloud Surface source unavailable');
@@ -69,6 +81,9 @@ namespace {
     if (!is_string($wordpress)) throw new \RuntimeException('Cloud WordPress source unavailable');
     $check(strpos($wordpress, "add_action('user_register',[self::class,'provisionRegisteredUser']") !== false,
         'New WordPress registrations must trigger server-side Free provisioning');
+    $check(strpos($wordpress, "add_action('set_user_role',[Settings::class,'roleChanged']") !== false
+        && strpos($wordpress, "add_action('remove_user_role',[Settings::class,'roleRemoved']") !== false,
+        'Administrator demotion/removal must revoke previously granted Gateway access');
     $permission = strpos($wordpress, 'public static function provisioningPermission():');
     $provision = strpos($wordpress, 'self::core()->ensureAccount($owner);', $permission === false ? 0 : $permission);
     $eligible = strpos($wordpress, 'Settings::eligible($owner)', $permission === false ? 0 : $permission);
