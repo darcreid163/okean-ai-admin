@@ -43,6 +43,9 @@ function cloudUpgradeRows(Store $store,array $only=[]): array {
     // Authentication legitimately increments rate counters; retained business,
     // credential and audit rows must remain byte-for-byte equivalent.
     $names=['accounts','balances','sites','tokens','requests','batch_steps','audit','oauth_clients','oauth_codes','oauth_grants','oauth_refresh','oauth_access'];
+    // Licence tables are lazy and appear only after the new registration
+    // fixture provisions its server FREE entitlement.
+    foreach(['licenses','license_activations','license_events'] as $licenceTable) if($store->hasTable($licenceTable)) $names[]=$licenceTable;
     if($only!==[]) $names=array_values(array_intersect($names,$only));
     foreach($names as $name) {
         $items=array_map([Security::class,'canonical'],$store->rows('SELECT * FROM '.$store->table($name)));
