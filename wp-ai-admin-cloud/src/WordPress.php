@@ -28,8 +28,6 @@ final class WordPress {
     }
     public static function boot(string $file): void {
         add_action('user_register',[self::class,'provisionRegisteredUser'],20,1);
-        add_action('set_user_role',[Settings::class,'roleChanged'],10,3);
-        add_action('remove_user_role',[Settings::class,'roleRemoved'],10,2);
         add_action('rest_api_init',[self::class,'routes']);
         add_action('template_redirect',[Surface::class,'serve'],-10);
         add_filter('rest_post_dispatch',[self::class,'secureRestHeaders'],10,3);
