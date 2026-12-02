@@ -36,8 +36,14 @@ install_ci_plugin woocommerce "${WOO_TEST_VERSION:-latest}"
 # the remaining smoke suites, including their unlicensed-denial assertions.
 OAI_DISPOSABLE_WP_TEST=1 bash tests/wordpress-native-upgrade-restore.sh "$WORK/site" "$WORK/wp-cli.phar"
 mkdir -p "$WORK/site/wp-content/plugins/okean-ai-admin"
-cp -R okean-ai-admin.php includes starter-themes README.txt "$WORK/site/wp-content/plugins/okean-ai-admin/"
-wp_test plugin activate okean-ai-admin
+# Fail with a precise diagnostic if a packaged Native source is missing; use
+# archive-preserving copy consistently with the historical fixture helper.
+for source in okean-ai-admin.php includes starter-themes README.txt; do
+  [[ -e "$GITHUB_WORKSPACE/$source" ]] || { echo "Missing current Native smoke source: $GITHUB_WORKSPACE/$source" >&2; exit 1; }
+done
+cp -a "$GITHUB_WORKSPACE/okean-ai-admin.php" "$GITHUB_WORKSPACE/includes" "$GITHUB_WORKSPACE/starter-themes" "$GITHUB_WORKSPACE/README.txt" "$WORK/site/wp-content/plugins/okean-ai-admin/"
+echo "PASS: current Native files restored into disposable WordPress site"
+wp_test plugin activate okean-ai-admin/okean-ai-admin.php
 wp_test plugin is-active okean-ai-admin
 # The paired historical-code/database restore can leave WooCommerce's
 # install routine pending on fresh/latest WordPress profiles. Reconcile its
