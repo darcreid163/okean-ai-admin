@@ -88,10 +88,10 @@ try{
  $raceBefore=OAI_DB::count_all();
  putenv('OAI_PENDING_POST='.$racePost);putenv('OAI_PENDING_MCP_TOKEN='.$token);
  for($i=0;$i<6;$i++){$pipes=[];$process=proc_open([PHP_BINARY,$_SERVER['argv'][0],'--path='.ABSPATH,'--allow-root','--quiet','eval-file',(getenv('GITHUB_WORKSPACE')?:getcwd()).'/tests/wordpress-pending-intent-worker.php'],[1=>['pipe','w'],2=>['pipe','w']],$pipes);pendingAssert(is_resource($process),'Cannot start MCP worker');$mcpWorkers[]=[$process,$pipes];}
- $wins=0;$replays=0;$errors=0;
- foreach($mcpWorkers as [$process,$pipes]){$text=stream_get_contents($pipes[1]);$stderr=stream_get_contents($pipes[2]);fclose($pipes[1]);fclose($pipes[2]);$exit=proc_close($process);$out=json_decode($text,true);pendingAssert($exit===0&&is_array($out),'MCP worker failed: '.$stderr);if(isset($out['id'])){$wins++;PendingFixture::$ids[]=(int)$out['id'];}elseif(!empty($out['replay'])&&($out['state']??'')==='succeeded')$replays++;elseif(isset($out['error']))$errors++;else pendingAssert(false,'MCP worker returned neither operation nor successful replay');}
+ $wins=0;$replays=0;$errors=0;$workerResults=[];
+ foreach($mcpWorkers as [$process,$pipes]){$text=stream_get_contents($pipes[1]);$stderr=stream_get_contents($pipes[2]);fclose($pipes[1]);fclose($pipes[2]);$exit=proc_close($process);$out=json_decode($text,true);$workerResults[]=['exit'=>$exit,'stdout'=>trim($text),'stderr'=>trim($stderr)];if($exit!==0||!is_array($out)){$errors++;continue;}if(isset($out['id'])){$wins++;PendingFixture::$ids[]=(int)$out['id'];}elseif(!empty($out['replay'])&&($out['state']??'')==='succeeded')$replays++;elseif(isset($out['error']))$errors++;else $errors++;}
  $mcpWorkers=[];putenv('OAI_PENDING_MCP_TOKEN');
- pendingAssert($wins===1&&$replays===5&&$errors===0,'Concurrent MCP requests did not produce one execution and five safe quota replays');
+ pendingAssert($wins===1&&$replays===5&&$errors===0,'Concurrent MCP requests mismatch: wins='.$wins.' replays='.$replays.' errors='.$errors.' workers='.wp_json_encode($workerResults));
  pendingAssert(OAI_DB::count_all()===$raceBefore+1,'MCP race changed the operation count by more than one');
  pendingAssert(get_post_field('post_content',$racePost)==='alpha','Concurrent MCP planning wrote live content');
  pendingAssert(get_post_field('post_content',$post)==='alpha','Concurrent planning wrote live content');
