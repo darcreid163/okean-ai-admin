@@ -148,17 +148,38 @@ if($phase==='seed') {
         cloudUpgradeAssert($cutoverOption==='1','Daily quota cutover marker was not persisted exactly once');
     }
     cloudUpgradeAssert(cloudUpgradeSame($actualOptions,$state['options']),'Gateway keys/settings or sentinel changed outside the additive quota cutover marker');
+    // Exercise the real WordPress registration hook on the upgraded
+    // Cloud source. A new subscriber must receive an active FREE licence and
+    // the access marker immediately, without a beta allowlist.
+    $registrationLogin='wpai-free-registration-qa';
+    if (WPAI_CLOUD_VERSION!=='0.3.11') {
+        $registeredUser=get_user_by('login',$registrationLogin);
+        if (!$registeredUser) {
+            $registeredUser=wp_insert_user(['user_login'=>$registrationLogin,'user_pass'=>wp_generate_password(40),'user_email'=>'free-registration@example.invalid','role'=>'subscriber']);
+            cloudUpgradeAssert(!is_wp_error($registeredUser),'WordPress user registration failed for FREE entitlement acceptance');
+            $registeredUser=get_user_by('id',(int)$registeredUser);
+        }
+        cloudUpgradeAssert($registeredUser instanceof \\WP_User,'FREE registration fixture user is missing');
+        $freeOwner=(string)$registeredUser->ID;
+        $freeAccount=$store->row('SELECT plan,license_id FROM '.$store->table('accounts').' WHERE owner=?',[$freeOwner]);
+        cloudUpgradeAssert(is_array($freeAccount) && $freeAccount['plan']==='free' && !empty($freeAccount['license_id']),'New WordPress registration did not receive a linked FREE entitlement');
+        $freeLicense=$store->row('SELECT plan,status FROM '.$store->table('licenses').' WHERE id=?',[$freeAccount['license_id']]);
+        cloudUpgradeAssert(is_array($freeLicense) && $freeLicense['plan']==='free' && $freeLicense['status']===Licenses::ACTIVE,'New registration FREE licence is not active in the server registry');
+        cloudUpgradeAssert(get_user_meta((int)$freeOwner,'wpai_gateway_access',true)==='1','New registration did not receive the service access marker');
+        $freeUsage=$core->usage($freeOwner,time());
+        cloudUpgradeAssert($freeUsage['plan']==='free' && $freeUsage['limit']===50 && $freeUsage['period_kind']===QuotaPolicy::DAY,'New registration did not receive the 50/day FREE quota');
+        cloudUpgradeAssert(Settings::eligible($freeOwner),'New registration is not eligible for full service access');
+    }
     $actualTables=$wpdb->get_col('SHOW TABLES');
     $expectedTables=$state['tables'];
     if ($expectBatch) {
         $expectedTables[]=$wpdb->prefix.'wpai_gateway_sse_sessions';
         $expectedTables[]=$wpdb->prefix.'wpai_gateway_sse_queue';
     }
-    // The new entitlement flow provisions a server FREE licence on the first
-    // authenticated OAuth request. That lazy operation adds the three licence
-    // tables (and accounts.license_id) without changing the Gateway DB version.
-    // The restored historical 0.3.11 source must not create this schema.
-    if (WPAI_CLOUD_VERSION!=='0.3.11') {
+    // The registration fixture created by the upgraded source lazily adds
+    // the three licence lifecycle tables. They remain present across repeat,
+    // backup restore and re-upgrade phases.
+    if (get_user_by('login','wpai-free-registration-qa')) {
         $expectedTables[]=$wpdb->prefix.'wpai_gateway_licenses';
         $expectedTables[]=$wpdb->prefix.'wpai_gateway_license_activations';
         $expectedTables[]=$wpdb->prefix.'wpai_gateway_license_events';
