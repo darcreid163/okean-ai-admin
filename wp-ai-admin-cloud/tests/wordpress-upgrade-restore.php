@@ -48,8 +48,14 @@ function cloudUpgradeRows(Store $store,array $only=[]): array {
     // fixture provisions its server FREE entitlement. Query WordPress metadata
     // so the historical 0.3.11 Store class remains compatible with this test.
     foreach(['licenses','license_activations','license_events'] as $licenceTable) {
-        $table=$store->table($licenceTable);
-        if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s',$table))===$table) $names[]=$licenceTable;
+        // The seed phase deliberately runs the historical 0.3.11 Store class,
+        // whose table allowlist predates the lazy licence registry. Probe the
+        // physical table name through wpdb first; only include tables that
+        // actually exist in this phase's database.
+        $physical=$wpdb->prefix.'wpai_gateway_'.$licenceTable;
+        if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s',$physical))===$physical) {
+            $names[]=$licenceTable;
+        }
     }
     if($only!==[]) $names=array_values(array_intersect($names,$only));
     foreach($names as $name) {
