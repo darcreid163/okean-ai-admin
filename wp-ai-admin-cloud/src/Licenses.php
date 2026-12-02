@@ -108,11 +108,11 @@ final class Licenses {
      * Automatic bound entitlement for a newly provisioned account or a plan
      * assignment. The plaintext key is discarded on purpose.
      */
-    public static function ensureBound(Store $store,array $policy,string $owner,string $plan,string $scheme,int $now,string $operator='system'): array {
+    public static function ensureBound(Store $store,array $policy,string $owner,string $plan,string $scheme,int $now,string $operator='system',bool $preserveActivePaid=false): array {
         $store->ensureLicenseSchema();
         Security::identifier($owner,64);
         if (!QuotaPolicy::offers($policy,$scheme,$plan)) throw new Fault('unknown_plan',403);
-        return $store->transaction(function() use($store,$policy,$owner,$plan,$scheme,$now,$operator): array {
+        return $store->transaction(function() use($store,$policy,$owner,$plan,$scheme,$now,$operator,$preserveActivePaid): array {
             $account=$store->row('SELECT * FROM '.$store->table('accounts').' WHERE owner=?'.$store->lock(),[$owner]);
             if (!$account||(int)$account['disabled']!==0) throw new Fault('account_unavailable',403);
             if (!empty($account['license_id'])) {
@@ -120,7 +120,7 @@ final class Licenses {
                 if ($current&&$current['plan']===$plan&&$current['quota_scheme']===$scheme&&$current['status']===self::ACTIVE) return self::summary($current);
                 // A concurrent Free provisioning request must never replace a
                 // valid paid entitlement issued by payment or an administrator.
-                if ($current && $plan==='free' && $current['status']===self::ACTIVE
+                if ($preserveActivePaid && $current && $plan==='free' && $current['status']===self::ACTIVE
                     && (int)$current['starts_at']<=$now
                     && ($current['expires_at']===null || (int)$current['expires_at']>$now)
                     && $current['plan']!=='free') return self::summary($current);
