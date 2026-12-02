@@ -14,6 +14,7 @@ final class CreationTransportFixture{public static int $checks=0;public static a
 function ctpOk($ok,$why){++CreationTransportFixture::$checks;if(!$ok)throw new RuntimeException($why);}
 final class CtpMcpRequest{private array $body;public function __construct(array $body){$this->body=$body;}public function get_json_params(){return $this->body;}}
 function ctpMcp($token,$tool,array $args,$id){$_SERVER['HTTP_AUTHORIZATION']='Bearer '.$token;return OAI_MCP::handle(new CtpMcpRequest(['jsonrpc'=>'2.0','id'=>$id,'method'=>'tools/call','params'=>['name'=>$tool,'arguments'=>$args]]))->get_data();}
+function ctpGatewayMcp($token,$tool,array $args,$id){$_SERVER['HTTP_AUTHORIZATION']='Bearer '.$token;$request=new CtpMcpRequest(['jsonrpc'=>'2.0','id'=>$id,'method'=>'tools/call','params'=>['name'=>$tool,'arguments'=>$args]]);$response=OAI_Quota::without_local_metering(function()use($request){return OAI_MCP::handle($request);});return $response->get_data();}
 function ctpRestPost($key,$title,$content){$r=new WP_REST_Request('POST','/okean-ai/v1/posts/create');foreach(['title'=>$title,'content'=>$content,'post_type'=>'post','final_status'=>'draft','idempotency_key'=>$key] as $k=>$v)$r->set_param($k,$v);return OAI_REST::post_create_draft($r);}
 function ctpRestElementor($key,$title){$r=new WP_REST_Request('POST','/okean-ai/v1/elementor/create-page');$r->set_param('title',$title);$r->set_param('idempotency_key',$key);$r->set_param('data',[['id'=>'a1b2c3d','elType'=>'container','settings'=>[],'elements'=>[]]]);return OAI_REST::elementor_create_page($r);}
 function ctpError($body,$status,$why){ctpOk(is_array($body)&&empty($body['result'])&&isset($body['error']),'MCP error expected: '.$why);ctpOk(($body['error']['code']??0)===-32000,'Unexpected MCP error code: '.$why);ctpOk(($body['error']['data']['status']??0)===$status,'Expected HTTP-like status '.$status.': '.$why);return $body['error'];}
@@ -35,6 +36,7 @@ try{
  ctpOk(OAI_Quota::is_engineering_access()===false,'Synthetic subscription must not enable engineering access');
  $token=OAI_MCP::generate_token(1);
  ctpOk(is_string($token)&&$token!=='','Cannot create an MCP token');
+ // Reuse the paired Gateway credential created above.
 
  // --- 1. REST creates the durable claim; MCP cannot create a second one. ---
  $key='transport-post-'.bin2hex(random_bytes(8));
@@ -50,20 +52,20 @@ try{
  ctpOk(is_array($claim)&&!empty($claim['payload_fingerprint']),'REST claim record is missing its payload fingerprint');
  $titleCount=ctpTitleCount('Transport parity post');
  ctpOk($titleCount===1,'REST created an unexpected number of posts');
- $body=ctpMcp($token,'wordpress_create_draft',['title'=>'Transport parity post','content'=>'transport body','post_type'=>'post','final_status'=>'draft','idempotency_key'=>$key],'transport-rest-retry');
+ $body=ctpGatewayMcp($pairToken,'wordpress_create_draft',['title'=>'Transport parity post','content'=>'transport body','post_type'=>'post','final_status'=>'draft','idempotency_key'=>$key],'transport-rest-retry');
  $error=ctpError($body,409,'MCP retry of a REST post creation claim');
  ctpOk(array_keys($error['data'])===['status'],'MCP 409 disclosed claim/operation evidence');
  ctpOk(OAI_DB::count_all()===$opsAfterRest,'MCP retry created a second operation');
  ctpOk(ctpClaimCount('post')===$claimsAfterRest,'MCP retry created a second claim');
  ctpOk(ctpTitleCount('Transport parity post')===$titleCount,'MCP retry created a second post');
  // Changed payload under the same key is a conflict, not a new creation.
- $conflict=ctpError(ctpMcp($token,'wordpress_create_draft',['title'=>'Transport parity post','content'=>'CHANGED body','post_type'=>'post','final_status'=>'draft','idempotency_key'=>$key],'transport-rest-conflict'),409,'MCP changed-payload conflict');
+ $conflict=ctpError(ctpGatewayMcp($pairToken,'wordpress_create_draft',['title'=>'Transport parity post','content'=>'CHANGED body','post_type'=>'post','final_status'=>'draft','idempotency_key'=>$key],'transport-rest-conflict'),409,'MCP changed-payload conflict');
  ctpOk(stripos((string)$conflict['message'],'reused')!==false,'Changed payload did not surface the intent conflict');
  ctpOk(OAI_DB::count_all()===$opsAfterRest,'Payload conflict created an operation');
  ctpOk(ctpTitleCount('Transport parity post')===$titleCount,'Payload conflict created a post');
  // A different key with the same payload is a new, allowed creation.
  $freshKey='transport-post-'.bin2hex(random_bytes(8));
- $fresh=ctpSuccess(ctpMcp($token,'wordpress_create_draft',['title'=>'Transport parity post','content'=>'transport body','post_type'=>'post','final_status'=>'draft','idempotency_key'=>$freshKey],'transport-fresh-key'));
+ $fresh=ctpSuccess(ctpGatewayMcp($pairToken,'wordpress_create_draft',['title'=>'Transport parity post','content'=>'transport body','post_type'=>'post','final_status'=>'draft','idempotency_key'=>$freshKey],'transport-fresh-key'));
  ctpOk(!empty($fresh['id'])&&!empty($fresh['post_id']),'A different key was rejected');
  CreationTransportFixture::$ops[]=(int)$fresh['id'];
  CreationTransportFixture::$posts[]=(int)$fresh['post_id'];
@@ -77,7 +79,7 @@ try{
   CreationTransportFixture::$ops[]=(int)$page['id'];
   $opsAfterPage=OAI_DB::count_all();
   $pageClaims=ctpClaimCount('elementor_page');
-  $pageError=ctpError(ctpMcp($token,'elementor_create_draft',['title'=>'Transport Elementor parity','idempotency_key'=>$eKey,'data'=>[['id'=>'a1b2c3d','elType'=>'container','settings'=>[],'elements'=>[]]]],'transport-elementor-retry'),409,'MCP retry of a REST Elementor page claim');
+  $pageError=ctpError(ctpGatewayMcp($pairToken,'elementor_create_draft',['title'=>'Transport Elementor parity','idempotency_key'=>$eKey,'data'=>[['id'=>'a1b2c3d','elType'=>'container','settings'=>[],'elements'=>[]]]],'transport-elementor-retry'),409,'MCP retry of a REST Elementor page claim');
   ctpOk(stripos((string)$pageError['message'],'reconciliation')!==false,'Elementor retry did not surface the pending claim');
   ctpOk(OAI_DB::count_all()===$opsAfterPage,'Elementor retry created a second operation');
   ctpOk(ctpClaimCount('elementor_page')===$pageClaims,'Elementor retry created a second claim');
