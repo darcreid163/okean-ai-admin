@@ -20,10 +20,11 @@ final class Settings {
     public static function eligible(string $owner): bool {
         $user=get_user_by('id',(int)$owner);
         if(!$user||!user_can($user,'read'))return false;
-        if (user_can($user,'manage_options') || in_array((int)$owner,get_option('wpai_gateway_beta_users',[]),true)) return true;
 
-        // Every authenticated WordPress account receives a server-issued Free baseline.
-        // Paid upgrades are still derived exclusively from the authoritative licence registry.
+        // Access is determined only by a valid server-side entitlement.
+        // Every authenticated WordPress user receives an automatic Free
+        // licence; paid plans require a paid-order settlement or manual issue.
+        // Administrator and beta-user status never substitutes for a licence.
         global $wpdb;
         $accounts=$wpdb->prefix.'wpai_gateway_accounts';
         $licenses=$wpdb->prefix.'wpai_gateway_licenses';
@@ -38,9 +39,7 @@ final class Settings {
             // Missing/inaccessible Cloud licence tables must never grant access.
             return false;
         }
-        // A server-issued Free baseline is assigned to every account, but it
-        // does not bypass the existing subscriber/beta-access boundary.
-        if (!is_array($row) || ($row['status']??'')!==Licenses::ACTIVE || ($row['plan']??'')==='free') return false;
+        if (!is_array($row) || ($row['status']??'')!==Licenses::ACTIVE || !is_string($row['plan']??null) || $row['plan']==='') return false;
         $now=time();
         return (int)($row['starts_at']??0)<=$now
             && ($row['expires_at']===null || (int)$row['expires_at']>$now);
