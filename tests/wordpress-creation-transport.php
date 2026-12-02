@@ -103,26 +103,20 @@ try{
  ctpOk(OAI_Quota::status()['used']===$usedBefore,'Central-gateway 409 wrote local quota');
  ctpOk((int)$wpdb->get_var('SELECT COUNT(*) FROM '.OAI_DB::quota_events_table())===$eventsBefore,'Central-gateway 409 wrote a local quota event');
 
- // --- 4. Direct (non-central) MCP: one charge per successful request. ---
- $local=ctpSuccess(ctpMcp($token,'wp_get_site',[],'local-read-1'));
- ctpOk(is_array($local),'Local MCP read failed');
- ctpOk(OAI_Quota::status()['used']===$usedBefore+1,'Local MCP read was not charged exactly once');
- $requestKey=OAI_Quota::request_key('mcp','local-read-1','','legacy_token');
- $event=$wpdb->get_row($wpdb->prepare('SELECT * FROM '.OAI_DB::quota_events_table().' WHERE request_key=%s',$requestKey),ARRAY_A);
- ctpOk(is_array($event)&&$event['state']==='succeeded'&&(int)$event['units']===1&&$event['channel']==='mcp','Local MCP charge is not recorded in the local ledger');
- $usedAfterLocal=OAI_Quota::status()['used'];
- $replay=ctpSuccess(ctpMcp($token,'wp_get_site',[],'local-read-1'));
- ctpOk(!empty($replay['_oai_quota_replay'])&&($replay['charged_units']??null)===0,'Replay was not a zero-charge replay');
- ctpOk(OAI_Quota::status()['used']===$usedAfterLocal,'Replay double-charged');
- $conflictBody=ctpMcp($token,'wp_get_site',['changed'=>true],'local-read-1');
- ctpOk(is_array($conflictBody)&&isset($conflictBody['error'])&&($conflictBody['error']['data']['status']??0)===409,'Changed arguments under the same request id did not conflict');
- ctpOk(OAI_Quota::status()['used']===$usedAfterLocal,'Idempotency conflict changed local quota');
- // A failing tool settles as failed: no charge, no refund of the earlier unit.
- $failBody=ctpMcp($token,'content_patch',['post_id'=>999999999,'field'=>'post_content','old_content'=>'a','new_content'=>'b'],'local-fail-1');
- ctpOk(is_array($failBody)&&isset($failBody['error']),'Failing tool did not return an MCP error');
- ctpOk(OAI_Quota::status()['used']===$usedAfterLocal,'Failed tool was charged');
+ // --- 4. Legacy/local MCP must fail closed without server entitlement. ---
+ // A paired site cannot fall back to local quota accounting, even when a
+ // legacy bearer token remains configured. This prevents local tariff/quota
+ // state from becoming an alternate authority.
+ $eventsBeforeLegacy=(int)$wpdb->get_var('SELECT COUNT(*) FROM '.OAI_DB::quota_events_table());
+ $usedBeforeLegacy=OAI_Quota::status()['used'];
+ $legacyBody=ctpMcp($token,'wp_get_site',[],'legacy-local-read-1');
+ ctpOk(is_array($legacyBody)&&isset($legacyBody['error']),'Legacy local MCP unexpectedly succeeded on a paired site');
+ ctpOk(($legacyBody['error']['data']['status']??0)===409,'Legacy local MCP did not fail with central-authority conflict');
+ ctpOk(stripos((string)($legacyBody['error']['message']??''),'centrally metered Cloud Gateway')!==false,'Legacy local MCP failure did not identify central quota authority');
+ ctpOk(OAI_Quota::status()['used']===$usedBeforeLegacy,'Rejected legacy local MCP changed quota usage');
+ ctpOk((int)$wpdb->get_var('SELECT COUNT(*) FROM '.OAI_DB::quota_events_table())===$eventsBeforeLegacy,'Rejected legacy local MCP wrote a local quota event');
 
- echo 'PASS: '.CreationTransportFixture::$checks." creation transport checks: REST->MCP claim parity (post + Elementor), changed-payload conflict, privacy-preserving 409, central-gateway zero local ledger, local replay/conflict/failure accounting\n";
+ echo 'PASS: '.CreationTransportFixture::$checks." creation transport checks: REST->MCP claim parity (post + Elementor), changed-payload conflict, privacy-preserving 409, central-gateway zero local ledger, legacy local metering fail-closed\n";
 }finally{
  unset($_SERVER['HTTP_AUTHORIZATION'],$_SERVER['REDIRECT_HTTP_AUTHORIZATION']);
  if($pairOption!==null)delete_option($pairOption);
