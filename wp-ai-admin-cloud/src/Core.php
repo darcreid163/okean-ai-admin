@@ -21,7 +21,7 @@ final class Core {
         $this->store->ensureLicenseSchema();
         $scheme=QuotaPolicy::scheme($this->policy);
         if (!QuotaPolicy::offers($this->policy,$scheme,'free')) throw new Fault('free_plan_unavailable',503);
-        $this->store->execute($this->store->ignore().' INTO '.$this->store->table('accounts').' (owner,plan,quota_scheme) VALUES (?,?,?)',[$owner,'free',$scheme]);
+        $inserted=$this->store->execute($this->store->ignore().' INTO '.$this->store->table('accounts').' (owner,plan,quota_scheme) VALUES (?,?,?)',[$owner,'free',$scheme])->rowCount()===1;
 
         // A paid plan is never inferred from the mutable account.plan column.
         // If a valid server-issued licence exists but its link was lost during
@@ -49,8 +49,14 @@ final class Core {
             return;
         }
 
-        // Without an active server-issued licence, every account starts from
-        // the same Free baseline. Local/stale plan slugs cannot grant paid quota.
+        // A newly created Gateway account, or an existing Free account,
+        // receives the automatic Free baseline. Historical paid-looking rows
+        // without a server-issued licence are not grandfathered into paid plans;
+        // leave them unlicensed for explicit operator reconciliation.
+        if (!$inserted && (string)$account['plan']!=='free') return;
+
+        // Without an active server-issued licence, the account receives Free.
+        // Local/stale plan slugs cannot grant paid quota.
         $this->store->execute(
             'UPDATE '.$this->store->table('accounts').' SET plan=?,quota_scheme=?,sequence=sequence+1 WHERE owner=? AND license_id IS NULL',
             ['free',$scheme,$owner]
