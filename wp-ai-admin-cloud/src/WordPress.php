@@ -48,7 +48,13 @@ final class WordPress {
         $owner=(string)(int)$userId;
         if ((int)$owner<=0) throw new Fault('cloud_account_required',400);
         Settings::account($owner);
-        self::core()->ensureAccount($owner);
+        $core=self::core();
+        $core->ensureAccount($owner);
+        // Synchronize expiry/revocation against the licence registry before
+        // access is checked. Expired paid licences fall back to FREE, then
+        // the missing FREE licence is provisioned idempotently.
+        $core->assertActiveAccount($owner,false,time());
+        $core->ensureAccount($owner);
     }
     public static function provisionRegisteredUser(int $userId): void {
         try { self::provisionUser($userId); }
