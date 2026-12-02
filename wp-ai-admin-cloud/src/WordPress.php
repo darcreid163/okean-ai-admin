@@ -27,6 +27,7 @@ final class WordPress {
         return self::$core=new Core(self::database(),new Vault($keys['vault']),new HttpsTransport(),Settings::policy(),new Signer($keys['signing']));
     }
     public static function boot(string $file): void {
+        add_action('user_register',[self::class,'provisionRegisteredUser'],20,1);
         add_action('rest_api_init',[self::class,'routes']);
         add_action('template_redirect',[Surface::class,'serve'],-10);
         add_filter('rest_post_dispatch',[self::class,'secureRestHeaders'],10,3);
@@ -274,10 +275,37 @@ final class WordPress {
         catch (Fault $e) { $r=self::response(['error'=>$e->reason],$e->status); if ($e->status===401) $r->header('WWW-Authenticate',Surface::challenge()); return $r; }
         catch (\Throwable $e) { error_log('WP AI Admin Cloud: '.get_class($e).': '.$e->getMessage()); return self::response(['error'=>'cloud_service_unavailable'],503); }
     }
-    public static function provisioningPermission(): bool|\WP_Error {
+    /** Provision a server-owned Free baseline immediately after WordPress registration. */
+    public static function provisionRegisteredUser(int $userId): void {
+        if ($userId<=0 || !self::ready()) return;
+        try {
+            $owner=(string)$userId;
+            Settings::account($owner);
+            self::core()->ensureAccount($owner);
+        } catch (\\Throwable $e) {
+            // Registration must not fail because the optional Cloud service is unavailable.
+            // The same idempotent provisioning runs again before the user's first API access.
+            error_log('[WP AI Admin Cloud] free_registration_provision_failed type='.get_class($e));
+        }
+    }
+
+    public static function provisioningPermission(): bool|\\WP_Error {
         // WordPress validates application passwords or cookie+REST nonce. Cloud bearer tokens never authorize provisioning.
-        if (!is_user_logged_in() || !Settings::eligible((string)get_current_user_id())) return new \WP_Error('cloud_auth_required','WordPress authentication required',['status'=>401]);
-        if (!is_ssl()) return new \WP_Error('cloud_https_required','HTTPS required',['status'=>403]);
+        if (!is_user_logged_in()) return new \\WP_Error('cloud_auth_required','WordPress authentication required',['status'=>401]);
+        if (!is_ssl()) return new \\WP_Error('cloud_https_required','HTTPS required',['status'=>403]);
+        $owner=(string)get_current_user_id();
+        try {
+            // Provision before checking the entitlement: new subscribers must
+            // not be blocked by the very Free licence this request needs to create.
+            Settings::account($owner);
+            self::core()->ensureAccount($owner);
+            if (!Settings::eligible($owner)) return new \\WP_Error('cloud_entitlement_required','An active server entitlement is required',['status'=>403]);
+        } catch (Fault $e) {
+            return new \\WP_Error($e->reason,'Cloud account provisioning failed',['status'=>$e->status]);
+        } catch (\\Throwable $e) {
+            error_log('[WP AI Admin Cloud] free_access_provision_failed type='.get_class($e));
+            return new \\WP_Error('cloud_provisioning_unavailable','Cloud account provisioning is temporarily unavailable',['status'=>503]);
+        }
         return true;
     }
     private static function requireProvisioning(): void {
