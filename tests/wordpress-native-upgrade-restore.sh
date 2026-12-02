@@ -27,7 +27,7 @@ git -C "$ROOT" archive "$BASELINE" okean-ai-admin.php includes starter-themes | 
 cp -a "$BACKUP/native/." "$PLUGIN/"
 echo '=== Historical Native plugin discovery before activation ==='
 wp_upgrade plugin list --status=inactive --fields=name,status,version --format=table
-wp_upgrade plugin activate "$PLUGIN/okean-ai-admin.php"
+wp_upgrade plugin activate okean-ai-admin/okean-ai-admin.php
 wp_upgrade plugin status okean-ai-admin
 wp_upgrade plugin is-active okean-ai-admin || { echo 'Historical Native activation did not persist in active_plugins' >&2; wp_upgrade option get active_plugins --format=json >&2 || true; exit 1; }
 echo 'PASS: historical Native plugin is active before upgrade fixture'
