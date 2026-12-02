@@ -154,10 +154,12 @@ if($phase==='seed') {
         $expectedTables[]=$wpdb->prefix.'wpai_gateway_sse_sessions';
         $expectedTables[]=$wpdb->prefix.'wpai_gateway_sse_queue';
     }
-    // If a historical install already has the lazy licence table, the owner-
-    // approved cutover completes its additive activation/event tables without
-    // changing the Gateway DB version or touching retained ledger rows.
-    if (in_array($wpdb->prefix.'wpai_gateway_licenses',$expectedTables,true)) {
+    // The new entitlement flow provisions a server FREE licence on the first
+    // authenticated OAuth request. That lazy operation adds the three licence
+    // tables (and accounts.license_id) without changing the Gateway DB version.
+    // The restored historical 0.3.11 source must not create this schema.
+    if (WPAI_CLOUD_VERSION!=='0.3.11') {
+        $expectedTables[]=$wpdb->prefix.'wpai_gateway_licenses';
         $expectedTables[]=$wpdb->prefix.'wpai_gateway_license_activations';
         $expectedTables[]=$wpdb->prefix.'wpai_gateway_license_events';
     }
