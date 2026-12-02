@@ -68,6 +68,12 @@ $invoke = function($id, $action) use ($dispatch) {
 };
 
 try {
+    // Provision the disposable Local Owner entitlement before Test Automation
+    // creates its managed WooCommerce/Elementor fixtures. Fixture creation uses
+    // the same real entitlement guards as the regression matrix.
+    $test_license = OAI_License::activate_local_owner($admin_id);
+    taLifecycleAssert(!is_wp_error($test_license) && !empty($test_license['active']), 'Could not activate disposable Local Owner License for regression matrix');
+
     $session = OAI_Test_Automation::enable(15, array(), array(), $admin_id);
     taLifecycleAssert(!is_wp_error($session) && !empty($session['active']), 'Could not enable short-lived Test Automation session: '.wp_json_encode($session));
     $lifecycle = OAI_AI_Lifecycle_Control::enable($admin_id);
@@ -98,11 +104,6 @@ try {
     taLifecycleAssert(get_option($keys[0]) === 'before', 'Scoped rollback did not restore the exact original value');
     taLifecycleVerify((int)$operation['id'], 'Scoped rollback');
 
-    // This disposable CI site has no customer subscription. Activate the
-    // built-in Local Owner License only for the test window so premium
-    // WooCommerce/Elementor lifecycle handlers exercise their real path.
-    $test_license = OAI_License::activate_local_owner($admin_id);
-    taLifecycleAssert(!is_wp_error($test_license) && !empty($test_license['active']), 'Could not activate disposable Local Owner License for regression matrix');
 
     // Run the product's complete sequential regression matrix against the
     // managed drafts created for this exact short-lived session. Each write
