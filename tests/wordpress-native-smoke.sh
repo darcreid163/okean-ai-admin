@@ -39,6 +39,13 @@ mkdir -p "$WORK/site/wp-content/plugins/okean-ai-admin"
 cp -R okean-ai-admin.php includes starter-themes README.txt "$WORK/site/wp-content/plugins/okean-ai-admin/"
 wp_test plugin activate okean-ai-admin
 wp_test plugin is-active okean-ai-admin
+# The paired historical-code/database restore can leave WooCommerce's
+# install routine pending on fresh/latest WordPress profiles. Reconcile its
+# schema explicitly on this disposable site before creating managed QA products.
+if ! wp_test plugin is-active woocommerce; then
+  wp_test plugin activate woocommerce
+fi
+wp_test eval 'if(!class_exists("WooCommerce") || !class_exists("WC_Install")) { throw new RuntimeException("WooCommerce did not bootstrap after restore"); } WC_Install::install(); if(!class_exists("WC_Product_Simple") || !class_exists("WC_Product_Variable") || !class_exists("WC_Product_Variation") || !class_exists("WC_Product_Attribute")) { throw new RuntimeException("WooCommerce product classes unavailable after install reconciliation"); } echo "PASS: WooCommerce bootstrap and schema reconciled for managed QA fixtures\\n";'
 wp_test eval '$active=(array)get_option("active_plugins",array()); echo "Current Native activation probe: ".wp_json_encode(array("active"=>in_array("okean-ai-admin/okean-ai-admin.php",$active,true),"entrypoint"=>is_file(WP_PLUGIN_DIR."/okean-ai-admin/okean-ai-admin.php"),"version_constant_defined"=>defined("OAI_DB_VERSION"),"version_constant"=>defined("OAI_DB_VERSION")?OAI_DB_VERSION:null,"stored_schema"=>(int)get_option("oai_db_version",0),"db_class_loaded"=>class_exists("OAI_DB")))."\\n"; if(!in_array("okean-ai-admin/okean-ai-admin.php",$active,true)||!defined("OAI_DB_VERSION")||!class_exists("OAI_DB")){ throw new RuntimeException("Current Native activation/bootstrap incomplete"); } OAI_DB::maybe_upgrade(); if((int)get_option("oai_db_version",0)<OAI_DB_VERSION){ throw new RuntimeException("Current Native schema upgrade did not complete"); }'
 # Standalone Local Owner is the metered Free plan: 50 successful billable actions per UTC day.
 OAI_DISPOSABLE_WP_TEST=1 wp_test eval-file "$GITHUB_WORKSPACE/tests/wordpress-local-owner-quota.php"
