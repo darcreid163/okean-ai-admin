@@ -37,7 +37,8 @@ install_ci_plugin woocommerce "${WOO_TEST_VERSION:-latest}"
 OAI_DISPOSABLE_WP_TEST=1 bash tests/wordpress-native-upgrade-restore.sh "$WORK/site" "$WORK/wp-cli.phar"
 # The paired code/database restore above intentionally restores the pristine
 # activation registry. Re-enable the test dependencies before Native fixture QA.
-wp_test plugin activate elementor woocommerce
+wp_test plugin is-active elementor || wp_test plugin activate elementor
+wp_test plugin is-active woocommerce || wp_test plugin activate woocommerce
 mkdir -p "$WORK/site/wp-content/plugins/okean-ai-admin"
 cp -R okean-ai-admin.php includes starter-themes README.txt "$WORK/site/wp-content/plugins/okean-ai-admin/"
 wp_test plugin activate okean-ai-admin
