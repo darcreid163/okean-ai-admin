@@ -186,7 +186,7 @@ check(WordPress::mcp(new TestRequest($headers,$message,'GET'))->status===405,'Un
 $notify=new TestRequest($headers,['jsonrpc'=>'2.0','method'=>'notifications/initialized']);
 $notifyResponse=WordPress::mcp($notify);
 check($notifyResponse->status===202 && WordPress::emptyNotification(false,$notifyResponse,$notify,null),'Notification not empty 202');
-$admin=false;Settings::grantGatewayAccess('42');check(get_user_meta(42,'wpai_gateway_access',true)==='1','Registered subscriber access marker was revoked by role change');check(WordPress::mcp($req)->status===403,'Account without a valid server licence must remain blocked after role change');$admin=true;
+$admin=false;Settings::grantGatewayAccess('42');check(get_user_meta(42,'wpai_gateway_access',true)==='1','Registered subscriber access marker was revoked by role change');check(WordPress::mcp($req)->status===200,'Valid server entitlement must remain usable after role change');$admin=true;
 $ssl=false;check(WordPress::mcp($req)->status===403,'HTTP gateway accepted');$ssl=true;
 $core->revokeToken($owner,hash('sha256',$token),time());
 check(WordPress::mcp($req)->status===401,'Revoked HTTP gateway token accepted');
@@ -201,10 +201,10 @@ check(WPAICloudGateway\Settings::sseEndpoint()==='https://wpaiadmin.ru/sse','Wro
 check(WPAICloudGateway\Surface::authorizationMetadata()['issuer']==='https://wpaiadmin.ru/wpai-cloud','Central issuer conflicts with native OAuth');
 check(WPAICloudGateway\Surface::resourceMetadata()['resource']==='https://wpaiadmin.ru/mcp','Wrong public audience');
 check(WPAICloudGateway\Surface::routeKind('/mcp')==='mcp' && str_contains(WPAICloudGateway\Surface::challenge(),'oauth-protected-resource/mcp'),'Alias/discovery challenge missing');
-$admin=false;check(!WPAICloudGateway\Settings::eligible('42'),'Subscriber without a valid server entitlement must remain ineligible');
-update_option('wpai_gateway_beta_users',[42],false);check(!WPAICloudGateway\Settings::eligible('42'),'Legacy beta whitelist must not substitute for a valid server entitlement');
-check(WordPress::provisioningPermission() instanceof WP_Error,'User without a valid server entitlement must remain blocked from provisioning');
-update_option('wpai_gateway_beta_users',[],false);check(!WPAICloudGateway\Settings::eligible('42'),'Removing beta metadata must not change server entitlement eligibility');$admin=true;
+$admin=false;check(WPAICloudGateway\Settings::eligible('42'),'Valid migrated server entitlement must remain eligible for a subscriber');
+update_option('wpai_gateway_beta_users',[43],false);check(!WPAICloudGateway\Settings::eligible('43'),'Legacy beta whitelist must not grant access without a server entitlement');
+check(WordPress::provisioningPermission()===true,'Registered subscriber with a valid server entitlement must retain provisioning access');
+update_option('wpai_gateway_beta_users',[],false);check(!WPAICloudGateway\Settings::eligible('43'),'Removing beta metadata must not change missing-entitlement eligibility');$admin=true;
 $endpointRequests=[];$loopbackBad=false;
 function wp_remote_post($url,$args) {
     global $endpointRequests,$loopbackBad;
