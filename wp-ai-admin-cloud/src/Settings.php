@@ -5,6 +5,8 @@ namespace WPAICloudGateway;
 /** Pilot configuration. Keys never appear in HTML, REST, logs or autoloaded options. */
 final class Settings {
     private const KEY_OPTION='wpai_gateway_wrapped_keys_v1';
+    private const ACCESS_META='wpai_gateway_access';
+    private const REVOKED_META='wpai_gateway_access_revoked';
     public static function endpoint(): string {
         $url=defined('WP_AI_CLOUD_PUBLIC_MCP_URL')?WP_AI_CLOUD_PUBLIC_MCP_URL:'https://wpaiadmin.ru/mcp';
         $p=is_string($url)?parse_url($url):false;
@@ -19,7 +21,7 @@ final class Settings {
     }
     public static function eligible(string $owner): bool {
         $user=get_user_by('id',(int)$owner);
-        if(!$user||!user_can($user,'read'))return false;
+        if(!$user||!user_can($user,'read')||get_user_meta((int)$owner,self::ACCESS_META,true)!=='1')return false;
 
         // Access is determined only by a valid server-side entitlement.
         // Every authenticated WordPress user receives an automatic Free
@@ -43,6 +45,21 @@ final class Settings {
         $now=time();
         return (int)($row['starts_at']??0)<=$now
             && ($row['expires_at']===null || (int)$row['expires_at']>$now);
+    }
+    public static function grantGatewayAccess(string $owner): void {
+        $user=get_user_by('id',(int)$owner);
+        if(!$user||!user_can($user,'read')||get_user_meta((int)$owner,self::REVOKED_META,true)==='1')return;
+        update_user_meta((int)$owner,self::ACCESS_META,'1');
+    }
+    private static function revokeGatewayAccess(int $userId): void {
+        delete_user_meta($userId,self::ACCESS_META);
+        update_user_meta($userId,self::REVOKED_META,'1');
+    }
+    public static function roleChanged(int $userId,string $role,array $oldRoles): void {
+        if(in_array('administrator',$oldRoles,true)&&$role!=='administrator')self::revokeGatewayAccess($userId);
+    }
+    public static function roleRemoved(int $userId,string $role): void {
+        if($role==='administrator')self::revokeGatewayAccess($userId);
     }
     public static function enabled(): bool {
         if(defined('WP_AI_CLOUD_ENABLED'))return WP_AI_CLOUD_ENABLED===true;
@@ -113,5 +130,9 @@ final class Settings {
             $row=$wpdb->get_row($wpdb->prepare("SELECT id,status FROM $table WHERE wp_user_id=%d",(int)$owner),ARRAY_A);
         }
         if (!$row || $row['status']!=='active') throw new Fault('core_account_unavailable',403);
+        // All ordinary registered users are admitted to the Free baseline.
+        // A prior explicit revocation (for example, administrator demotion)
+        // is preserved and cannot be undone by automatic provisioning.
+        self::grantGatewayAccess($owner);
     }
 }
