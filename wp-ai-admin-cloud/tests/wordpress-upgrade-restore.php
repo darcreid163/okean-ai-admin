@@ -154,6 +154,13 @@ if($phase==='seed') {
         $expectedTables[]=$wpdb->prefix.'wpai_gateway_sse_sessions';
         $expectedTables[]=$wpdb->prefix.'wpai_gateway_sse_queue';
     }
+    // If a historical install already has the lazy licence table, the owner-
+    // approved cutover completes its additive activation/event tables without
+    // changing the Gateway DB version or touching retained ledger rows.
+    if (in_array($wpdb->prefix.'wpai_gateway_licenses',$expectedTables,true)) {
+        $expectedTables[]=$wpdb->prefix.'wpai_gateway_license_activations';
+        $expectedTables[]=$wpdb->prefix.'wpai_gateway_license_events';
+    }
     $expectedTables=array_values(array_unique($expectedTables));
     sort($expectedTables,SORT_STRING);
     sort($actualTables,SORT_STRING);
