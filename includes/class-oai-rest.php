@@ -1776,6 +1776,17 @@ frame.addEventListener('load',function(){
    return true;
   }
 
+  // WooCommerce product snapshots must be read from fresh WordPress post and
+  // taxonomy state. A long-lived WC_Product instance/object cache can otherwise
+  // hide a category/tag edit made after Apply and let Rollback overwrite it.
+  if($type==='woocommerce_product'){
+   $product_id=absint(explode(':',$target,2)[0]);
+   if($product_id){
+    clean_post_cache($product_id);
+    clean_object_term_cache($product_id,'product');
+    if(function_exists('wc_delete_product_transients'))wc_delete_product_transients($product_id);
+   }
+  }
   list($exists,$current)=self::current($type,$target);
   $expected_exists=array_key_exists('after_exists',$meta)?(bool)$meta['after_exists']:true;
   if($exists!==$expected_exists)return new WP_Error('oai_rollback_conflict','Target existence changed after Apply; rollback was blocked',array('status'=>409,'current_exists'=>$exists,'expected_exists'=>$expected_exists,'expected_applied'=>$applied,'type'=>$type,'target'=>$target));
