@@ -61,7 +61,7 @@ final class Core {
             'UPDATE '.$this->store->table('accounts').' SET plan=?,quota_scheme=?,sequence=sequence+1 WHERE owner=? AND license_id IS NULL',
             ['free',$scheme,$owner]
         );
-        Licenses::ensureBound($this->store,$this->policy,$owner,'free',$scheme,$now);
+        Licenses::ensureBound($this->store,$this->policy,$owner,'free',$scheme,$now,'system',true);
     }
     /**
      * Repairs retired plan slugs that are still attached to a known tariff
