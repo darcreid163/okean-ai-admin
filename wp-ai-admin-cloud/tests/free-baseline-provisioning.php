@@ -63,7 +63,7 @@ namespace {
     $ensureAccount = strpos($core, 'public function ensureAccount(string $owner): void');
     $freeProvision = strpos($core, 'Licenses::ensureBound(', $ensureAccount === false ? 0 : $ensureAccount);
     $check($ensureAccount !== false && $freeProvision !== false, 'An account without a valid server licence must receive the Free baseline');
-    $check(strpos($core, "['free',$scheme,$owner]", $ensureAccount) !== false, 'A stale local paid plan must not be used to mint a paid entitlement');
+    $check(strpos($core, "['free',\$scheme,\$owner]", $ensureAccount) !== false, 'A stale local paid plan must not be used to mint a paid entitlement');
 
     $wordpress = file_get_contents(__DIR__ . '/../src/WordPress.php');
     if (!is_string($wordpress)) throw new \RuntimeException('Cloud WordPress source unavailable');
