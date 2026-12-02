@@ -28,9 +28,13 @@ install_ci_plugin() {
   else
     wp_test plugin install "$plugin" --version="$version" --activate
   fi
+  # Some WP-CLI plugin installs can report success for an already-present
+  # package without restoring its active_plugins entry after a prior DB reset.
+  wp_test plugin activate "$plugin" --quiet
 }
 install_ci_plugin elementor "${ELEMENTOR_TEST_VERSION:-latest}"
 install_ci_plugin woocommerce "${WOO_TEST_VERSION:-latest}"
+wp_test eval 'if (!class_exists("WC_Product_Simple")) { throw new RuntimeException("WooCommerce product classes were not loaded for the managed QA fixtures"); } echo "PASS: WooCommerce product classes loaded\\n";'
 # Install the historical Native first, then exercise real code upgrade and a
 # complete pre-upgrade code/database restore. Restore the clean fixture before
 # the remaining smoke suites, including their unlicensed-denial assertions.
