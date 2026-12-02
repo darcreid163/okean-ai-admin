@@ -7,7 +7,9 @@ namespace WPAICloudGateway {
     final class Fault extends \RuntimeException { public function __construct(public string $reason,public int $status=400){parent::__construct($reason);} }
     final class Settings {
         public static function endpoint(): string {return 'https://wpaiadmin.ru/mcp';}
-        public static function eligible(string $owner): bool {return ($_COOKIE['fixture_access']??'')!=='blocked';}
+        // The fixture represents an active server-issued FREE licence.
+        // Legacy beta allowlist cookies must not block a registered user.
+        public static function eligible(string $owner): bool {return true;}
         public static function account(string $owner): void {}
     }
     final class Core {
