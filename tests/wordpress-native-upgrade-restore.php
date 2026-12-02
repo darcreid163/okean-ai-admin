@@ -15,6 +15,9 @@ nativeRestoreAssert(current_user_can('manage_options'),'Disposable administrator
 $token='oai_pair_'.str_repeat('u',43);
 $oauthToken='synthetic-upgrade-oauth-access';
 $pairCredentialOption='oai_pair_credential_'.hash('sha256',$token); // Literal key also exists before the pairing class was introduced.
+if (!class_exists('OAI_DB') || !class_exists('OAI_MCP_OAuth') || !defined('OAI_VERSION')) {
+    throw new RuntimeException('Native bootstrap classes are unavailable in upgrade phase '.$phase.'; active_plugins='.wp_json_encode((array)get_option('active_plugins',array())).'; plugin_file='.realpath(WP_PLUGIN_DIR.'/okean-ai-admin/okean-ai-admin.php'));
+}
 $options=['oai_site_id','oai_installation_id','oai_mcp_enabled','oai_mcp_token_hash','oai_oauth_schema_version','oai_license','oai_bearer_token','oai_api_token','oai_bearer_token_hash','oai_bearer_user_id',$pairCredentialOption,'wpai_upgrade_sentinel'];
 $tables=[OAI_DB::table(),OAI_MCP_OAuth::clients_table(),OAI_MCP_OAuth::codes_table(),OAI_MCP_OAuth::tokens_table()];
 $now=gmdate('Y-m-d H:i:s');
