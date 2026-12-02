@@ -11,16 +11,6 @@ class OAI_Quota {
 
  public static function units($tool){return in_array(str_replace('.','_',strtolower((string)$tool)),self::FREE_TOOLS,true)?0:1;}
 
- public const PLANS=array(
-  'free'=>array('label'=>'Free','limit'=>50,'period'=>'day'),
-  'daily'=>array('label'=>'Daily','limit'=>500,'period'=>'day'),
-  'pro'=>array('label'=>'Pro','limit'=>2000,'period'=>'day'),
-  'business'=>array('label'=>'PRO+','limit'=>5000,'period'=>'day'),
-  'businesspro'=>array('label'=>'PRO++','limit'=>10000,'period'=>'day'),
- );
-
- public static function plans(){return self::PLANS;}
-
  public static function usage_events($limit=100){
   global $wpdb; $limit=max(1,min(500,absint($limit))); $table=OAI_DB::quota_events_table();
   return $wpdb->get_results($wpdb->prepare('SELECT request_key,channel,units,state,reserved_units,created_at FROM '.$table.' ORDER BY created_at DESC,request_key DESC LIMIT %d',$limit),ARRAY_A);
@@ -40,7 +30,7 @@ class OAI_Quota {
    $cloud=OAI_Cloud_Usage::status(false,false);
    $projection=is_array($cloud['projection']??null)?$cloud['projection']:array();
    $plan=sanitize_key((string)($projection['plan']??''));
-   return in_array($cloud['state']??'',['verified','stale'],true)&&isset(self::PLANS[$plan])?$plan:'unknown';
+   return in_array($cloud['state']??'',['verified','stale'],true)&&preg_match('/^[a-z0-9_]{1,32}$/D',$plan)?$plan:'unknown';
   }
   // An unpaired installation has no entitlement until the Cloud Gateway
   // provisions and signs one. Never infer Free (or a paid plan) locally.
@@ -48,12 +38,9 @@ class OAI_Quota {
  }
 
  public static function period_key($plan=null){
-  $plan=$plan?:self::current_plan();
-  $period=self::PLANS[$plan]['period']??'day';
-  // Daily tariff accounting is UTC in the Cloud catalogue; standalone Free
-  // uses the same boundary so the 50/day limit cannot drift by site timezone.
-  $now=time();
-  return $period==='day'?gmdate('Y-m-d',$now):gmdate('Y-m',$now);
+  // Period boundaries are returned by the signed Cloud projection. This
+  // helper is retained for compatibility and never chooses a local tariff.
+  return gmdate('Y-m-d');
  }
 
  public static function local_status(){
@@ -66,9 +53,8 @@ class OAI_Quota {
    $cloud=class_exists('OAI_Cloud_Usage')?OAI_Cloud_Usage::status(false,false):array('state'=>'unknown','projection'=>null,'reason'=>'projection_unavailable');
    $projection=is_array($cloud['projection']??null)?$cloud['projection']:array();
    $plan=sanitize_key((string)($projection['plan']??''));
-   if(in_array($cloud['state']??'',['verified','stale'],true)&&isset(self::PLANS[$plan])){
-    $cfg=self::PLANS[$plan];
-    return array('plan'=>$plan,'label'=>(string)($projection['plan_label']??$cfg['label']),'limit'=>isset($projection['limit'])?(int)$projection['limit']:null,'used'=>(int)($projection['used']??0),'reserved'=>(int)($projection['reserved']??0),'remaining'=>isset($projection['remaining'])?(int)$projection['remaining']:null,'period'=>(string)($projection['period_kind']??'calendar_day_utc'),'period_key'=>(string)($projection['period']??''),'reset_at'=>(string)($projection['period_end_utc']??''),'source'=>'cloud','state'=>(string)$cloud['state'],'available'=>true,'reason'=>(string)($cloud['reason']??''),'quota_status'=>(string)($projection['quota_status']??'approved'),'verified_at'=>(int)($cloud['checked_at']??0),'expires_at'=>(int)($projection['expires_at']??0));
+   if(in_array($cloud['state']??'',['verified','stale'],true)&&preg_match('/^[a-z0-9_]{1,32}$/D',$plan)){
+    return array('plan'=>$plan,'label'=>(string)($projection['plan_label']??ucfirst($plan)),'limit'=>isset($projection['limit'])?(int)$projection['limit']:null,'used'=>(int)($projection['used']??0),'reserved'=>(int)($projection['reserved']??0),'remaining'=>isset($projection['remaining'])?(int)$projection['remaining']:null,'period'=>(string)($projection['period_kind']??'calendar_day_utc'),'period_key'=>(string)($projection['period']??''),'reset_at'=>(string)($projection['period_end_utc']??''),'source'=>'cloud','state'=>(string)$cloud['state'],'available'=>true,'reason'=>(string)($cloud['reason']??''),'quota_status'=>(string)($projection['quota_status']??'approved'),'verified_at'=>(int)($cloud['checked_at']??0),'expires_at'=>(int)($projection['expires_at']??0));
    }
    return array('plan'=>'unknown','label'=>'Тариф не подтверждён сервером','limit'=>null,'used'=>null,'reserved'=>null,'remaining'=>null,'period'=>'','period_key'=>'','reset_at'=>'','source'=>'cloud','state'=>'unknown','available'=>false,'reason'=>(string)($cloud['reason']??'projection_unavailable'),'quota_status'=>'unknown','verified_at'=>(int)($cloud['checked_at']??0),'expires_at'=>0);
   }
@@ -76,28 +62,6 @@ class OAI_Quota {
   return self::local_status();
  }
 
- private static function public_status($plan){
-  global $wpdb;
-  $cfg=self::PLANS[$plan]??self::PLANS['free'];
-  $period=self::period_key($plan);
-  $row=$wpdb->get_row($wpdb->prepare(
-   'SELECT used,reserved FROM '.OAI_DB::quota_table().' WHERE plan=%s AND period_key=%s',
-   $plan,$period
-  ),ARRAY_A);
-  $used=$row?(int)$row['used']:0;
-  $reserved=$row?(int)($row['reserved']??0):0;
-  return array(
-   'plan'=>$plan,
-   'label'=>$cfg['label'],
-   'limit'=>(int)$cfg['limit'],
-   'used'=>$used,
-   'reserved'=>$reserved,
-   'remaining'=>max(0,(int)$cfg['limit']-$used-$reserved),
-   'period'=>$cfg['period'],
-   'period_key'=>$period,
-   'reset_at'=>self::reset_at($cfg['period']),
-  );
- }
 
  public static function request_key($channel,$request_id,$fingerprint='',$client_id=''){
   $uid=get_current_user_id();
