@@ -26,7 +26,7 @@ final class Core {
         // A paid plan is never inferred from the mutable account.plan column.
         // If a valid server-issued licence exists but its link was lost during
         // an interrupted upgrade, restore that link from the licence registry.
-        $account=$this->store->row('SELECT owner,plan,quota_scheme,license_id FROM '.$this->store->table('accounts').' WHERE owner=?',[$owner]);
+        $account=$this->store->row('SELECT owner,plan,quota_scheme,license_id,disabled FROM '.$this->store->table('accounts').' WHERE owner=?',[$owner]);
         if (!$account) return;
         $now=time();
         if (!empty($account['license_id'])) {
