@@ -115,7 +115,7 @@ try {
         'fixture_args'=>$fixture_args,
         'test_automation_status'=>OAI_Test_Automation::status(),
         'fixture_inventory'=>OAI_QA_Fixtures::inventory($admin_id),
-        'elementor_loaded'=>class_exists('Elementor\\\\Plugin'),
+        'elementor_loaded'=>class_exists('Elementor\\Plugin'),
         'elementor_version'=>defined('ELEMENTOR_VERSION') ? ELEMENTOR_VERSION : null,
         'woocommerce_simple_loaded'=>class_exists('WC_Product_Simple'),
         'woocommerce_variable_loaded'=>class_exists('WC_Product_Variable'),
