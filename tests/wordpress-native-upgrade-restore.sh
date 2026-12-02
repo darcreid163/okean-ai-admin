@@ -29,11 +29,12 @@ wp_upgrade config set WP_DEBUG true --raw
 wp_upgrade config set WP_DEBUG_LOG true --raw
 wp_upgrade config set WP_DEBUG_DISPLAY false --raw
 # Capture activation diagnostics because recent WordPress profiles can silently leave a plugin inactive after a bootstrap error.
-if ! wp_upgrade plugin activate okean-ai-admin --debug >"$BACKUP/native-activation.log" 2>&1; then
+if ! wp_upgrade plugin activate okean-ai-admin --skip-plugins --debug >"$BACKUP/native-activation.log" 2>&1; then
   cat "$BACKUP/native-activation.log" >&2
   [[ ! -f "$SITE/wp-content/debug.log" ]] || tail -n 120 "$SITE/wp-content/debug.log" >&2
   exit 1
 fi
+cat "$BACKUP/native-activation.log"
 wp_upgrade plugin status okean-ai-admin
 # Verify the historical bootstrap is actually loaded before the eval-file acceptance uses its classes.
 wp_upgrade eval 'if (!class_exists("OAI_DB") || !defined("OAI_VERSION")) { throw new RuntimeException("Historical Native bootstrap did not load; active_plugins=".wp_json_encode((array)get_option("active_plugins",array()))."; plugin_file=".realpath(WP_PLUGIN_DIR."/okean-ai-admin/okean-ai-admin.php")); } echo "PASS: historical Native bootstrap loaded: ".OAI_VERSION."\\n";'
