@@ -107,6 +107,19 @@ try {
     // Run the product's complete sequential regression matrix against the
     // managed drafts created for this exact short-lived session. Each write
     // must use the scoped sandbox lifecycle and restore its baseline.
+    $fixture_args = OAI_Test_Automation::regression_fixture_args();
+    $required_fixture_args = array('content_post_id','elementor_post_id','elementor_widget_id','product_id');
+    $missing_fixture_args = array_values(array_filter($required_fixture_args, static function($key) use ($fixture_args) { return !isset($fixture_args[$key]) || $fixture_args[$key] === '' || $fixture_args[$key] === 0; }));
+    taLifecycleAssert(!$missing_fixture_args, 'Regression fixtures were not provisioned: '.wp_json_encode(array(
+        'missing_args'=>$missing_fixture_args,
+        'fixture_args'=>$fixture_args,
+        'test_automation_status'=>OAI_Test_Automation::status(),
+        'fixture_inventory'=>OAI_QA_Fixtures::inventory($admin_id),
+        'elementor_loaded'=>class_exists('Elementor\\\\Plugin'),
+        'elementor_version'=>defined('ELEMENTOR_VERSION') ? ELEMENTOR_VERSION : null,
+        'woocommerce_simple_loaded'=>class_exists('WC_Product_Simple'),
+        'woocommerce_variable_loaded'=>class_exists('WC_Product_Variable'),
+    ), JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES));
     $matrix = OAI_Regression_Matrix::run(array('iterations'=>1), $client, $admin_id);
     taLifecycleAssert(!is_wp_error($matrix), 'Scoped regression matrix failed to start: '.(is_wp_error($matrix) ? $matrix->get_error_code() : ''));
     $matrix_failures = array_values(array_filter((array)($matrix['tools'] ?? array()), static function($item) {
