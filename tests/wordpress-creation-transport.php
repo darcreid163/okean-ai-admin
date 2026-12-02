@@ -36,7 +36,9 @@ try{
  ctpOk(OAI_Quota::is_engineering_access()===false,'Synthetic subscription must not enable engineering access');
  $token=OAI_MCP::generate_token(1);
  ctpOk(is_string($token)&&$token!=='','Cannot create an MCP token');
- // Reuse the paired Gateway credential created above.
+ // REST->MCP retry assertions model a request already admitted by the
+ // central Gateway. Create the synthetic paired credential before its first use.
+ // Reuse the paired Gateway credential established before REST->MCP retries.
 
  // --- 1. REST creates the durable claim; MCP cannot create a second one. ---
  $key='transport-post-'.bin2hex(random_bytes(8));
