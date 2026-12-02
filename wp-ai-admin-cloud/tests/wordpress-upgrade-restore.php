@@ -39,13 +39,18 @@ final class CloudUpgradeTransport implements Transport {
     }
 }
 function cloudUpgradeRows(Store $store,array $only=[]): array {
+    global $wpdb;
     $rows=[];
     // Authentication legitimately increments rate counters; retained business,
     // credential and audit rows must remain byte-for-byte equivalent.
     $names=['accounts','balances','sites','tokens','requests','batch_steps','audit','oauth_clients','oauth_codes','oauth_grants','oauth_refresh','oauth_access'];
     // Licence tables are lazy and appear only after the new registration
-    // fixture provisions its server FREE entitlement.
-    foreach(['licenses','license_activations','license_events'] as $licenceTable) if($store->hasTable($licenceTable)) $names[]=$licenceTable;
+    // fixture provisions its server FREE entitlement. Query WordPress metadata
+    // so the historical 0.3.11 Store class remains compatible with this test.
+    foreach(['licenses','license_activations','license_events'] as $licenceTable) {
+        $table=$store->table($licenceTable);
+        if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s',$table))===$table) $names[]=$licenceTable;
+    }
     if($only!==[]) $names=array_values(array_intersect($names,$only));
     foreach($names as $name) {
         $items=array_map([Security::class,'canonical'],$store->rows('SELECT * FROM '.$store->table($name)));
