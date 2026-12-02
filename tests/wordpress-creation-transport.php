@@ -38,7 +38,11 @@ try{
  ctpOk(is_string($token)&&$token!=='','Cannot create an MCP token');
  // REST->MCP retry assertions model a request already admitted by the
  // central Gateway. Create the synthetic paired credential before its first use.
- // Reuse the paired Gateway credential established before REST->MCP retries.
+ // REST->MCP retry assertions model a request already admitted by the
+ // central Gateway. Create the synthetic paired credential before its first use.
+ $pairToken='oai_pair_'.rtrim(strtr(base64_encode(random_bytes(32)),'+/','-_'),'=');
+ $pairOption=OAI_Gateway_Pairing::CREDENTIAL_PREFIX.hash('sha256',$pairToken);
+ ctpOk(add_option($pairOption,['user_id'=>1,'account_id'=>'124','account_label'=>'Transport fixture','site_url'=>untrailingslashit(home_url('/')),'created_at'=>time()],'',false),'Cannot create a paired credential');
 
  // --- 1. REST creates the durable claim; MCP cannot create a second one. ---
  $key='transport-post-'.bin2hex(random_bytes(8));
@@ -88,9 +92,7 @@ try{
  }
 
  // --- 3. Central-gateway MCP must not write a local quota ledger. ---
- $pairToken='oai_pair_'.rtrim(strtr(base64_encode(random_bytes(32)),'+/','-_'),'=');
- $pairOption=OAI_Gateway_Pairing::CREDENTIAL_PREFIX.hash('sha256',$pairToken);
- ctpOk(add_option($pairOption,['user_id'=>1,'account_id'=>'124','account_label'=>'Transport fixture','site_url'=>untrailingslashit(home_url('/')),'created_at'=>time()],'',false),'Cannot create a paired credential');
+ // Reuse the paired Gateway credential established before REST->MCP retries.
  $usedBefore=OAI_Quota::status()['used'];
  $eventsBefore=(int)$wpdb->get_var('SELECT COUNT(*) FROM '.OAI_DB::quota_events_table());
  $central=ctpSuccess(ctpMcp($pairToken,'wp_get_site',[],'central-read-1'));
