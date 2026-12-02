@@ -161,7 +161,13 @@ if($phase==='seed') {
         $actualOptions=array_values(array_filter($actualOptions,static fn($option)=>($option['option_name']??'')!=='wpai_gateway_quota_cutover_v1'));
         cloudUpgradeAssert($cutoverOption==='1','Daily quota cutover marker was not persisted exactly once');
     }
-    cloudUpgradeAssert(cloudUpgradeSame($actualOptions,$state['options']),'Gateway keys/settings or sentinel changed outside the additive quota cutover marker');
+    $expectedOptions=$state['options'];
+    if(WPAI_CLOUD_VERSION!=='0.3.11') {
+        // The cutover marker is asserted independently above. Exclude it from
+        // both sides of the unrelated settings-preservation comparison.
+        $expectedOptions=array_values(array_filter($expectedOptions,static fn($option)=>($option['option_name']??'')!=='wpai_gateway_quota_cutover_v1'));
+    }
+    cloudUpgradeAssert(cloudUpgradeSame($actualOptions,$expectedOptions),'Gateway keys/settings or sentinel changed outside the additive quota cutover marker');
     // Exercise the real WordPress registration hook on the upgraded
     // Cloud source. A new subscriber must receive an active FREE licence and
     // the access marker immediately, without a beta allowlist.
@@ -276,10 +282,15 @@ if (method_exists($store,'ensureSseQueueSchema')) {
 
 cloudUpgradeAssert(hash_equals($state['keys_sha256'],hash('sha256',$keys['vault'].$keys['signing'])) && Settings::keys()===$keys,'Vault/signing key changed');
 $repeatOptions=cloudUpgradeOptions();
-if(WPAI_CLOUD_VERSION!=='0.3.11') $repeatOptions=array_values(array_filter($repeatOptions,static fn($option)=>($option['option_name']??'')!=='wpai_gateway_quota_cutover_v1'));
-if (!cloudUpgradeSame($repeatOptions,$state['options'])) {
+$expectedRepeatOptions=$state['options'];
+if(WPAI_CLOUD_VERSION!=='0.3.11') {
+    $withoutCutover=static fn($option)=>($option['option_name']??'')!=='wpai_gateway_quota_cutover_v1';
+    $repeatOptions=array_values(array_filter($repeatOptions,$withoutCutover));
+    $expectedRepeatOptions=array_values(array_filter($expectedRepeatOptions,$withoutCutover));
+}
+if (!cloudUpgradeSame($repeatOptions,$expectedRepeatOptions)) {
     $expectedByName=[];$actualByName=[];
-    foreach($state['options'] as $option)$expectedByName[(string)$option['option_name']]=$option;
+    foreach($expectedRepeatOptions as $option)$expectedByName[(string)$option['option_name']]=$option;
     foreach($repeatOptions as $option)$actualByName[(string)$option['option_name']]=$option;
     $changed=[];
     foreach(array_unique(array_merge(array_keys($expectedByName),array_keys($actualByName))) as $name) {
