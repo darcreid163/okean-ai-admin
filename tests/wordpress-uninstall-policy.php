@@ -18,7 +18,7 @@ function uninstallPolicyOptionExists(string $name): bool {
     global $wpdb;
     return (int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->options} WHERE option_name=%s",$name))===1;
 }
-function uninstallPolicyRun(bool $with_guard): void {
+function uninstallPolicyRun(bool $with_guard): string {
     $bootstrap=ABSPATH.'wp-load.php';
     $uninstall=dirname(__DIR__).'/uninstall.php';
     $code='require '.var_export($bootstrap,true).';';
@@ -44,6 +44,7 @@ function uninstallPolicyRun(bool $with_guard): void {
     if($status!==0)throw new RuntimeException('Uninstall worker failed: '.$stdout.' '.$stderr);
     if($with_guard&&strpos(trim($stdout),'uninstall-returned|')!==0)throw new RuntimeException('Guarded uninstall did not return normally: '.$stdout.' '.$stderr);
     if(!$with_guard&&trim($stdout)!=='')throw new RuntimeException('Direct access did not stop at the WP_UNINSTALL_PLUGIN guard');
+    return trim($stdout);
 }
 
 OAI_DB::install();
@@ -110,8 +111,12 @@ uninstallPolicyRun(true);
 $assert_preserved('malformed opt-in');
 
 update_option('oai_delete_data_on_uninstall','1',false);
-uninstallPolicyRun(true);
-foreach($tables as $table)uninstallPolicyAssert(!uninstallPolicyTableExists($table),'Opt-in did not remove plugin table '.$table);
+$uninstallDiagnostic=uninstallPolicyRun(true);
+foreach($tables as $table) {
+    if(uninstallPolicyTableExists($table)) {
+        throw new RuntimeException('Opt-in did not remove plugin table '.$table.'; worker='.$uninstallDiagnostic);
+    }
+}
 foreach(array_keys($static_options) as $key)uninstallPolicyAssert(!uninstallPolicyOptionExists($key),'Opt-in did not remove option '.$key);
 foreach(array_keys($dynamic_options) as $key)uninstallPolicyAssert(!uninstallPolicyOptionExists($key),'Opt-in did not remove dynamic option '.$key);
 uninstallPolicyAssert(!uninstallPolicyOptionExists('oai_delete_data_on_uninstall'),'Opt-in preference was not removed');
