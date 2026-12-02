@@ -95,9 +95,7 @@ try {
     $store->execute('INSERT INTO '.$store->table('accounts').' (owner,plan,quota_scheme) VALUES (?,?,?)',['lic-legacy-compatible','pro',QuotaPolicy::LEGACY]);
     $core->ensureAccount('lic-legacy-compatible');
     $legacyLink=$store->row('SELECT license_id FROM '.$store->table('accounts').' WHERE owner=?',['lic-legacy-compatible'])['license_id'];
-    licCheck($legacyLink!==null,'Compatible legacy plan did not receive an automatic licence');
-    $legacyLicence=licFind($core->allLicenses(),(string)$legacyLink);
-    licCheck($legacyLicence['plan']==='pro'&&$legacyLicence['quota_scheme']===QuotaPolicy::TARGET,'Legacy automatic licence was not migrated to the final daily scheme');
+    licCheck($legacyLink===null,'A legacy paid-looking account without a server-issued licence must not receive paid entitlement');
     $core->ensureAccount('lic-scheme-default');
     $core->setPlan($operator,'lic-scheme-default','free',$now,QuotaPolicy::TARGET);
     $schemeDefault=$core->issueLicense($operator,'lic-scheme-default','pro',$now);
