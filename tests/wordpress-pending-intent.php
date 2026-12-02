@@ -40,7 +40,7 @@ try{
  $mcpCount=OAI_DB::count_all();
  // Native does not emulate Gateway quota replay. A duplicate reaches the
  // canonical pending-intent guard and must be rejected without a new row.
- pendingMcpFailure(pendingMcp($token,$post,'mcp-delta','pending-mcp-delta'),'Repeated paired request was not rejected by the intent guard');
+ pendingMcpFailure(pendingMcp($token,$post,'mcp-delta','pending-mcp-delta-repeat'),'Repeated paired request was not rejected by the intent guard');
  pendingAssert(OAI_DB::count_all()===$mcpCount,'Repeated paired request created another operation');
  pendingMcpId(pendingMcp($token,$post,'mcp-delta-other','pending-mcp-delta-other'));
  pendingAssert(OAI_DB::count_all()===$mcpCount+1,'MCP rejected a genuinely different payload');
