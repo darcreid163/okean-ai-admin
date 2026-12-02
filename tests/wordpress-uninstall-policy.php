@@ -23,7 +23,16 @@ function uninstallPolicyRun(bool $with_guard): void {
     $uninstall=dirname(__DIR__).'/uninstall.php';
     $code='require '.var_export($bootstrap,true).';';
     if($with_guard)$code.='define("WP_UNINSTALL_PLUGIN","okean-ai-admin/okean-ai-admin.php");';
-    $code.='include '.var_export($uninstall,true).'; echo "uninstall-returned";';
+    $code.='include '.var_export($uninstall,true).';';
+    if($with_guard) {
+        $tableName=$GLOBALS['wpdb']->prefix.'oai_operations';
+        $code.='$table='.var_export($tableName,true).';'
+            .'echo "uninstall-returned|optin=".rawurlencode((string)get_option("oai_delete_data_on_uninstall","<missing>"))'
+            .'."|table=".(($GLOBALS["wpdb"]->get_var("SHOW TABLES LIKE ".$GLOBALS["wpdb"]->prepare("%s",$table))===$table)?"1":"0")'
+            .'."|db_error=".rawurlencode((string)$GLOBALS["wpdb"]->last_error);';
+    } else {
+        $code.='echo "uninstall-returned";';
+    }
     $command=escapeshellarg(PHP_BINARY).' -r '.escapeshellarg($code);
     $pipes=[];
     $process=proc_open($command,[0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']],$pipes);
@@ -33,7 +42,7 @@ function uninstallPolicyRun(bool $with_guard): void {
     fclose($pipes[1]);fclose($pipes[2]);
     $status=proc_close($process);
     if($status!==0)throw new RuntimeException('Uninstall worker failed: '.$stdout.' '.$stderr);
-    if($with_guard&&trim($stdout)!=='uninstall-returned')throw new RuntimeException('Guarded uninstall did not return normally');
+    if($with_guard&&strpos(trim($stdout),'uninstall-returned|')!==0)throw new RuntimeException('Guarded uninstall did not return normally: '.$stdout.' '.$stderr);
     if(!$with_guard&&trim($stdout)!=='')throw new RuntimeException('Direct access did not stop at the WP_UNINSTALL_PLUGIN guard');
 }
 
