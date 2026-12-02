@@ -118,6 +118,12 @@ final class Licenses {
             if (!empty($account['license_id'])) {
                 $current=$store->row('SELECT * FROM '.$store->table('licenses').' WHERE id=? AND owner=?',[$account['license_id'],$owner]);
                 if ($current&&$current['plan']===$plan&&$current['quota_scheme']===$scheme&&$current['status']===self::ACTIVE) return self::summary($current);
+                // A concurrent Free provisioning request must never replace a
+                // valid paid entitlement issued by payment or an administrator.
+                if ($current && $plan==='free' && $current['status']===self::ACTIVE
+                    && (int)$current['starts_at']<=$now
+                    && ($current['expires_at']===null || (int)$current['expires_at']>$now)
+                    && $current['plan']!=='free') return self::summary($current);
             }
             $key=self::key(); $id=self::id(); $hash=hash('sha256',$key); $prefix=self::prefix($key);
             $store->execute('INSERT INTO '.$store->table('licenses').' (id,key_hash,key_prefix,owner,plan,quota_scheme,status,activation_limit,activations,issued_at,starts_at,expires_at,activated_at,revoked_at,replaced_by,replaces,comment,issued_by,source,sequence) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',[$id,$hash,$prefix,$owner,$plan,$scheme,self::ACTIVE,1,0,$now,$now,null,$now,null,null,null,'',Security::identifier($operator,64),self::SOURCE_AUTOMATIC,1]);
