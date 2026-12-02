@@ -156,7 +156,7 @@ foreach(array_keys($offerPolicy['schemes'][QuotaPolicy::TARGET]['plans']) as $pl
 foreach($offers as $offer)check(QuotaPolicy::offers($offerPolicy,$offer['scheme'],$offer['plan']),'Licence form rendered an unoffered plan/scheme pair');
 check(count($offerValues)===count(array_unique($offerValues)),'Licence offers contain duplicate values');
 $loggedIn=false;check(WordPress::provisioningPermission() instanceof WP_Error,'Anonymous provisioning');
-$loggedIn=true;$admin=false;check(WordPress::provisioningPermission() instanceof WP_Error,'Subscriber provisioning');
+$loggedIn=true;$admin=false;check(WordPress::provisioningPermission()===true,'Registered subscriber must receive Free baseline before provisioning access is checked');
 $admin=true;$ssl=false;check(WordPress::provisioningPermission() instanceof WP_Error,'HTTP provisioning');
 $ssl=true;check(WordPress::provisioningPermission()===true,'HTTPS administrator rejected');
 $owner=WordPress::operatorOwner(); $core=WordPress::operatorCore();
