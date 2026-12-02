@@ -91,7 +91,10 @@ namespace {
     $freeProvision = strpos($core, 'Licenses::ensureBound(', $ensureAccount === false ? 0 : $ensureAccount);
     $check($ensureAccount !== false && $freeProvision !== false, 'An account without a valid server licence must receive the Free baseline');
     $check(strpos($core, "['free',\$scheme,\$owner]", $ensureAccount) !== false, 'A stale local paid plan must not be used to mint a paid entitlement');
-    $check(strpos($core, "hash('sha256',$row['owner'].'|'.$active.'|'.$target)") !== false,
+    $expectedMigrationHash = <<<'CODE'
+hash('sha256',$row['owner'].'|'.$active.'|'.$target)
+CODE;
+    $check(strpos($core, $expectedMigrationHash) !== false,
         'Quota migration evidence must bind owner, final scheme and exact target plan');
 
     $wordpress = file_get_contents(__DIR__ . '/../src/WordPress.php');
