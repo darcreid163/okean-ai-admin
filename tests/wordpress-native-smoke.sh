@@ -44,7 +44,7 @@ mkdir -p "$WORK/site/wp-content/plugins/okean-ai-admin"
 cp -R okean-ai-admin.php includes starter-themes README.txt "$WORK/site/wp-content/plugins/okean-ai-admin/"
 wp_test plugin activate okean-ai-admin
 wp_test eval '$plugins=(array)get_option("active_plugins",array()); $state=array("active_plugins"=>$plugins,"elementor_version"=>defined("ELEMENTOR_VERSION")?ELEMENTOR_VERSION:null,"elementor_plugin_class"=>class_exists("Elementor\\Plugin"),"woocommerce_simple_class"=>class_exists("WC_Product_Simple"),"woocommerce_variable_class"=>class_exists("WC_Product_Variable")); echo "Native smoke dependency bootstrap: ".wp_json_encode($state,JSON_UNESCAPED_SLASHES)."\\n";'
-# Standalone Local Owner is the metered Free plan: 50 successful billable actions per UTC day.
+# Local Owner is only a local installation capability; it must not create a tariff or quota.
 OAI_DISPOSABLE_WP_TEST=1 wp_test eval-file "$GITHUB_WORKSPACE/tests/wordpress-local-owner-quota.php"
 # Run the complete live Native self-test against the freshly installed current schema.
 wp_test eval '$r=OAI_Platform::self_test(); if(!is_array($r)||($r["failed"]??-1)!==0){ fwrite(STDERR,wp_json_encode($r)); exit(1); } echo "PASS: Native runtime self-test ".$r["passed"]."/".$r["total"]."\\n";'
