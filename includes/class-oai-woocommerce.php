@@ -46,13 +46,20 @@ class OAI_WooCommerce {
   $p=wc_get_product((int)$id);if(!$p)return new WP_Error('oai_not_found','Product not found',array('status'=>404));
   $attrs=array();foreach((array)$p->get_attributes() as $a)$attrs[]=self::attribute_snapshot($a);
   $vars=array();if($p->is_type('variable'))foreach((array)$p->get_children() as $child){$v=wc_get_product($child);if($v)$vars[]=self::variation_snapshot($v);}
+  // Read taxonomy relationships from WordPress directly rather than the
+  // already-instantiated WC_Product object's term cache. Rollback conflict
+  // checks must see taxonomy edits made after that object was loaded.
+  $category_ids=wp_get_object_terms((int)$p->get_id(),'product_cat',array('fields'=>'ids'));
+  if(is_wp_error($category_ids))return $category_ids;
+  $tag_ids=wp_get_object_terms((int)$p->get_id(),'product_tag',array('fields'=>'ids'));
+  if(is_wp_error($tag_ids))return $tag_ids;
   return array(
    'id'=>(int)$p->get_id(),'type'=>(string)$p->get_type(),'sku'=>(string)$p->get_sku(),'name'=>(string)$p->get_name(),
    'slug'=>(string)$p->get_slug(),'description'=>(string)$p->get_description(),'short_description'=>(string)$p->get_short_description(),
    'regular_price'=>(string)$p->get_regular_price(),'sale_price'=>(string)$p->get_sale_price(),'price'=>(string)$p->get_price(),
    'stock'=>$p->get_stock_quantity(),'stock_status'=>(string)$p->get_stock_status(),'manage_stock'=>(bool)$p->managing_stock(),
    'status'=>(string)$p->get_status(),'featured'=>(bool)$p->get_featured(),'catalog_visibility'=>(string)$p->get_catalog_visibility(),
-   'categories'=>array_values(array_map('intval',(array)$p->get_category_ids())),'tags'=>array_values(array_map('intval',(array)$p->get_tag_ids())),
+   'categories'=>array_values(array_map('intval',(array)$category_ids)),'tags'=>array_values(array_map('intval',(array)$tag_ids)),
    'image_id'=>(int)$p->get_image_id(),'gallery_ids'=>array_values(array_map('intval',(array)$p->get_gallery_image_ids())),
    'attributes'=>$attrs,'variations'=>$vars,'seo'=>self::seo_snapshot($p->get_id())
   );
