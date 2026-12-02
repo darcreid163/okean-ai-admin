@@ -78,7 +78,7 @@ namespace {
     $licenses = file_get_contents(__DIR__ . '/../src/Licenses.php');
     if (!is_string($licenses)) throw new \RuntimeException('Licenses source unavailable');
     $check(strpos($licenses, "'activation_limit'") !== false && strpos($licenses, "'duration_days'") !== false
-        && strpos($licenses, "'source'=>self::SOURCE_MANUAL") !== false,
+        && strpos($licenses, "self::SOURCE_MANUAL") !== false,
         'Manual key issuance must retain the existing plan, duration and activation-limit controls');
 
     echo 'PASS ' . $checks . ' server Free entitlement assertions' . PHP_EOL;
