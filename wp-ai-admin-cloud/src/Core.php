@@ -27,8 +27,14 @@ final class Core {
         // If a valid server-issued licence exists but its link was lost during
         // an interrupted upgrade, restore that link from the licence registry.
         $account=$this->store->row('SELECT owner,plan,quota_scheme,license_id FROM '.$this->store->table('accounts').' WHERE owner=?',[$owner]);
-        if (!$account || !empty($account['license_id'])) return;
+        if (!$account) return;
         $now=time();
+        if (!empty($account['license_id'])) {
+            // Refresh expiry and apply the licence subsystem's audited Free
+            // fallback before deciding whether a new baseline is required.
+            $account=Licenses::syncAccount($this->store,$this->policy,$owner,$now,$account);
+            if (!empty($account['license_id'])) return;
+        }
         $issued=$this->store->row(
             'SELECT id,plan,quota_scheme FROM '.$this->store->table('licenses').'
              WHERE owner=? AND status=? AND starts_at<=? AND (expires_at IS NULL OR expires_at>?)
