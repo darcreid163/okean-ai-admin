@@ -29,15 +29,8 @@ class OAI_Quota {
  /** @deprecated Local Owner is the Free plan; it never bypasses metering. */
  public static function is_engineering_access(){return false;}
 
- private static function local_plan(){
-  $s=OAI_License::status();
-  // An unpaired, valid Local Owner licence is the standalone Free plan.
-  if(!empty($s['active'])&&($s['mode']??'')===OAI_License::LOCAL_MODE&&!empty($s['local_valid']))return 'free';
-  $p=sanitize_key((string)($s['plan']??''));
-  if(isset(self::PLANS[$p]))return $p;
-  $p=sanitize_key((string)get_option('oai_plan','free'));
-  return isset(self::PLANS[$p])?$p:'free';
- }
+ /** Local options and Local Owner metadata are never quota authorities. */
+ private static function local_plan(){return 'unknown';}
 
  /** Current paid plan for paired sites is derived only from a verified Cloud projection. */
  public static function current_plan(){
@@ -49,7 +42,9 @@ class OAI_Quota {
    $plan=sanitize_key((string)($projection['plan']??''));
    return in_array($cloud['state']??'',['verified','stale'],true)&&isset(self::PLANS[$plan])?$plan:'unknown';
   }
-  return self::local_plan();
+  // An unpaired installation has no entitlement until the Cloud Gateway
+  // provisions and signs one. Never infer Free (or a paid plan) locally.
+  return 'unknown';
  }
 
  public static function period_key($plan=null){
@@ -61,7 +56,9 @@ class OAI_Quota {
   return $period==='day'?gmdate('Y-m-d',$now):gmdate('Y-m',$now);
  }
 
- public static function local_status(){return self::public_status(self::local_plan());}
+ public static function local_status(){
+  return array('plan'=>'unknown','label'=>'Тариф не подтверждён сервером','limit'=>null,'used'=>null,'reserved'=>null,'remaining'=>null,'period'=>'','period_key'=>'','reset_at'=>'','source'=>'cloud','state'=>'unpaired','available'=>false,'reason'=>'cloud_pairing_required','quota_status'=>'unknown','verified_at'=>0,'expires_at'=>0);
+ }
 
  public static function status(){
   $paired=class_exists('OAI_Gateway_Pairing')&&OAI_Gateway_Pairing::is_connected();
@@ -75,6 +72,7 @@ class OAI_Quota {
    }
    return array('plan'=>'unknown','label'=>'Тариф не подтверждён сервером','limit'=>null,'used'=>null,'reserved'=>null,'remaining'=>null,'period'=>'','period_key'=>'','reset_at'=>'','source'=>'cloud','state'=>'unknown','available'=>false,'reason'=>(string)($cloud['reason']??'projection_unavailable'),'quota_status'=>'unknown','verified_at'=>(int)($cloud['checked_at']??0),'expires_at'=>0);
   }
+  // No local counter, option or Local Owner licence may provide a quota.
   return self::local_status();
  }
 
@@ -206,7 +204,9 @@ class OAI_Quota {
   if(class_exists('OAI_Gateway_Pairing')&&OAI_Gateway_Pairing::is_connected())return new WP_Error('oai_cloud_quota_authority','Paired sites must use the centrally metered Cloud Gateway; local quota writes are disabled',array('status'=>409));
   if(!preg_match('/^[a-f0-9]{64}$/D',(string)$key))return new WP_Error('oai_quota_request','A stable request key is required',array('status'=>400));
   return self::transaction(function()use($key,$channel,$amount,$fingerprint,$legacy_key){
-   global $wpdb;$s=self::status();$usage=OAI_DB::quota_table();$events=OAI_DB::quota_events_table();$at=current_time('mysql',true);
+   global $wpdb;$s=self::status();
+   if(empty($s['available'])||!is_int($s['limit']??null)||$s['limit']<1)return new WP_Error('oai_cloud_entitlement_required','A verified server entitlement is required before billable actions',array('status'=>503,'reason'=>$s['reason']??'entitlement_unavailable'));
+   $usage=OAI_DB::quota_table();$events=OAI_DB::quota_events_table();$at=current_time('mysql',true);
    self::query($wpdb->prepare('INSERT INTO '.$usage.' (plan,period_key,used,reserved,updated_at) VALUES (%s,%s,0,0,%s) ON DUPLICATE KEY UPDATE updated_at=updated_at',$s['plan'],$s['period_key'],$at));
    $balance=self::row($wpdb->prepare('SELECT used,reserved FROM '.$usage.' WHERE plan=%s AND period_key=%s FOR UPDATE',$s['plan'],$s['period_key']));
    if(!is_array($balance))throw new RuntimeException('Quota balance missing');
@@ -266,6 +266,7 @@ class OAI_Quota {
   global $wpdb;
   $amount=max(1,absint($amount));
   $s=self::status();
+  if(empty($s['available'])||!is_int($s['limit']??null)||$s['limit']<1)return new WP_Error('oai_cloud_entitlement_required','A verified server entitlement is required before billable actions',array('status'=>503,'reason'=>$s['reason']??'entitlement_unavailable'));
   if($s['used']+$s['reserved']+$amount>$s['limit']){
    return new WP_Error('oai_quota_exceeded','Лимит запросов текущего периода исчерпан',array(
     'status'=>429,'limit'=>$s['limit'],'used'=>$s['used'],
