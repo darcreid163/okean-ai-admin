@@ -8,6 +8,24 @@ $snapshot=getenv('WPAI_UPGRADE_SNAPSHOT');
 if (!in_array($phase,['seed','upgraded','repeat','restored','upgraded-again'],true) || !$snapshot) {
     throw new RuntimeException('Explicit acceptance phase and snapshot path required');
 }
+// WP-CLI eval-file may enter without the active plugin bootstrap after an
+// upgrade/restore boundary. Require the registered plugin entrypoint explicitly
+// only when WordPress says this plugin is active; never load a deactivated plugin.
+$active_plugins = (array) get_option('active_plugins', array());
+$plugin_entry = 'okean-ai-admin/okean-ai-admin.php';
+if (!in_array($plugin_entry, $active_plugins, true)) {
+    throw new RuntimeException('Historical/current Native plugin is not active in this disposable phase');
+}
+if (!class_exists('OAI_Gateway_Pairing')) {
+    $plugin_main = WP_PLUGIN_DIR . '/okean-ai-admin/okean-ai-admin.php';
+    if (!is_file($plugin_main)) {
+        throw new RuntimeException('Active Native plugin entrypoint is missing from the disposable site');
+    }
+    require_once $plugin_main;
+}
+if (!class_exists('OAI_Gateway_Pairing')) {
+    throw new RuntimeException('Active Native plugin bootstrap did not load OAI_Gateway_Pairing');
+}
 global $wpdb;
 function nativeRestoreAssert($ok,$message) { if (!$ok) throw new RuntimeException($message); }
 wp_set_current_user(1);
