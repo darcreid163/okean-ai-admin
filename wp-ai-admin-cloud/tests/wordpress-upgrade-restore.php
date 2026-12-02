@@ -1,6 +1,6 @@
 <?php
 // WP-CLI eval-file uses eval(); no strict_types declaration here.
-use WPAICloudGateway\{Core,Fault,OAuth,Security,Settings,Signer,Store,Transport,Vault,WordPress};
+use WPAICloudGateway\{Core,Fault,Licenses,OAuth,QuotaPolicy,Security,Settings,Signer,Store,Transport,Vault,WordPress};
 
 if (!defined('WP_CLI') || !WP_CLI || getenv('OAI_DISPOSABLE_WP_TEST')!=='1') throw new RuntimeException('Disposable WP-CLI opt-in required');
 $phase=getenv('WPAI_CLOUD_UPGRADE_PHASE');
@@ -159,7 +159,7 @@ if($phase==='seed') {
             cloudUpgradeAssert(!is_wp_error($registeredUser),'WordPress user registration failed for FREE entitlement acceptance');
             $registeredUser=get_user_by('id',(int)$registeredUser);
         }
-        cloudUpgradeAssert($registeredUser instanceof \\WP_User,'FREE registration fixture user is missing');
+        cloudUpgradeAssert($registeredUser instanceof \WP_User,'FREE registration fixture user is missing');
         $freeOwner=(string)$registeredUser->ID;
         $freeAccount=$store->row('SELECT plan,license_id FROM '.$store->table('accounts').' WHERE owner=?',[$freeOwner]);
         cloudUpgradeAssert(is_array($freeAccount) && $freeAccount['plan']==='free' && !empty($freeAccount['license_id']),'New WordPress registration did not receive a linked FREE entitlement');
@@ -169,6 +169,14 @@ if($phase==='seed') {
         $freeUsage=$core->usage($freeOwner,time());
         cloudUpgradeAssert($freeUsage['plan']==='free' && $freeUsage['limit']===50 && $freeUsage['period_kind']===QuotaPolicy::DAY,'New registration did not receive the 50/day FREE quota');
         cloudUpgradeAssert(Settings::eligible($freeOwner),'New registration is not eligible for full service access');
+        if ($phase==='upgraded') {
+            // Carry the legitimate registration fixture through the paired
+            // backup/restore assertions that follow this first upgrade phase.
+            $state['rows']=cloudUpgradeRows($store);
+            $state['options']=cloudUpgradeOptions();
+            $state['tables']=$wpdb->get_col('SHOW TABLES');
+            cloudUpgradeAssert(file_put_contents($snapshot,Security::canonical($state))!==false,'Cannot persist FREE registration fixture snapshot');
+        }
     }
     $actualTables=$wpdb->get_col('SHOW TABLES');
     $expectedTables=$state['tables'];
