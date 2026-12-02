@@ -52,6 +52,12 @@ namespace {
 
     $wpdb->row = null;
     $check(!\WPAICloudGateway\Settings::eligible('42'), 'Missing server-side entitlement must fail closed');
+
+    $wpdb->row = ['account_plan'=>'pro','account_scheme'=>'tariffs_v3','legacy_migrated'=>1,'plan'=>null,'status'=>null,'starts_at'=>null,'expires_at'=>null];
+    $check(\WPAICloudGateway\Settings::eligible('42'), 'Owner-approved migrated legacy entitlement must remain eligible without minting a new paid licence');
+    $wpdb->row = ['account_plan'=>'pro','account_scheme'=>'tariffs_v3','legacy_migrated'=>0,'plan'=>null,'status'=>null,'starts_at'=>null,'expires_at'=>null];
+    $check(!\WPAICloudGateway\Settings::eligible('42'), 'A paid-looking account row without a licence or migration audit must fail closed');
+    $wpdb->row = null;
     $canManageOptions = true;
     $check(!\WPAICloudGateway\Settings::eligible('42'), 'Administrator role alone must not grant an unlicensed paid or Free entitlement');
     $gatewayAccess='1'; $gatewayAccessRevoked=null;
