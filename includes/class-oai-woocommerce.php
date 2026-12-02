@@ -43,9 +43,22 @@ class OAI_WooCommerce {
  }
  public static function get_full($id){
   if(!self::available())return new WP_Error('oai_woo','WooCommerce unavailable',array('status'=>503));
-  $p=wc_get_product((int)$id);if(!$p)return new WP_Error('oai_not_found','Product not found',array('status'=>404));
+  // WooCommerce may retain WC_Product objects in its object-cache group after
+  // edits made through WordPress taxonomy APIs or another plugin. Conflict and
+  // rollback checks must compare the authoritative persisted state, not a
+  // previously hydrated product object.
+  $id=(int)$id;
+  if($id>0){
+   wp_cache_delete($id,'products');
+   clean_post_cache($id);
+  }
+  $p=wc_get_product($id);if(!$p)return new WP_Error('oai_not_found','Product not found',array('status'=>404));
   $attrs=array();foreach((array)$p->get_attributes() as $a)$attrs[]=self::attribute_snapshot($a);
-  $vars=array();if($p->is_type('variable'))foreach((array)$p->get_children() as $child){$v=wc_get_product($child);if($v)$vars[]=self::variation_snapshot($v);}
+  $vars=array();if($p->is_type('variable'))foreach((array)$p->get_children() as $child){
+   wp_cache_delete((int)$child,'products');
+   clean_post_cache((int)$child);
+   $v=wc_get_product($child);if($v)$vars[]=self::variation_snapshot($v);
+  }
   return array(
    'id'=>(int)$p->get_id(),'type'=>(string)$p->get_type(),'sku'=>(string)$p->get_sku(),'name'=>(string)$p->get_name(),
    'slug'=>(string)$p->get_slug(),'description'=>(string)$p->get_description(),'short_description'=>(string)$p->get_short_description(),
