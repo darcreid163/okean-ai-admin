@@ -16,11 +16,8 @@ class OAI_Quota {
   return $wpdb->get_results($wpdb->prepare('SELECT request_key,channel,units,state,reserved_units,created_at FROM '.$table.' ORDER BY created_at DESC,request_key DESC LIMIT %d',$limit),ARRAY_A);
  }
 
- /** @deprecated Local Owner is the Free plan; it never bypasses metering. */
+ /** Legacy compatibility: engineering access never bypasses server metering. */
  public static function is_engineering_access(){return false;}
-
- /** Local options and Local Owner metadata are never quota authorities. */
- private static function local_plan(){return 'unknown';}
 
  /** Current paid plan for paired sites is derived only from a verified Cloud projection. */
  public static function current_plan(){
