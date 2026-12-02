@@ -5,7 +5,7 @@ declare(strict_types=1);
 use WPAICloudGateway\{Settings,Store,WordPress,Fault,Admin,Security,QuotaPolicy};
 define('ABSPATH',__DIR__.'/fixtures/wordpress/'); define('ARRAY_A','ARRAY_A');
 define('AUTH_KEY',str_repeat('a',64)); define('AUTH_SALT',str_repeat('b',64));
-$options=[]; $autoload=[]; $routes=[]; $actions=[]; $loggedIn=true; $admin=true; $ssl=true; $coldOptions=false;
+$options=[]; $autoload=[]; $routes=[]; $actions=[]; $userMeta=[]; $loggedIn=true; $admin=true; $ssl=true; $coldOptions=false;
 function get_option($name,$default=false) {
     global $options,$coldOptions;
     if(!array_key_exists($name,$options))return $default;
@@ -24,6 +24,9 @@ function add_action($name,$callback) { global $actions; $actions[$name][]=$callb
 function add_filter($name,$callback,$priority=10,$args=1) {}
 function register_rest_route($namespace,$route,$args) { global $routes; $routes[$namespace.$route][]=$args; }
 function is_user_logged_in() { global $loggedIn; return $loggedIn; }
+function get_user_meta($id,$key,$single=false) { global $userMeta; return $userMeta[$id][$key]??''; }
+function update_user_meta($id,$key,$value) { global $userMeta; $userMeta[$id][$key]=$value; return true; }
+function delete_user_meta($id,$key) { global $userMeta; unset($userMeta[$id][$key]); return true; }
 function current_user_can($capability) { global $admin; return $capability==='manage_options'?$admin:true; }
 function is_ssl() { global $ssl; return $ssl; }
 function get_current_user_id() { return 42; }
@@ -183,7 +186,7 @@ check(WordPress::mcp(new TestRequest($headers,$message,'GET'))->status===405,'Un
 $notify=new TestRequest($headers,['jsonrpc'=>'2.0','method'=>'notifications/initialized']);
 $notifyResponse=WordPress::mcp($notify);
 check($notifyResponse->status===202 && WordPress::emptyNotification(false,$notifyResponse,$notify,null),'Notification not empty 202');
-$admin=false;check(WordPress::mcp($req)->status===403,'Demoted user retained gateway access');$admin=true;
+$admin=false;Settings::roleChanged(42,'subscriber',['administrator']);check(WordPress::mcp($req)->status===403,'Demoted user retained gateway access');$admin=true;
 $ssl=false;check(WordPress::mcp($req)->status===403,'HTTP gateway accepted');$ssl=true;
 $core->revokeToken($owner,hash('sha256',$token),time());
 check(WordPress::mcp($req)->status===401,'Revoked HTTP gateway token accepted');
