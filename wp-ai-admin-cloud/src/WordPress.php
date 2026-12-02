@@ -43,22 +43,6 @@ final class WordPress {
         WooCommercePayments::boot();
         ReconciliationAdmin::boot();
     }
-    /** Provision a full-access server FREE entitlement for each new WP user. */
-    public static function provisionRegisteredUser(int $userId): void {
-        if ($userId<=0 || !self::ready()) return;
-        $owner=(string)$userId;
-        try {
-            Settings::account($owner);
-            self::core()->ensureAccount($owner);
-            // Grant the ordinary-user access marker only after the server licence
-            // exists. grantGatewayAccess preserves an explicit revocation marker.
-            Settings::grantGatewayAccess($owner);
-        } catch (\Throwable $e) {
-            // Never interrupt WordPress registration if Cloud is temporarily down.
-            // The first authenticated service request retries provisioning.
-            error_log('WP AI Admin FREE provisioning deferred: '.get_class($e));
-        }
-    }
     private static function migrate(): void {
         $store=self::database();
         if ((string)get_option('wpai_gateway_db_version','')==='4') {
