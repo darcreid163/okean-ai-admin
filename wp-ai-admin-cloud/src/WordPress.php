@@ -27,6 +27,10 @@ final class WordPress {
         return self::$core=new Core(self::database(),new Vault($keys['vault']),new HttpsTransport(),Settings::policy(),new Signer($keys['signing']));
     }
     public static function boot(string $file): void {
+        // Provision the server-owned FREE licence as soon as WordPress creates
+        // an account. If Cloud is temporarily unavailable, the next authenticated
+        // Cloud request retries provisioning before checking access.
+        add_action('user_register',[self::class,'provisionRegisteredUser'],10,1);
         add_action('rest_api_init',[self::class,'routes']);
         add_action('template_redirect',[Surface::class,'serve'],-10);
         add_filter('rest_post_dispatch',[self::class,'secureRestHeaders'],10,3);
@@ -39,6 +43,20 @@ final class WordPress {
         add_action('template_redirect',[self::class,'serveLicenseReveal'],1);
         WooCommercePayments::boot();
         ReconciliationAdmin::boot();
+    }
+    public static function provisionUser(int|string $userId): void {
+        $owner=(string)(int)$userId;
+        if ((int)$owner<=0) throw new Fault('cloud_account_required',400);
+        Settings::account($owner);
+        self::core()->ensureAccount($owner);
+    }
+    public static function provisionRegisteredUser(int $userId): void {
+        try { self::provisionUser($userId); }
+        catch (\Throwable $e) {
+            // Do not break WordPress registration if Cloud is temporarily down.
+            // Authenticated provisioning retries before granting service access.
+            error_log('WP AI Admin FREE licence provisioning deferred: '.get_class($e));
+        }
     }
     private static function migrate(): void {
         $store=self::database();
@@ -276,8 +294,11 @@ final class WordPress {
     }
     public static function provisioningPermission(): bool|\WP_Error {
         // WordPress validates application passwords or cookie+REST nonce. Cloud bearer tokens never authorize provisioning.
-        if (!is_user_logged_in() || !Settings::eligible((string)get_current_user_id())) return new \WP_Error('cloud_auth_required','WordPress authentication required',['status'=>401]);
+        if (!is_user_logged_in()) return new \WP_Error('cloud_auth_required','WordPress authentication required',['status'=>401]);
         if (!is_ssl()) return new \WP_Error('cloud_https_required','HTTPS required',['status'=>403]);
+        try { self::provisionUser((int)get_current_user_id()); }
+        catch (\Throwable $e) { return new \WP_Error('cloud_provisioning_unavailable','Cloud licence provisioning is temporarily unavailable',['status'=>503]); }
+        if (!Settings::eligible((string)get_current_user_id())) return new \WP_Error('cloud_entitlement_required','An active server-issued licence is required',['status'=>403]);
         return true;
     }
     private static function requireProvisioning(): void {
@@ -441,7 +462,7 @@ final class WordPress {
                     if(!is_string($p['token']??null)||!is_string($p['client_id']??null))throw new Fault('invalid_request');
                     $oauth->revoke($p['token'],$p['client_id']);return self::response((object)[]);
                 }
-                $eligible=function(string $id): bool { try { if(!Settings::eligible($id))return false;Settings::account($id);return true; } catch(\Throwable $e){return false;} };
+                $eligible=function(string $id): bool { try { self::provisionUser((int)$id); return Settings::eligible($id); } catch(\Throwable $e){return false;} };
                 return self::response($oauth->exchange($p,time(),$eligible));
             } catch(Fault $e) { return self::response(['error'=>$e->reason],$e->status); }
             catch(\Throwable $e) { return self::response(['error'=>'temporarily_unavailable'],503); }
