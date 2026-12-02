@@ -51,7 +51,15 @@ class OAI_Quota {
    $projection=is_array($cloud['projection']??null)?$cloud['projection']:array();
    $plan=sanitize_key((string)($projection['plan']??''));
    if(in_array($cloud['state']??'',['verified','stale'],true)&&preg_match('/^[a-z0-9_]{1,32}$/D',$plan)){
-    return array('plan'=>$plan,'label'=>(string)($projection['plan_label']??ucfirst($plan)),'limit'=>isset($projection['limit'])?(int)$projection['limit']:null,'used'=>(int)($projection['used']??0),'reserved'=>(int)($projection['reserved']??0),'remaining'=>isset($projection['remaining'])?(int)$projection['remaining']:null,'period'=>(string)($projection['period_kind']??'calendar_day_utc'),'period_key'=>(string)($projection['period']??''),'reset_at'=>(string)($projection['period_end_utc']??''),'source'=>'cloud','state'=>(string)$cloud['state'],'available'=>true,'reason'=>(string)($cloud['reason']??''),'quota_status'=>(string)($projection['quota_status']??'approved'),'verified_at'=>(int)($cloud['checked_at']??0),'expires_at'=>(int)($projection['expires_at']??0));
+    $state=(string)$cloud['state'];
+    $limit=isset($projection['limit'])?(int)$projection['limit']:null;
+    $quota_status=(string)($projection['quota_status']??'approved');
+    // A cached signed projection may remain useful for display while stale,
+    // but it must never authorize a new billable dispatch. Pending owner approval
+    // likewise has no usable quota, even though its signed plan is displayable.
+    $available=$state==='verified'&&$quota_status==='approved'&&is_int($limit)&&$limit>=1;
+    $reason=$available?'':($state!=='verified'?'stale_projection':($quota_status!=='approved'?'quota_pending':'entitlement_unavailable'));
+    return array('plan'=>$plan,'label'=>(string)($projection['plan_label']??ucfirst($plan)),'limit'=>$limit,'used'=>(int)($projection['used']??0),'reserved'=>(int)($projection['reserved']??0),'remaining'=>isset($projection['remaining'])?(int)$projection['remaining']:null,'period'=>(string)($projection['period_kind']??'calendar_day_utc'),'period_key'=>(string)($projection['period']??''),'reset_at'=>(string)($projection['period_end_utc']??''),'source'=>'cloud','state'=>$state,'available'=>$available,'reason'=>$reason,'quota_status'=>$quota_status,'verified_at'=>(int)($cloud['checked_at']??0),'expires_at'=>(int)($projection['expires_at']??0));
    }
    return array('plan'=>'unknown','label'=>'Тариф не подтверждён сервером','limit'=>null,'used'=>null,'reserved'=>null,'remaining'=>null,'period'=>'','period_key'=>'','reset_at'=>'','source'=>'cloud','state'=>'unknown','available'=>false,'reason'=>(string)($cloud['reason']??'projection_unavailable'),'quota_status'=>'unknown','verified_at'=>(int)($cloud['checked_at']??0),'expires_at'=>0);
   }
