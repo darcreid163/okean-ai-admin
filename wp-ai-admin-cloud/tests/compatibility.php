@@ -201,10 +201,10 @@ check(WPAICloudGateway\Settings::sseEndpoint()==='https://wpaiadmin.ru/sse','Wro
 check(WPAICloudGateway\Surface::authorizationMetadata()['issuer']==='https://wpaiadmin.ru/wpai-cloud','Central issuer conflicts with native OAuth');
 check(WPAICloudGateway\Surface::resourceMetadata()['resource']==='https://wpaiadmin.ru/mcp','Wrong public audience');
 check(WPAICloudGateway\Surface::routeKind('/mcp')==='mcp' && str_contains(WPAICloudGateway\Surface::challenge(),'oauth-protected-resource/mcp'),'Alias/discovery challenge missing');
-$admin=false;check(!WPAICloudGateway\Settings::eligible('42'),'Unapproved subscriber access');
-update_option('wpai_gateway_beta_users',[42],false);check(WPAICloudGateway\Settings::eligible('42'),'Approved beta user blocked');
-check(WordPress::provisioningPermission()===true,'Beta user provisioning blocked');
-update_option('wpai_gateway_beta_users',[],false);check(!WPAICloudGateway\Settings::eligible('42'),'Removed beta user still eligible');$admin=true;
+$admin=false;check(!WPAICloudGateway\Settings::eligible('42'),'Explicitly revoked subscriber access');
+update_option('wpai_gateway_beta_users',[42],false);check(!WPAICloudGateway\Settings::eligible('42'),'Legacy beta whitelist must not override an explicit access revocation');
+check(WordPress::provisioningPermission() instanceof WP_Error,'Revoked user provisioning must remain blocked');
+update_option('wpai_gateway_beta_users',[],false);check(!WPAICloudGateway\Settings::eligible('42'),'Removing beta metadata must not change the revoked access state');$admin=true;
 $endpointRequests=[];$loopbackBad=false;
 function wp_remote_post($url,$args) {
     global $endpointRequests,$loopbackBad;
