@@ -94,10 +94,18 @@ try {
     licCheck($store->row('SELECT license_id FROM '.$store->table('accounts').' WHERE owner=?',['lic-legacy-mismatch'])['license_id']===null,'Mismatched legacy plan was force-licensed');
     $store->execute('INSERT INTO '.$store->table('accounts').' (owner,plan,quota_scheme) VALUES (?,?,?)',['lic-legacy-compatible','pro',QuotaPolicy::LEGACY]);
     $core->ensureAccount('lic-legacy-compatible');
+    licCheck($store->row('SELECT license_id FROM '.$store->table('accounts').' WHERE owner=?',['lic-legacy-compatible'])['license_id']===null,'Paid-looking legacy row without an approved migration was automatically licensed');
+    $store->execute('INSERT INTO '.$store->table('accounts').' (owner,plan,quota_scheme) VALUES (?,?,?)',['lic-forged-paid','pro',QuotaPolicy::TARGET]);
+    $core->ensureAccount('lic-forged-paid');
+    licCheck($store->row('SELECT license_id FROM '.$store->table('accounts').' WHERE owner=?',['lic-forged-paid'])['license_id']===null,'Current paid-looking account row without a licence was automatically licensed');
+
+    Core::migrateRetiredSchemes($store,$policy,$now);
+    $core->ensureAccount('lic-legacy-compatible');
     $legacyLink=$store->row('SELECT license_id FROM '.$store->table('accounts').' WHERE owner=?',['lic-legacy-compatible'])['license_id'];
-    licCheck($legacyLink!==null,'Compatible legacy plan did not receive an automatic licence');
+    licCheck($legacyLink!==null,'Owner-approved legacy migration did not provision its bound licence');
     $legacyLicence=licFind($core->allLicenses(),(string)$legacyLink);
     licCheck($legacyLicence['plan']==='pro'&&$legacyLicence['quota_scheme']===QuotaPolicy::TARGET,'Legacy automatic licence was not migrated to the final daily scheme');
+    licCheck($store->row('SELECT license_id FROM '.$store->table('accounts').' WHERE owner=?',['lic-forged-paid'])['license_id']===null,'A neighbouring paid-looking row borrowed another account migration');
     $core->ensureAccount('lic-scheme-default');
     $core->setPlan($operator,'lic-scheme-default','free',$now,QuotaPolicy::TARGET);
     $schemeDefault=$core->issueLicense($operator,'lic-scheme-default','pro',$now);
