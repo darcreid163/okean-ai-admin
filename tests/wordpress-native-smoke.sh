@@ -43,17 +43,7 @@ for source in okean-ai-admin.php includes starter-themes README.txt; do
 done
 cp -a "$GITHUB_WORKSPACE/okean-ai-admin.php" "$GITHUB_WORKSPACE/includes" "$GITHUB_WORKSPACE/starter-themes" "$GITHUB_WORKSPACE/README.txt" "$WORK/site/wp-content/plugins/okean-ai-admin/"
 echo "PASS: current Native files restored into disposable WordPress site"
-if ! wp_test plugin activate okean-ai-admin/okean-ai-admin.php; then
-  echo "FAIL: current Native plugin activation failed immediately after historical restore" >&2
-  echo "=== Disposable plugin inventory ===" >&2
-  wp_test plugin list --fields=name,status,version --format=table >&2 || true
-  echo "=== Disposable WordPress/PHP diagnostic ===" >&2
-  wp_test eval 'echo wp_json_encode(array("php"=>PHP_VERSION,"wp"=>get_bloginfo("version"),"active_plugins"=>(array)get_option("active_plugins",array()),"plugin_file"=>is_file(WP_PLUGIN_DIR."/okean-ai-admin/okean-ai-admin.php"),"includes_dir"=>is_dir(WP_PLUGIN_DIR."/okean-ai-admin/includes")))."\\n";' >&2 || true
-  echo "=== Loopback PHP server log ===" >&2
-  tail -n 100 "$WORK/wp-http.log" >&2 || true
-  exit 1
-fi
-echo "PASS: current Native plugin activation succeeded"
+wp_test eval '$plugin="okean-ai-admin/okean-ai-admin.php"; $result=activate_plugin($plugin); $active=(array)get_option("active_plugins",array()); $probe=array("result_is_error"=>is_wp_error($result),"result_error"=>is_wp_error($result)?$result->get_error_message():null,"active_plugins"=>$active,"plugin_file"=>is_file(WP_PLUGIN_DIR."/".$plugin),"db_class_loaded"=>class_exists("OAI_DB"),"db_version_defined"=>defined("OAI_DB_VERSION")); echo "Native activation result: ".wp_json_encode($probe)."\\n"; if(is_wp_error($result)||!in_array($plugin,$active,true)){ throw new RuntimeException("Current Native activation did not persist: ".wp_json_encode($probe)); } echo "PASS: current Native plugin activation persisted\\n";'
 # Verify activation in the same WordPress bootstrap used by the following
 # runtime probe; WP-CLI's is-active command has inconsistent slug handling
 # for a plugin installed under a nested directory.
