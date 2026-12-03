@@ -163,7 +163,16 @@ final class Admin {
                     else throw new Fault('unknown_form_action');
                 }
             } catch (Fault $e) { $output=['error'=>$e->reason]; }
-            catch (\Throwable $e) { $output=['error'=>'gateway_service_unavailable']; }
+            catch (\Throwable $e) {
+                // Keep the admin response generic while recording a safe incident reference.
+                // Never log exception messages, stack traces, credentials, request payloads or SQL parameters.
+                $incident='wpai-'.str_replace('-','',wp_generate_uuid4());
+                $failedAction=isset($action)&&is_string($action)&&preg_match('/^[a-z_]{1,32}$/D',$action)?$action:'unknown';
+                $location=basename($e->getFile()).':'.$e->getLine();
+                error_log(sprintf('[WP AI Admin Cloud] admin_action_failure incident=%s action=%s type=%s code=%s location=%s',
+                    $incident,$failedAction,get_class($e),(string)$e->getCode(),$location));
+                $output=['error'=>'gateway_service_unavailable','incident'=>$incident];
+            }
         }
         echo '<hr><h2>Gateway — тестовый режим</h2><p>Сервер '.(WordPress::configured()?'настроен':'выключен или требует настройки').'. MCP: <code>'.esc_html(Settings::endpoint()).'</code></p>';
         echo '<p>Каждый зарегистрированный пользователь WordPress сразу получает серверную лицензию FREE и полный доступ к Gateway без бета-допуска: 50 действий в сутки UTC, без оплаты и ручного подтверждения. Платные тарифы активируются только после подтверждённой оплаты Robokassa либо ручной выдачи лицензии администратором Cloud Core. Дневные квоты: Daily — 500, Pro — 2 000, PRO+ — 5 000, PRO++ — 10 000 действий в сутки UTC. Native-плагин не может самостоятельно менять тариф, лицензию или квоту. Исторические аккаунты legacy_monthly_v1 сохраняют прежние месячные условия до отдельно авторизованного перевода. Cloud Core — единственный источник плана, лицензии и квоты. Ручной сброс дневной квоты доступен только администратору на стороне сервера; публичного REST/MCP-инструмента для сброса нет.</p>';
