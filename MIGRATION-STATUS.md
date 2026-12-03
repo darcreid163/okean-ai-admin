@@ -1,56 +1,91 @@
-> **Current status notice — 2026-11-24:** This file's detailed entries below are historical snapshots and are not the current release/version/tariff authority. The authoritative repository inventory, exact PR stack, installed runtime facts, current security blockers and integration order are in [REPOSITORY-RECONCILIATION-2026-11-24.md](docs/REPOSITORY-RECONCILIATION-2026-11-24.md). In particular, the repository is PRIVATE; `main` is Native 2.1.17 + Cloud Core 0.3.13-dev; the site reports Native 2.1.18 + Cloud Core 0.3.13-dev; there is no single qualified integrated release SHA. Do not use historical quota or price values below for migration or sales configuration.
+# WP AI Admin — migration and runtime status
 
-# WP AI Admin — PUBLICATION BLOCKED (publication and installation)
+**Актуальность: 3 декабря 2026.** Этот документ заменяет противоречивые исторические статусы в нижних разделах прежней версии. Старые отчёты и SHA сохранены в Git history и датированных документах; их старые тарифы, версии и результаты CI не являются текущей инструкцией.
 
-## Version authority
+## 1. Рабочий production baseline — read-only observation
 
-- Combined integration working candidate: **Native 2.1.17** (`OAI_DB_VERSION=24`), **Cloud Core 0.3.11** as the restored baseline (Gateway schema **4**); **unreleased Cloud 0.3.13-dev** as the explicitly changed candidate, including the hash-only licence registry and the approved plan catalogue.
-- Previously recorded ZIP hashes, retained for provenance only (they do not identify the current working tree): Native `4bf534f3a30344fa94cf599d526477887ed89175e494d32b6b35e5a05f1cc1ac`; Cloud `b83ebc098b5ef3e22b7f083df8d26849c233839b226d516725c027984de82793`.
-- Site-installed Native versions must be rechecked before deployment; historical checks differed between sites. Installed file hashes remain unverified.
-- Canonical endpoints and identity preservation are unchanged. Do not use GitHub Actions credentials to access production.
+- Site: https://wpaiadmin.ru/
+- Native: **2.1.18**
+- Cloud Core: **0.3.13-dev**
+- WordPress: **7.1.5**
+- PHP: **8.5.13**
+- WooCommerce: **11.3.1**
+- Elementor: **4.4.2**
+- Theme: Woodmart Child 1.0.0 (parent Woodmart 8.6.7)
+- Gateway: enabled
+- Cloud Gateway DB schema: **4**
+- Active server entitlement: **PRO++ / businesspro**, scheme **tariffs_v3**, **10,000 actions per UTC day**
+- Runtime health: DB, REST, HTTPS, uploads, WooCommerce, Elementor and plugin diagnostics reported OK.
+- Native runtime reports 44 registered commands, 36 handlers, no missing handlers; direct live-write execution is false and human approval is required.
 
-## Current source state — 14 November 2026
+This is the compatibility baseline. The read-only audit did not deploy files, change options, mutate licences, reset quotas or run database migrations. Installed PHP file hashes are not verified; the remote file interface does not expose plugin source directories.
 
-`main` at `436aa3be2865f6f92aa9c7b550a6e2f8c62562cb` (squash of PR #189) passed both hosted workflows:
-[Native](https://github.com/darcreid163/okean-ai-admin/actions/runs/43596399424)
-and [Cloud](https://github.com/darcreid163/okean-ai-admin/actions/runs/43596399421).
-The preceding feature HEAD `518e35557144a50dfaa47541d94246433187b93d` also passed
-[Native](https://github.com/darcreid163/okean-ai-admin/actions/runs/43596115991)
-and [Cloud](https://github.com/darcreid163/okean-ai-admin/actions/runs/43596116004).
-These results establish CI for the cited SHAs only. Follow-up branches, including
-documentation-only changes, require their own exact-HEAD checks. Staging,
-installed-file parity, external-client acceptance and publication gates are not
-implied by these results.
+## 2. Current GitHub integration candidate
 
-## Current plans and licences
+- Canonical repository: darcreid163/okean-ai-admin (PUBLIC).
+- Default branch: main; current baseline commit observed: 5b2f0508c5eb68846009e17d5d18455a5aa10097.
+- Current integration PR: [#282](https://github.com/darcreid163/okean-ai-admin/pull/282).
+- Branch: integration/cloud-free-native-diagnostics-20261203.
+- Native candidate: **2.1.19**, DB schema 25.
+- Cloud Core candidate: **0.3.13-dev**, Gateway schema 4.
+- PR #282 remains Draft/open and has not been merged or deployed.
+- The candidate includes Cloud FREE entitlement provisioning, safe diagnostics, admin-only operator bootstrap, Native Cloud-only entitlement/quota enforcement, external REST read-only restrictions, Agent write restrictions, Cloud Gateway dispatch authorization, fresh WooCommerce rollback snapshots and migration compatibility tests.
+- A complete exact-head CI run on SHA d24bce51e7708b49b916e03b681432289c9752ec passed Native, Cloud and Secret History Scan. Further source changes have since been added to the PR; those older green results do not qualify the current HEAD. Check the latest PR checks before any release decision.
 
-- Target catalogue (`schemes.tariffs_v3`): Free **100 actions/UTC day**; Pro 2,000 ₽/month, PRO+ 5,000 ₽/month and PRO++ 10,000 ₽/month, each `requires_owner_approval` with a `null` limit. PRO+/PRO++ are display names for the stable slugs `business`/`businesspro`.
-- The active default remains the frozen `tariffs_v2` until a separately authorized account/tariff migration. Free is 100 actions/UTC day in both schemes.
-- Billable calls on a pending paid plan fail closed with `plan_quota_not_configured`; reads, verification, receipts, rollback and usage remain available. No paid limit is invented or carried over.
-- Cloud Core alone decides plan, licence, quota and balance. Licence keys are hash-only at rest, shown once, revocable and never trusted from Native input.
-- No automatic payments, auto-renewal or money debits. Batch is enabled in the shipped catalogue as `successful_object_v1` (per successful object) for `cloud_site_batch_call`; an explicitly stored `wpai_gateway_batch_object_v1` option remains an operator kill switch. Scheduled `batch_create`/`batch_resume` stay gated until their receipt accounting is ready.
+PR #253 and #268 are merged into main. PR #279, #267, #271 and #281 are closed unmerged; accepted changes were consolidated into #282. Relevant Native Cloud-only hardening from #269 and the WooCommerce rollback cache fix from #280 are being reconciled into #282. PR #266 is a separate optional i18n effort, outside the current release freeze.
 
-See [the beta-readiness report](docs/BETA-READINESS-2026-11-14.md),
-[the licence registry](docs/LICENSE-REGISTRY.md) and
-[the mission brief](docs/OPEN-BETA-RELEASE-MISSION.md).
+## 3. Canonical tariff and entitlement rules
 
-## Mandatory merge gates
+The only active Cloud catalogue is tariffs-v5-20261123, scheme tariffs_v3:
 
-- [ ] Native CI exact PR HEAD green: PHP 8.2/8.3/8.4, WordPress smoke/migration 23→24, build archive, **Native-only publication gate**.
-- [ ] Cloud CI exact PR HEAD green: PHP 8.2/8.3/8.4, SQLite + MySQL 3→4 migration, OAuth PKCE/refresh/revoke, tenant isolation, atomic Ledger/Batch, recovery tests.
-- [ ] Plan catalogue and licence registry contracts pass on SQLite and MySQL: Free daily terms, pending paid quotas fail closed, hash-only one-time keys, lifecycle, activation limits and cross-account isolation.
-- [ ] Paid quota numbers are explicitly approved by the owner; no billable paid path is enabled before that approval.
-- [ ] Account/tariff migration to `tariffs_v3` is separately authorized, rehearsed and reversible; it has not been performed.
-- [ ] Source integrity/secret scan passes and no old Cloud 0.3.6/0.1.0 runtime remains in current tree.
-- [ ] Real staging upgrade and rollback, Verify/Receipt/Proof signatures, Elementor/Gutenberg/Woo/Media/Menu e2e matrix.
-- [ ] Installed files compared to archived hashes before site upgrade, with backups.
-- [ ] Review unique work in older #35/#37/#41/#43/#44/#45 and the separate Native/Cloud recovery PRs; resolve without lost code.
-- [ ] Final manual approval to merge `main`, export into public Native/private Cloud release repos, make integration private and deploy to production.
+| Plan | Stable slug | Actions / UTC day | Monthly | Annual | Sites |
+|---|---|---:|---:|---:|---:|
+| Free | free | 50 | 0 ₽ | — | 1 |
+| Daily | daily | 500 | 899 ₽ | 9,999 ₽ | 1 |
+| Pro | pro | 2,000 | 1,499 ₽ | 16,999 ₽ | 1 |
+| PRO+ | business | 5,000 | 3,999 ₽ | 46,999 ₽ | 5 |
+| PRO++ | businesspro | 10,000 | 8,999 ₽ | 105,999 ₽ | 50 |
 
-No automatic payments or unapproved quota resets. Never merge the superseded alternate Billing engine in Cloud PR #9. No production changes are performed by this branch. Paid-plan quotas remain fail-closed until the owner supplies numbers.
+Rules:
+- Cloud Core is the only authority for plan, licence, quota, balance and paid entitlement.
+- Every newly registered WordPress user receives a server-issued, lifetime FREE licence with 50 actions/day immediately; no beta allowlist or manual beta approval is required.
+- Paid licences are issued only after verified payment settlement or explicit owner/admin issuance.
+- Repeated FREE provisioning must preserve a valid active paid licence.
+- Native has no local plan catalogue, Local Owner licence or local quota fallback. No fresh signed Cloud entitlement means unknown and fail-closed for billable actions.
+- Historical payment, licence, activation, quota ledger and audit evidence must be preserved.
+- tariffs_v3 production accounts/licences must not be rewritten by retired-scheme cutover. The regression test in PR #282 explicitly models an active PRO++ tariffs_v3 account and linked licence.
+- wpai_gateway_quota_cutover_v1 was absent in the observed production options. Do not trigger this migration automatically or assume it has run.
 
-**Disclosure warning:** Cloud 0.3.11 source is available to anyone with the public repository. Future repo privacy does not retract prior downloads.
+Canonical policy: wp-ai-admin-cloud/config/plans.json. Read [TARIFF-CATALOGUE-POLICY.md](docs/TARIFF-CATALOGUE-POLICY.md) before changing any plan or migration.
 
-## Unified repository transition
+## 4. Migration and recovery rules
 
-As directed 21 October 2026, `darcreid163/okean-ai-admin` is the sole development monorepo until final acceptance. Split publication to Native public and Cloud private happens only afterward. Never merge older PR #46 *as a Native-only destination*: use the reconciled combined integration branch and both CI workflows. Existing PRs remain historical evidence and must not overwrite newer recovered runtime or normalized tariffs. No production writes.
+1. Never create a second WordPress installation or database for the user's existing lab; use the existing disposable environment when available.
+2. Never deploy from a branch or stale ZIP. Build from the exact reviewed commit and verify provenance + SHA-256.
+3. Before any database migration, capture a verified backup and test restore in a disposable copy.
+4. Only migrate known retired schemes/aliases under an explicit, idempotent and audited rule. Unknown slugs fail closed and require operator reconciliation.
+5. Preserve site registration IDs, installation IDs, pairing identity, sealed tokens, OAuth clients/grants, wrapped Cloud keys, signing identity, licence keys/hashes, activation history, payment references and historical balances.
+6. Never rotate or regenerate existing Cloud vault/signing keys during routine bootstrap or upgrade.
+7. Do not overwrite an active paid licence with a FREE baseline.
+8. Do not reset or rewrite a current tariffs_v3 PRO++ account or licence as part of legacy migration.
+9. Do not perform production actions without separate explicit approval.
+
+## 5. Remaining acceptance gates
+
+- Current exact-head Native + Cloud Core + Secret History Scan green on one SHA.
+- Disposable WordPress package install, activation, upgrade and backup-restore tests on the exact candidate ZIP.
+- Two-account FREE onboarding and tenant isolation.
+- Existing PRO++ account pairing, signed projection, quota, tool catalog and no-local-fallback acceptance.
+- OAuth PKCE, expired access token, reconnect and revocation; no refresh-token grant and no offline_access.
+- Cloud MCP write dispatch through sandbox → human approval → apply → verify → receipt/rollback; direct external REST and Agent writes blocked.
+- Robokassa Test Mode checkout, signed callback, payment ledger, licence issuance, one-time reveal, email retry, partial/full refunds and duplicate/out-of-order callbacks.
+- Elementor/Gutenberg/WooCommerce/Media/Menu operations, rollback conflict protection and HPOS acceptance.
+- Independent security review, legal/privacy review, final support/refund/retention/subprocessor disclosures.
+- WordPress.org readme validator and final Native-only package review.
+
+## 6. Operational boundaries
+
+- Production wpaiadmin.ru and okean.market are not disposable QA environments.
+- Do not merge PR #282, publish tags/releases, deploy packages, enable live payment acceptance, or mutate production accounts/quotas without separate approval.
+- Keep major feature work frozen until QA and release gates are complete.
+- The full dated evidence archive remains in docs; use [docs/README.md](docs/README.md) for navigation and [Release Audit 2026-12-03](docs/RELEASE-AUDIT-2026-12-03.md) for the current consolidated assessment.
