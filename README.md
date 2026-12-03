@@ -7,7 +7,7 @@
 - Production wpaiadmin.ru (только read-only сверка): Native **2.1.18**, Cloud Core **0.3.13-dev**, WordPress 7.1.5, PHP 8.5.13, WooCommerce 11.3.1, Elementor 4.4.2, Woodmart Child 1.0.0.
 - Подтверждённая серверная entitlement-проекция: **PRO++ / businesspro**, 10 000 действий за календарный день UTC, схема tariffs_v3, политика tariffs-v3. На сайте Gateway включён, Cloud DB schema 4. Никакие production-миграции в ходе аудита не запускались.
 - Интеграционный кандидат: [PR #282](https://github.com/darcreid163/okean-ai-admin/pull/282), ветка integration/cloud-free-native-diagnostics-20261203, Native **2.1.19**, DB schema 25, Cloud Core **0.3.13-dev**, Gateway schema 4.
-- PR #282 — Draft, не слит в main и не развернут. После каждого нового коммита обязательны Native, Cloud Core и Secret History Scan на одном и том же HEAD SHA. Статус CI смотри в PR; результаты старых SHA не квалифицируют последующие изменения.
+- PR #282 — Draft, не слит в main и не развернут. Exact HEAD `4bf8c00cb523ddd04d10789e7527e9a428f8ab4f`: Native, Cloud Core и Secret History Scan PASS; Native ZIP build/provenance/install matrix PASS. Оставить Draft до ручной staging/live acceptance.
 - Последний интеграционный набор включает Cloud FREE provisioning, safe diagnostics, admin-only operator bootstrap, Native Cloud-only entitlement/quota authority, REST/MCP/Agent ограничения, WooCommerce rollback freshness и тесты совместимости миграции с действующим tariffs_v3 PRO++.
 - Точные SHA-256 PHP-файлов, установленных на production, не подтверждены: доступный удалённый интерфейс не разрешает читать исходники каталогов плагинов. Runtime diagnostics подтверждают поведение и версии, но не доказывают побайтовое совпадение исходников.
 
@@ -47,14 +47,14 @@ READ → PLAN → SANDBOX → DIFF → APPROVAL → APPLY → VERIFY → RECEIPT
 ## Состояние интеграции
 
 - PR #253 и PR #268 — слиты в main; их платежная/лицензионная и FREE provisioning основы сохранены.
-- PR #282 консолидирует нужные изменения #279, #267, #271 и #281 и дополнительные исправления Cloud-only Native authority из #269, а также rollback cache fix из #280.
-- PR #269 и #280 должны быть закрыты как superseded только после подтверждения, что все необходимые исходники и тесты действительно присутствуют в #282.
+- PR #282 консолидирует принятые изменения #279, #267, #271 и #281, Cloud-only Native authority из #269 и rollback cache freshness из #280.
+- PR #269 и #280 закрыты как superseded после проверки переноса и зелёного exact-head CI. Автоматический отзыв доступа при demotion роли из #280 не принят: финальная политика сохраняет FREE для всех зарегистрированных пользователей независимо от роли; явный `wpai_gateway_access_revoked` остаётся.
 - PR #266 (i18n) остаётся отдельной необязательной задачей и не входит в текущий release freeze.
 - Исторические PR #270, #271, #279 и #281 закрыты без merge; их принятые изменения интегрированы или заменены в #282. Не возобновлять старые ветки без конкретного отсутствующего изменения.
 
 ## Что блокирует Beta-релиз
 
-1. Успешный exact-head CI Native + Cloud Core + Secret History Scan на финальном SHA после всех интеграций.
+1. <badge>Закрыто</badge> Exact-head CI Native + Cloud Core + Secret History Scan на финальном SHA `4bf8c00cb523ddd04d10789e7527e9a428f8ab4f` — PASS.
 2. Установка точного Native ZIP и Cloud Core кандидата на отдельную disposable/staging WordPress, затем upgrade/restore acceptance.
 3. Live acceptance на wpaiadmin.ru только после отдельного разрешения: FREE для нового пользователя, сохранение действующего PRO++, OAuth/pairing, sandbox → approval → apply → verify → rollback.
 4. Реальный Robokassa Test Mode: checkout → callback → Cloud licence → email → одноразовый показ ключа → Native activation → partial/full refund и повторные callbacks.
@@ -69,7 +69,7 @@ READ → PLAN → SANDBOX → DIFF → APPROVAL → APPLY → VERIFY → RECEIPT
 - [Cloud Core validation](.github/workflows/cloud-validate.yml)
 - [Secret history scan](.github/workflows/secret-history-scan.yml)
 
-Артефакты CI — кандидаты для проверки, не production deployment. Native ZIP должен содержать только Native plugin; Cloud Core собирается отдельно. Точный архив проверяется по provenance и SHA-256.
+Артефакты CI — кандидаты для проверки, не production deployment. Native ZIP и Cloud Core собраны отдельно, provenance/SHA-256 проверены; Native ZIP установлен на три WordPress/PHP профиля. Native ZIP SHA-256: `847aad55ff972b180374423b55636f6e5fcb418edf3078f3b07697764655d14d`. [Native artifact](https://github.com/darcreid163/okean-ai-admin/actions/runs/47054763248/artifacts/15694127427) · [Cloud artifact](https://github.com/darcreid163/okean-ai-admin/actions/runs/47054763157/artifacts/15694587733).
 
 ## Документация
 
