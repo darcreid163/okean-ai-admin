@@ -104,6 +104,8 @@ ciAssert(ciPages()===$startPages+2&&OAI_DB::count_all()===$startOps+2,'Different
 $other=wp_create_user('creation-intent-other','ci-local-only-password','creation-intent-other@example.invalid');
 ciAssert(!is_wp_error($other),'Cannot provision a second creation actor');
 (new WP_User((int)$other))->set_role('administrator');
+$otherLicense=OAI_License::activate_local_owner((int)$other);
+ciAssert(!is_wp_error($otherLicense),'Cannot activate disposable test fixture for second creation actor');
 list($otherToken,$otherPairOption)=ciPairToken((int)$other);
 $crossActor=ciMcpResult(ciMcpCreate($otherToken,$title,$data));
 ciAssert(isset($crossActor['id'])&&(int)$crossActor['id']>0,'Another actor was blocked by the first owner claim');
