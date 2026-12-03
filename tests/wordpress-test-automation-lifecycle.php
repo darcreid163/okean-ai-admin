@@ -78,7 +78,9 @@ try {
     taLifecycleAssert(!is_wp_error($session) && !empty($session['active']), 'Could not enable short-lived Test Automation session: '.wp_json_encode($session));
     $lifecycle = OAI_AI_Lifecycle_Control::enable($admin_id);
     taLifecycleAssert(!is_wp_error($lifecycle) && !empty($lifecycle['active']), 'Could not enable overlapping AI Lifecycle Control');
-    $auth_property->setValue(null, array('client_id'=>$client,'user_id'=>$admin_id,'scope'=>'mcp:write'));
+    // This lifecycle suite validates Native operation safety, not Cloud billing.
+    // Mark its synthetic MCP principal as already admitted by the Gateway.
+    $auth_property->setValue(null, array('client_id'=>$client,'user_id'=>$admin_id,'scope'=>'mcp:read mcp:write','quota_authority'=>'central_gateway'));
 
     // The operation is explicitly tagged to the active Test Automation session.
     $operation = taLifecycleOperation($keys[0], 'after');
@@ -112,8 +114,14 @@ try {
     $required_fixture_args = array('content_post_id','elementor_post_id','elementor_widget_id','product_id');
     $missing_fixture_args = array_values(array_filter($required_fixture_args, static function($key) use ($fixture_args) { return empty($fixture_args[$key]); }));
     taLifecycleAssert(!$missing_fixture_args, 'Scoped regression fixture args missing: '.wp_json_encode(array('missing'=>$missing_fixture_args,'args'=>$fixture_args,'status'=>OAI_Test_Automation::status())));
+    $required_fixture_args = array('content_post_id','elementor_post_id','elementor_widget_id','product_id');
+    $missing_fixture_args = array_values(array_filter($required_fixture_args, static function($key) use ($fixture_args) { return !isset($fixture_args[$key]) || $fixture_args[$key] === '' || $fixture_args[$key] === 0; }));
+    taLifecycleAssert(!$missing_fixture_args, 'Regression fixtures were not provisioned: '.wp_json_encode(array('missing_args'=>$missing_fixture_args,'fixture_args'=>$fixture_args,'test_automation_status'=>OAI_Test_Automation::status(),'fixture_inventory'=>OAI_QA_Fixtures::inventory($admin_id),'elementor_loaded'=>class_exists('Elementor\\Plugin'),'elementor_version'=>defined('ELEMENTOR_VERSION') ? ELEMENTOR_VERSION : null,'woocommerce_simple_loaded'=>class_exists('WC_Product_Simple'),'woocommerce_variable_loaded'=>class_exists('WC_Product_Variable')), JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES));
+    global $wpdb;
+    $quota_events_before=(int)$wpdb->get_var('SELECT COUNT(*) FROM '.OAI_DB::quota_events_table());
     $matrix = OAI_Regression_Matrix::run(array_merge($fixture_args,array('iterations'=>1)), $client, $admin_id);
     taLifecycleAssert(!is_wp_error($matrix), 'Scoped regression matrix failed to start: '.(is_wp_error($matrix) ? $matrix->get_error_code() : ''));
+    taLifecycleAssert((int)$wpdb->get_var('SELECT COUNT(*) FROM '.OAI_DB::quota_events_table())===$quota_events_before, 'Gateway-authorized lifecycle matrix wrote a duplicate Native quota event');
     $matrix_failures = array_values(array_filter((array)($matrix['tools'] ?? array()), static function($item) {
         return is_array($item) && ($item['status'] ?? '') === 'FAIL';
     }));
