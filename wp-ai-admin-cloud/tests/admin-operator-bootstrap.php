@@ -9,6 +9,15 @@ $guard=strpos($wordpress,"if (!current_user_can('manage_options'))", $operator==
 $keys=strpos($wordpress,'Settings::prepareKeys();',$operator===false?0:$operator);
 $migrate=strpos($wordpress,'self::migrate();',$operator===false?0:$operator);
 if($operator===false||$guard<$operator||$keys<$operator||$migrate<$operator)throw new RuntimeException('Admin operator bootstrap must be capability-gated and preserve/prepare keys before migration');
+$ownerStart=strpos($wordpress,'public static function operatorOwner(): string');
+$ownerEnd=strpos($wordpress,'public static function authenticateHeader', $ownerStart===false?0:$ownerStart);
+$ownerBody=$ownerStart===false||$ownerEnd===false?'':substr($wordpress,$ownerStart,$ownerEnd-$ownerStart);
+if($ownerBody===''||!str_contains($ownerBody,"current_user_can('manage_options')")||!str_contains($ownerBody,'operatorCore()->ensureAccount')||str_contains($ownerBody,'self::owner()')||str_contains($ownerBody,'self::core()'))throw new RuntimeException('Operator owner resolution must use the admin-only Core, not the public Gateway readiness gate');
+$storeStart=strpos($wordpress,'public static function operatorStore(): Store');
+$storeEnd=strpos($wordpress,'public static function diagnoseSiteCredential', $storeStart===false?0:$storeStart);
+$storeBody=$storeStart===false||$storeEnd===false?'':substr($wordpress,$storeStart,$storeEnd-$storeStart);
+if($storeBody===''||!str_contains($storeBody,'self::operatorCore()')||str_contains($storeBody,'self::core()'))throw new RuntimeException('Operator store must use the admin-only Core');
+if(substr_count($wordpress,"class_exists('WPAICloud\\\\WordPress',false)")<3)throw new RuntimeException('Prototype conflict guard must use the exact PHP class name');
 $public=strpos($wordpress,'private static function core(): Core');
 $publicGuard=strpos($wordpress,'if (!self::ready())', $public===false?0:$public);
 if($public===false||$publicGuard<$public)throw new RuntimeException('Public Gateway core must retain the readiness gate');
