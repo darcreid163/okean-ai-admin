@@ -93,6 +93,10 @@ final class Admin {
                     if (defined('WP_AI_CLOUD_ENABLED')) throw new Fault('gateway_mode_managed_in_wp_config',409);
                     update_option('wpai_gateway_enabled',false,false); $output=['gateway'=>'disabled'];
                 } else {
+                    // Licence issuance/activation and daily quota reset are server-side
+                    // operator tasks and remain available while public Gateway is off.
+                    $operatorActions=['license_issue','license_activate','license_reissue','license_revoke','license_suspend','license_reactivate','quota_reset'];
+                    if (!in_array($action,$operatorActions,true) && !WordPress::configured()) throw new Fault('cloud_not_configured',503);
                     $core=WordPress::operatorCore(); $owner=WordPress::operatorOwner();
                     if ($action==='connect') $output=$core->connect($owner,home_url('/'),self::submitted('site_token'),time());
                     elseif ($action==='provider_site') {
@@ -193,7 +197,7 @@ final class Admin {
         if (!WordPress::configured()) {
             self::form('enable','Включить тестовый gateway');
             echo '<p>Ключи создаются автоматически и шифруются ключами AUTH_KEY / AUTH_SALT из wp-config.php. Сохраните резервную копию wp-config.php и базы вместе; изменение этих ключей требует предварительного переноса ключей gateway.</p>';
-            return;
+            echo '<p>Публичный Gateway остаётся выключенным. Серверные операции с лицензиями и сброс дневной квоты доступны администратору отдельно; подключение сайтов и выдача Gateway-токенов активируются после включения Gateway.</p>';
         }
         try {
             $core=WordPress::operatorCore(); $owner=WordPress::operatorOwner(); $sites=$core->sites($owner);
