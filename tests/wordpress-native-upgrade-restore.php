@@ -101,6 +101,14 @@ if (class_exists('OAI_Gateway_Pairing')) {
 nativeRestoreAssert(is_array(OAI_MCP_OAuth::authenticate_access_token($oauthToken)),'Retained OAuth credential no longer authenticates');
 nativeRestoreAssert(OAI_MCP_OAuth::authenticate_access_token('synthetic-revoked-access')===false,'Revoked OAuth credential became valid');
 if (class_exists('OAI_Gateway_Pairing')) nativeRestoreAssert(OAI_Gateway_Pairing::authenticate('oai_pair_'.str_repeat('z',43))===false,'Unknown paired credential became valid');
-nativeRestoreAssert(OAI_License::status()['active']===true,'Retained local license invalid');
+$retainedLocalLicense=get_option('oai_license',null);
+nativeRestoreAssert(is_array($retainedLocalLicense)&&!empty($retainedLocalLicense['active']),'Historical local licence record was not retained byte-for-byte');
+if($phase==='upgraded'){
+    $candidateLicenseStatus=OAI_License::status();
+    nativeRestoreAssert($candidateLicenseStatus['active']===false&&($candidateLicenseStatus['plan']??'')==='unknown','Legacy local licence incorrectly granted an entitlement after Cloud-only upgrade');
+    nativeRestoreAssert(OAI_Quota::current_plan()==='unknown','Legacy local licence incorrectly granted a local quota after Cloud-only upgrade');
+} else {
+    nativeRestoreAssert(OAI_License::status()['active']===true,'Historical pre-Cloud licence status did not restore with historical code');
+}
 echo 'PASS: '.$phase.' identities, license, paired credential, OAuth client/code/token and pending operation'."
 ";
