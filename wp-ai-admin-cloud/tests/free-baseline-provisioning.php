@@ -74,6 +74,17 @@ namespace {
     $wpdb->row = ['plan'=>'free','status'=>'active','starts_at'=>$now-60,'expires_at'=>null];
     \WPAICloudGateway\Settings::grantGatewayAccess('42');
     $check(\WPAICloudGateway\Settings::eligible('42'), 'A registered subscriber must retain FREE access regardless of WordPress role');
+    // Explicit service-access revocation must not be undone by eligibility
+    // checks or by the idempotent registration marker helper.
+    $gatewayAccess='1';
+    $gatewayAccessRevoked='1';
+    $wpdb->row = ['plan'=>'free','status'=>'active','starts_at'=>$now-60,'expires_at'=>null];
+    $check(!\WPAICloudGateway\Settings::eligible('42'), 'Explicit service-access revocation must override an active FREE licence');
+    \WPAICloudGateway\Settings::grantGatewayAccess('42');
+    $check($gatewayAccess==='1' && $gatewayAccessRevoked==='1', 'Grant helper must not clear an explicit service-access revocation');
+    $gatewayAccessRevoked=null;
+    $check(\WPAICloudGateway\Settings::eligible('42'), 'Removing the explicit revocation marker must restore eligibility with the existing FREE licence');
+
 
     $surface = file_get_contents(__DIR__ . '/../src/Surface.php');
     if (!is_string($surface)) throw new \RuntimeException('Cloud Surface source unavailable');
