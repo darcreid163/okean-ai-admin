@@ -30,9 +30,9 @@ This is the compatibility baseline. The read-only audit did not deploy files, ch
 - Cloud Core candidate: **0.3.13-dev**, Gateway schema 4.
 - PR #282 remains Draft/open and has not been merged or deployed.
 - The candidate includes Cloud FREE entitlement provisioning, safe diagnostics, admin-only operator bootstrap, Native Cloud-only entitlement/quota enforcement, external REST read-only restrictions, Agent write restrictions, Cloud Gateway dispatch authorization, fresh WooCommerce rollback snapshots and migration compatibility tests.
-- A complete exact-head CI run on SHA d24bce51e7708b49b916e03b681432289c9752ec passed Native, Cloud and Secret History Scan. Further source changes have since been added to the PR; those older green results do not qualify the current HEAD. Check the latest PR checks before any release decision.
+- Exact-head CI on `4bf8c00cb523ddd04d10789e7527e9a428f8ab4f` passed: Native validation, Cloud Core validation and Secret History Scan. Native ZIP build/provenance and installation matrix on WordPress 7.0.6/PHP 8.3, latest/PHP 8.3 and latest/PHP 8.5 also passed.
 
-PR #253 and #268 are merged into main. PR #279, #267, #271 and #281 are closed unmerged; accepted changes were consolidated into #282. Relevant Native Cloud-only hardening from #269 and the WooCommerce rollback cache fix from #280 are being reconciled into #282. PR #266 is a separate optional i18n effort, outside the current release freeze.
+PR #253 and #268 are merged into main. PR #279, #267, #269, #270, #271, #280 and #281 are closed unmerged; accepted changes are consolidated or intentionally superseded in #282. #269 Cloud-only Native hardening and #280 rollback freshness fix are integrated. Role-based revocation from #280 is intentionally excluded because every registered user must retain FREE independent of WordPress role; explicit revocation marker is honoured. PR #266 remains a separate optional i18n effort.
 
 ## 3. Canonical tariff and entitlement rules
 
@@ -72,7 +72,7 @@ Canonical policy: wp-ai-admin-cloud/config/plans.json. Read [TARIFF-CATALOGUE-PO
 
 ## 5. Remaining acceptance gates
 
-- Current exact-head Native + Cloud Core + Secret History Scan green on one SHA.
+- Exact-head Native + Cloud Core + Secret History Scan are green on `4bf8c00cb523ddd04d10789e7527e9a428f8ab4f`; Native ZIP provenance and install matrix also passed.
 - Disposable WordPress package install, activation, upgrade and backup-restore tests on the exact candidate ZIP.
 - Two-account FREE onboarding and tenant isolation.
 - Existing PRO++ account pairing, signed projection, quota, tool catalog and no-local-fallback acceptance.
@@ -86,6 +86,6 @@ Canonical policy: wp-ai-admin-cloud/config/plans.json. Read [TARIFF-CATALOGUE-PO
 ## 6. Operational boundaries
 
 - Production wpaiadmin.ru and okean.market are not disposable QA environments.
-- Do not merge PR #282, publish tags/releases, deploy packages, enable live payment acceptance, or mutate production accounts/quotas without separate approval.
+- Do not merge PR #282, publish tags/releases, deploy packages, enable live payment acceptance, or mutate production accounts/quotas without separate approval. PR #282 remains Draft pending manual staging/live acceptance.
 - Keep major feature work frozen until QA and release gates are complete.
 - The full dated evidence archive remains in docs; use [docs/README.md](docs/README.md) for navigation and [Release Audit 2026-12-03](docs/RELEASE-AUDIT-2026-12-03.md) for the current consolidated assessment.
