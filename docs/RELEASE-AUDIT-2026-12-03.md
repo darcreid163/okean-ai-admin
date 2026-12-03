@@ -13,7 +13,7 @@ The working production runtime was healthy at the point of the initial read-only
 
 The GitHub project was not ready when this audit began. PR #282 removed local plan/quota tables but still retained local licence/quota execution paths. Those gaps were identified and reconciled with the stronger Cloud-only Native implementation from PR #269 and the WooCommerce rollback freshness fix from PR #280. Additional correctness defects were found and fixed in the integration branch.
 
-The candidate is Native 2.1.19 / Cloud Core 0.3.13-dev. It remains a candidate only. Latest exact-head CI is running; earlier CI runs include failures that were corrected but do not qualify the current SHA. Do not mark the candidate green until all three workflows complete on the same latest HEAD.
+The candidate is Native 2.1.19 / Cloud Core 0.3.13-dev, Build ID `2.1.19-cloud-authority-v3-20261203`. Latest exact-head CI on `471d744f46724ab3e955fde3f445ca6a579b19f9` is green: Native, Cloud Core and Secret History Scan all passed. Native ZIP provenance and install/boot/reactivate matrix also passed. The candidate remains Draft and is not published or deployed.
 
 ## 2. Production baseline — read-only observations
 
@@ -87,11 +87,10 @@ Mandatory rules:
 PR disposition:
 - #253 and #268 are merged into main.
 - #279, #267, #271 and #281 are closed unmerged; accepted changes were consolidated/reconciled in #282.
-- #269 supplied additional Native Cloud-only entitlement and security changes. Relevant code/tests were transplanted into #282.
-- #280 supplied the WooCommerce rollback cache freshness fix. The relevant patch was combined with #269 external REST read-only changes in #282.
-- #270 remains excluded because its older role-marker eligibility model conflicts with the later server licence-registry policy.
+- #269 supplied additional Native Cloud-only entitlement and security changes; relevant code/tests are in #282. PR #269 is now closed as superseded.
+- #280 supplied WooCommerce rollback freshness, fixture QA and role-revocation changes. The rollback freshness patch is in #282; its smoke/fixture work is replaced by the stronger passing matrix. Automatic access revocation on role demotion was intentionally not adopted because the final owner policy grants FREE to every registered WordPress user independent of role; explicit `wpai_gateway_access_revoked` is honoured. PR #280 is now closed as superseded.
+- #270 remains excluded because its older role-marker eligibility model conflicts with the later server licence-registry policy. #265 is closed as superseded by #263/#261.
 - #266 i18n remains a separate optional effort and is outside the release freeze.
-- #269 and #280 should be closed as superseded only after the current #282 exact-head CI is green and the transplant is confirmed.
 
 ## 5. Changes now represented in PR #282
 
@@ -120,7 +119,7 @@ PR disposition:
 
 ### Build and documentation
 - Native candidate version 2.1.19.
-- Candidate Build ID: 2.1.19-cloud-authority-v2-20261203.
+- Candidate Build ID: `2.1.19-cloud-authority-v3-20261203`.
 - BUILD-SIGNATURE.txt and BUILD_SIGNATURE.txt are identical metadata files, explicitly not cryptographic signatures.
 - README.md, README.txt, docs/README.md and MIGRATION-STATUS.md were reconciled with the working server and candidate.
 - MIGRATION-STATUS.md explicitly says PUBLICATION BLOCKED — NOT PUBLISHED.
@@ -141,6 +140,22 @@ PR disposition:
 
 ## 7. CI evidence and current status
 
+### Final exact-head evidence — all PASS
+
+Exact branch head: `471d744f46724ab3e955fde3f445ca6a579b19f9`.
+
+- Native validation: [47055909430](https://github.com/darcreid163/okean-ai-admin/actions/runs/47055909430) — all jobs passed: PHP 8.2–8.5, four WordPress smoke profiles, Native artifact build/provenance and package install/boot/reactivate on WordPress 7.0.6/PHP 8.3, latest/PHP 8.3 and latest/PHP 8.5.
+- Cloud Core validation: [47055909525](https://github.com/darcreid163/okean-ai-admin/actions/runs/47055909525) — all jobs passed: PHP 8.2–8.5, SQLite/MySQL contracts, browser contracts, historical upgrade/restore and Cloud artifact.
+- Secret History Scan: [47055909454](https://github.com/darcreid163/okean-ai-admin/actions/runs/47055909454) — passed.
+- Native self-test: 78/78 across all four WordPress smoke profiles.
+
+### Candidate artifacts
+
+- Native ZIP: [artifact 15695358008](https://github.com/darcreid163/okean-ai-admin/actions/runs/47055909430/artifacts/15695358008), `wp-ai-admin-2.1.19.zip`, 284,194 bytes, SHA-256 `34d0351c4ab727345ebc83ebf2c95ffee51fbe0a397d2d27f2d66e130f75448b`, uploaded artifact digest `b17d2ae5446cb95b368ea49daae28e2b7344a26059e98e0a3abe11841a2c002d`.
+- Cloud Core ZIP: [artifact 15693459772](https://github.com/darcreid163/okean-ai-admin/actions/runs/47055909525/artifacts/15693459772), `wp-ai-admin-cloud-0.3.13-dev-candidate.zip`, 107,719 bytes, source manifest hash `f4cd8626eaf07268004acc66c17381ff02c0600a59c33b21ea37d54bc6c9b6b5`, uploaded artifact digest `4aafb61a90043a82f36fa9518a267cc2d0dae9ceef83bf5188e8dae598d9973c`.
+
+Artifacts are internal candidates only; they have not been deployed.
+
 ### Earlier exact-head evidence (historical, not current qualification)
 
 - SHA d24bce51e7708b49b916e03b681432289c9752ec: Native, Cloud and Secret History Scan passed before the later Cloud-only Native transplant.
@@ -150,12 +165,7 @@ PR disposition:
 
 ### Latest exact-head checks
 
-The latest code/test head before documentation-only cleanup was 29d88174892f2617b35d28a3c3166404ce053ea4. PR workflow runs:
-- Native validation: 47052716981 — running at last check.
-- Cloud Core validation: 47052717012 — queued at last check.
-- Secret History Scan: 47052716976 — running at last check.
-
-The latest branch head after that code/test head contains documentation-only cleanup. Check the current PR Checks tab for final run state; do not infer success from in-progress or previous-SHA runs.
+These final checks supersede all earlier in-progress/failing SHA results. The only remaining qualification is manual/staging acceptance and the live connector/source-parity work in section 8.
 
 ### Earlier failures and corrections
 
@@ -173,16 +183,16 @@ The latest branch head after that code/test head contains documentation-only cle
 - No real Robokassa browser checkout/callback/email/reveal/refund E2E was executed.
 - No actual ChatGPT OAuth expiry/reconnect/revoke E2E was executed.
 - No two-independent-owner production-like tenant isolation acceptance was executed in this session.
-- No exact production Native ZIP was deployed or tested.
+- No candidate Native ZIP was deployed to production. The exact candidate ZIP was built, provenance-verified, and installed/activated/reactivated in disposable WordPress profiles.
 - Legal/privacy/terms/refund/support/subprocessor/retention disclosures remain draft and need owner/legal review.
 - Independent security review remains open.
 - The user's local Docker lab was unavailable during this session; CI disposable WordPress matrix is not a substitute for the user's manual acceptance.
 
 ## 9. Final release gates — must all close
 
-1. Latest exact PR #282 HEAD: Native validation, Cloud Core validation and Secret History Scan all green on one commit or documented docs-only successor.
-2. Review exact Native ZIP and Cloud artifact provenance, checksums and package contents.
-3. Disposable WordPress clean install, upgrade, full code+DB restore and repeat upgrade on exact candidate artifacts.
+1. <underline>Closed:</underline> exact PR #282 HEAD Native validation, Cloud Core validation and Secret History Scan all green.
+2. <underline>Closed:</underline> Native ZIP and Cloud artifact built; provenance, checksums and package contents verified; Native ZIP installed/activated/reactivated on three disposable WordPress/PHP profiles.
+3. <underline>Partially closed:</underline> source-level clean install, upgrade, full code+DB restore and repeat upgrade passed in disposable WordPress. Exact ZIP upgrade/restore on a production-like existing database remains a staging/manual acceptance.
 4. Two-account FREE 50/day onboarding and cross-tenant isolation.
 5. Existing PRO++ account pairing and signed Cloud projection compatibility; verify no local plan/license/quota fallback.
 6. Cloud MCP write dispatch: sandbox → explicit approval → apply → verify → receipt/proof → rollback; direct REST and Agent writes blocked.
@@ -204,4 +214,4 @@ The latest branch head after that code/test head contains documentation-only cle
 - No pairing reset, site disconnect or re-registration.
 - No production content, product, order, user or option write.
 
-**Final decision:** the repository is substantially more consistent and secure than the starting PR #282, but it is not yet beta-ready. Keep PR #282 Draft and production unchanged until the exact-head CI and all external acceptance gates are complete.
+**Final decision:** repository, exact-head CI, Native/Cloud artifact builds and Native ZIP installation matrix are now qualified. The project is still **not beta-ready** because live paired-site acceptance, migration inventory, payment/OAuth end-to-end, independent security/legal review and production source parity remain open. Keep PR #282 Draft and production unchanged until those gates close.
