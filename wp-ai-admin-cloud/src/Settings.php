@@ -21,9 +21,12 @@ final class Settings {
     public static function eligible(string $owner): bool {
         $user=get_user_by('id',(int)$owner);
         if(!$user||!user_can($user,'read'))return false;
-        // Backfill the access marker for every registered WordPress user on
-        // their first authenticated request. Entitlement validity is enforced below.
-        self::grantGatewayAccess($owner);
+        // An explicit service-access revocation is independent of WordPress role
+        // and must survive later registration/provisioning checks.
+        if (get_user_meta((int)$owner,'wpai_gateway_access_revoked',true)==='1') return false;
+        // Backfill legacy registered users once; do not rewrite an existing
+        // access marker on every request.
+        if (get_user_meta((int)$owner,self::ACCESS_META,true)!=='1') self::grantGatewayAccess($owner);
         if(get_user_meta((int)$owner,self::ACCESS_META,true)!=='1')return false;
 
         // Access is determined only by a valid server-side entitlement.
@@ -82,6 +85,7 @@ final class Settings {
     public static function grantGatewayAccess(string $owner): void {
         $user=get_user_by('id',(int)$owner);
         if(!$user||!user_can($user,'read'))return;
+        if(get_user_meta((int)$owner,'wpai_gateway_access_revoked',true)==='1')return;
         update_user_meta((int)$owner,self::ACCESS_META,'1');
     }
     public static function enabled(): bool {
