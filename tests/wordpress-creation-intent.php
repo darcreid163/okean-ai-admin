@@ -25,7 +25,7 @@ function ciMcpCreate($token,$title,array $data,$requestId=null){
   'name'=>'elementor.create_draft','arguments'=>array('title'=>$title,'data'=>$data)
  ));
  $request=new CreationIntentMcpRequest($body);
- return OAI_Quota::without_local_metering(function()use($request){return OAI_MCP::handle($request);});
+ return OAI_MCP::handle($request);
 }
 function ciPairToken($userId){
  $token='oai_pair_'.rtrim(strtr(base64_encode(random_bytes(32)),'+/','-_'),'=');
