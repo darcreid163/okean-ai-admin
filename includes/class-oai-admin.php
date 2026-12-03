@@ -26,8 +26,10 @@ class OAI_Admin {
    if(!is_string($persisted)||!hash_equals($new_hash,$persisted))return;
   }
   if(!get_option('oai_bearer_user_id',0)){
-   $license=OAI_License::status();
-   $uid=absint($license['owner_user_id']??0);
+   // The bearer token is a read-only API identity, not a local licence owner.
+   // Bind it to the currently authenticated administrator during wp-admin
+   // initialization; never derive identity or entitlement from oai_license.
+   $uid=(is_user_logged_in()&&current_user_can('manage_options'))?absint(get_current_user_id()):0;
    if($uid && user_can($uid,'manage_options')) update_option('oai_bearer_user_id',$uid,false);
   }
  }
