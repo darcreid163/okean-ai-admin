@@ -29,6 +29,8 @@ jobs:
           coverage: none
       - name: PHP lint
         run: find . -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: WordPress-native i18n foundation contract
+        run: php tests/i18n-foundation.php
       - name: WordPress.org plugin metadata and readme validation
         env:
           OAI_DISPOSABLE_WP_TEST: '1'
