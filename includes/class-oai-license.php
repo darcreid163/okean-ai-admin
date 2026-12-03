@@ -36,11 +36,9 @@ class OAI_License {
   */
  public static function user_status(){
   $s=self::status();
-  $plan=sanitize_key((string)($s['plan']??''));
-  if($plan===self::LOCAL_PLAN)$plan='free';
-  $result=array('active'=>(bool)$s['active'],'plan'=>$plan?:'unlicensed','expires_at'=>$s['expires_at']);
-  // A paired site's user-facing license must not leak the Local Owner's
-  // bootstrap Free plan. Cloud-signed usage is the only plan authority.
+  // Local Owner is an installation capability, never a subscription tariff.
+  // Until a signed Cloud projection exists, the public plan is unknown.
+  $result=array('active'=>(bool)$s['active'],'plan'=>'unknown','expires_at'=>$s['expires_at']);
   $paired=class_exists('OAI_Gateway_Pairing')&&OAI_Gateway_Pairing::is_connected();
   if($paired){
    if(!class_exists('OAI_Quota'))$quota=array('plan'=>'unknown','label'=>'Тариф не подтверждён сервером','state'=>'unknown','available'=>false,'limit'=>null,'used'=>null,'reserved'=>null,'remaining'=>null,'source'=>'cloud');
