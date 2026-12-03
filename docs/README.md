@@ -5,7 +5,7 @@
 ## Текущая интеграция и релизный статус
 
 - [Release Audit — 3 декабря 2026](RELEASE-AUDIT-2026-12-03.md) — эталон сравнения рабочего wpaiadmin.ru, GitHub main, интеграционного PR #282, результатов CI, оставшихся блокеров и плана безопасного завершения.
-- [PR #282](https://github.com/darcreid163/okean-ai-admin/pull/282) — единственный текущий интеграционный кандидат Native + Cloud Core. Draft, не слит и не развернут.
+- [PR #282](https://github.com/darcreid163/okean-ai-admin/pull/282) — единственный текущий интеграционный кандидат Native + Cloud Core. Draft, не слит и не развернут. Exact-head CI на `4bf8c00cb523ddd04d10789e7527e9a428f8ab4f` зелёный; Native ZIP build/install и Cloud artifact PASS.
 - [Issue #40](https://github.com/darcreid163/okean-ai-admin/issues/40) — канонический GitHub release tracker; синхронизировать с актуальным Release Audit.
 - [Issue #212](https://github.com/darcreid163/okean-ai-admin/issues/212) — freeze и обязательный acceptance contract.
 - [Issue #203](https://github.com/darcreid163/okean-ai-admin/issues/203) — Robokassa checkout → Cloud licence → Native activation E2E.
@@ -17,9 +17,9 @@
 - **#253** — merged; базовая интеграция тарифов, Robokassa и выдачи лицензий.
 - **#268** — merged; серверное FREE provisioning.
 - **#282** — текущая консолидация: FREE policy, diagnostics, operator bootstrap, Native Cloud-only licence/quota authority, external REST read-only, Agent write restriction, signed Cloud dispatch, WooCommerce rollback freshness и compatibility tests.
-- **#279, #267, #271, #281** — закрыты без merge; принятые изменения интегрированы/сверены в #282.
-- **#269** — источник дополнительных Native Cloud-only hardening изменений; код и тесты переносятся в #282, после сверки должен быть закрыт как superseded.
-- **#280** — источник WooCommerce rollback cache fix и fixture QA; нужный исходный патч перенесён в #282, после проверки должен быть закрыт как superseded.
+- **#279, #267, #269, #270, #271, #280, #281** — закрыты без merge; принятые изменения интегрированы или намеренно заменены в #282. #270 и роль-based revoke из #280 исключены из-за конфликта с финальной политикой.
+- **#269** — закрыт как superseded; Cloud-only Native hardening и тесты перенесены/сверены в #282.
+- **#280** — закрыт как superseded; rollback freshness patch включён в #282, fixture QA заменён более строгой Native smoke/package-install матрицей. Автоматический отзыв по смене роли не принят из-за финальной политики FREE для всех зарегистрированных пользователей.
 - **#266** — необязательная i18n работа, остаётся отдельной задачей и не входит в текущий release freeze.
 - Не возобновлять старые ветки и не сливать PR в main без отдельного согласования.
 
