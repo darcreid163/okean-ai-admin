@@ -99,7 +99,7 @@ final class Surface {
             };
             echo '<p>'.esc_html($message).'</p><p>Код ошибки: <code>'.esc_html($e->reason).'</code></p>';
         }
-        catch(\\Throwable $e) {
+        catch(\Throwable $e) {
             // Keep the public response generic; log only a bounded incident reference.
             // Never record exception messages, stack traces, credentials or request data.
             $incident='wpai-'.str_replace('-','',wp_generate_uuid4());
