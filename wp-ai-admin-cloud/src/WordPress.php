@@ -240,7 +240,7 @@ final class WordPress {
     /** Admin-only licence/quota operations must remain available while public Gateway is disabled. */
     public static function operatorCore(): Core {
         if (!current_user_can('manage_options')) throw new Fault('operator_required',403);
-        if (class_exists('WPAICloud\\\\WordPress',false)) throw new Fault('separate_prototype_must_be_deactivated',503);
+        if (class_exists('WPAICloud\\WordPress',false)) throw new Fault('separate_prototype_must_be_deactivated',503);
         foreach (['sodium','pdo_mysql'] as $extension) if (!extension_loaded($extension)) throw new Fault($extension.'_required',503);
         if (self::$core) return self::$core;
         // Preserve existing wrapped keys; prepareKeys() is atomic and never rotates an existing key.
@@ -249,7 +249,7 @@ final class WordPress {
         $keys=Settings::keys();
         return self::$core=new Core(self::database(),new Vault($keys['vault']),new HttpsTransport(),Settings::policy(),new Signer($keys['signing']));
     }
-    public static function operatorStore(): Store { self::core(); return self::database(); }
+    public static function operatorStore(): Store { self::operatorCore(); return self::database(); }
     /** Read-only CLI/operator check; deliberately skips migration and all upstream HTTP calls. */
     public static function diagnoseSiteCredential(string $owner,string $siteId): array {
         if (!self::ready()) throw new Fault('cloud_not_configured',503);
@@ -258,7 +258,14 @@ final class WordPress {
         return $core->diagnoseSiteCredential($owner,$siteId);
     }
     public static function pairing(): Pairing { return new Pairing(self::core(),new Vault(Settings::keys()['vault']),new HttpsTransport()); }
-    public static function operatorOwner(): string { return self::owner(); }
+    public static function operatorOwner(): string {
+        if (!current_user_can('manage_options')) throw new Fault('operator_required',403);
+        $owner=(string)get_current_user_id();
+        if ((int)$owner<=0) throw new Fault('operator_required',403);
+        Settings::account($owner);
+        self::operatorCore()->ensureAccount($owner);
+        return $owner;
+    }
     public static function authenticateHeader(string $auth): array {
         if (!is_string($auth)||!preg_match('/^Bearer (wpai_cloud_[A-Za-z0-9_-]{43})$/D',$auth,$m)) throw new Fault('bearer_required',401);
         $actor=self::core()->authenticate($m[1],time());
