@@ -57,7 +57,7 @@ if ! wp_test plugin is-active okean-ai-admin; then
   exit 1
 fi
 wp_test eval 'if (!defined("OAI_DB_VERSION") || OAI_DB_VERSION < 25 || !class_exists("OAI_Quota")) { throw new RuntimeException("Current Native bootstrap/schema 25 did not load"); } echo "PASS: Native bootstrap/schema loaded\\n";'
-# Standalone Local Owner is the metered Free plan: 50 successful billable actions per UTC day.
+# Disposable Local Owner fixture must not grant a local entitlement or quota without signed Cloud authority.
 OAI_DISPOSABLE_WP_TEST=1 wp_test eval-file "$GITHUB_WORKSPACE/tests/wordpress-local-owner-quota.php"
 # Run the complete live Native self-test against the freshly installed current schema.
 wp_test eval '$r=OAI_Platform::self_test(); if(!is_array($r)||($r["failed"]??-1)!==0){ fwrite(STDERR,wp_json_encode($r)); exit(1); } echo "PASS: Native runtime self-test ".$r["passed"]."/".$r["total"]."\\n";'
