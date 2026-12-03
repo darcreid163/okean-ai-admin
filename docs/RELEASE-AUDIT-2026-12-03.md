@@ -142,7 +142,7 @@ PR disposition:
 
 ### Final exact-head evidence — all PASS
 
-Qualified source/test/package head: `471d744f46724ab3e955fde3f445ca6a579b19f9`. Subsequent branch commits contain documentation-only updates and do not alter the qualified Native/Cloud source or package. no Native package/runtime source changed after the qualified head.
+Qualified source/test/package head: `471d744f46724ab3e955fde3f445ca6a579b19f9`. Subsequent branch commits contain documentation-only updates and do not alter the qualified Native/Cloud source or package.
 
 - Native validation: [47055909430](https://github.com/darcreid163/okean-ai-admin/actions/runs/47055909430) — all jobs passed: PHP 8.2–8.5, four WordPress smoke profiles, Native artifact build/provenance and package install/boot/reactivate on WordPress 7.0.6/PHP 8.3, latest/PHP 8.3 and latest/PHP 8.5.
 - Cloud Core validation: [47055909525](https://github.com/darcreid163/okean-ai-admin/actions/runs/47055909525) — all jobs passed: PHP 8.2–8.5, SQLite/MySQL contracts, browser contracts, historical upgrade/restore and Cloud artifact.
