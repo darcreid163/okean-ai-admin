@@ -15,7 +15,7 @@ if($database===false) throw new RuntimeException('No disposable DB');
 $pdo=new PDO($mysql?(string)getenv('TEST_MYSQL_DSN'):'sqlite:'.$database,getenv('TEST_MYSQL_USER')?:null,getenv('TEST_MYSQL_PASSWORD')?:null,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
 $store=new Store($pdo,'qa_v4_'.bin2hex(random_bytes(5)).'_');
 $tail=$mysql?' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin':'';
-$tables=['oauth_access','oauth_refresh','oauth_grants','oauth_codes','oauth_clients','audit','rate','batch_steps','requests','tokens','sites','balances','accounts','oauth_rate'];
+$tables=['oauth_access','oauth_refresh','oauth_grants','oauth_codes','oauth_clients','audit','rate','batch_steps','requests','tokens','sites','balances','accounts','oauth_rate','licenses','license_activations','license_events'];
 try {
     $store->execute('CREATE TABLE '.$store->table('accounts').' (owner VARCHAR(64) PRIMARY KEY,plan VARCHAR(20) NOT NULL,disabled INTEGER NOT NULL DEFAULT 0,sequence INTEGER NOT NULL DEFAULT 1)'.$tail);
     $store->execute('CREATE TABLE '.$store->table('balances').' (owner VARCHAR(64) NOT NULL,period VARCHAR(7) NOT NULL,used INTEGER NOT NULL DEFAULT 0,reserved INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(owner,period))'.$tail);
@@ -26,6 +26,13 @@ try {
     $store->execute('INSERT INTO '.$store->table('sites').' (id,owner,home,url_hash,plugin_site_id,installation_id,token_sealed,status,created_at) VALUES (?,?,?,?,?,?,?,?,?)',['reg_one','owner1','https://wpaiadmin.ru',hash('sha256','https://wpaiadmin.ru'),'original-site','original-installation','sealed-original','active',1790000000]);
     $store->execute('INSERT INTO '.$store->table('oauth_grants').' (id,owner,client,resource,scopes,sites,expires) VALUES (?,?,?,?,?,?,?)',['grant-one','owner1','client-one','https://wpaiadmin.ru/mcp','["mcp:read"]','["reg_one"]',1900000000]);
     $store->migrate(); $store->migrate();
+    // Preserve the deployed PRO++ contract: current tariffs_v3 account and
+    // linked server licence must be byte-for-byte stable across retired-scheme cutover.
+    $store->ensureLicenseSchema();
+    $store->execute('INSERT INTO '.$store->table('accounts').' (owner,plan,disabled,sequence,quota_scheme,license_id) VALUES (?,?,?,?,?,?)',['live-pro-plus-plus','businesspro',0,7,QuotaPolicy::TARGET,'lic_live_v3']);
+    $store->execute('INSERT INTO '.$store->table('licenses').' (id,key_hash,key_prefix,owner,plan,quota_scheme,status,activation_limit,activations,issued_at,starts_at,expires_at,activated_at,revoked_at,replaced_by,replaces,comment,issued_by,source,sequence) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+        ['lic_live_v3',hash('sha256','live-v3-fixture'),'wpai_lic_live','live-pro-plus-plus','businesspro',QuotaPolicy::TARGET,'active',1,1,1790000000,1790000000,null,1790000000,null,null,null,'production compatibility fixture','system','automatic',3]);
+
     $account=$store->row('SELECT * FROM '.$store->table('accounts').' WHERE owner=?',['owner1']);
     $balance=$store->row('SELECT * FROM '.$store->table('balances').' WHERE owner=? AND period=?',['owner1','2026-10']);
     $site=$store->row('SELECT * FROM '.$store->table('sites').' WHERE id=?',['reg_one']);
@@ -78,8 +85,25 @@ try {
     // Explicit owner-approved cutover (16.11.2026): retired monthly and
     // pre-cutover schemes plus their retired plan slugs are transferred once,
     // audited, and never rewrite historical balances.
+    $liveAccountBefore=$store->row('SELECT * FROM '.$store->table('accounts').' WHERE owner=?',['live-pro-plus-plus']);
+    $liveLicenseBefore=$store->row('SELECT * FROM '.$store->table('licenses').' WHERE id=?',['lic_live_v3']);
     $cutover=\WPAICloudGateway\Core::migrateRetiredSchemes($store,$policy,1790000000);
     migrationCheck($cutover===4,'Retired-scheme cutover covered the wrong accounts');
+    $liveAccountAfter=$store->row('SELECT * FROM '.$store->table('accounts').' WHERE owner=?',['live-pro-plus-plus']);
+    $liveLicenseAfter=$store->row('SELECT * FROM '.$store->table('licenses').' WHERE id=?',['lic_live_v3']);
+    migrationCheck($liveAccountBefore!==null&&$liveAccountAfter!==null
+        &&$liveAccountAfter['plan']===$liveAccountBefore['plan']
+        &&$liveAccountAfter['quota_scheme']===$liveAccountBefore['quota_scheme']
+        &&$liveAccountAfter['license_id']===$liveAccountBefore['license_id']
+        &&(int)$liveAccountAfter['sequence']===(int)$liveAccountBefore['sequence'],
+        'Current tariffs_v3 PRO++ account was changed by the retired-scheme cutover');
+    migrationCheck($liveLicenseBefore!==null&&$liveLicenseAfter!==null
+        &&$liveLicenseAfter['plan']===$liveLicenseBefore['plan']
+        &&$liveLicenseAfter['quota_scheme']===$liveLicenseBefore['quota_scheme']
+        &&$liveLicenseAfter['status']===$liveLicenseBefore['status']
+        &&(int)$liveLicenseAfter['sequence']===(int)$liveLicenseBefore['sequence'],
+        'Current tariffs_v3 PRO++ licence was changed by the retired-scheme cutover');
+
     $cutOwner1=$store->row('SELECT * FROM '.$store->table('accounts').' WHERE owner=?',['owner1']);
     migrationCheck($cutOwner1['quota_scheme']===QuotaPolicy::TARGET&&$cutOwner1['plan']==='pro','Retired pre-cutover account was not normalised');
     $cutLegacy=$store->row('SELECT * FROM '.$store->table('accounts').' WHERE owner=?',['alias-legacy']);
