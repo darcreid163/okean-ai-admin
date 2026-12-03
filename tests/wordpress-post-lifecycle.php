@@ -70,7 +70,8 @@ wp_set_current_user($actor_id);
 plcAssert(current_user_can('edit_posts'), 'Actor cannot edit posts');
 // The full approve/apply/rollback lifecycle requires the AI lifecycle control.
 $licensed = OAI_License::activate_local_owner($actor_id);
-plcOk($licensed, 'Activate disposable owner license');
+plcOk($licensed, 'Activate disposable permission fixture');
+register_shutdown_function(static function(){if(class_exists('OAI_License'))OAI_License::deactivate_local_owner();});
 $enabled = OAI_AI_Lifecycle_Control::enable($actor_id);
 plcOk($enabled, 'Enable AI lifecycle control');
 
@@ -316,6 +317,7 @@ try {
 } finally {
     wp_set_current_user($actor_id);
     OAI_AI_Lifecycle_Control::disable($actor_id);
+    OAI_License::deactivate_local_owner();
     foreach ($cleaned as $pid) {
         if ($pid > 0 && get_post($pid)) wp_delete_post($pid, true);
     }
