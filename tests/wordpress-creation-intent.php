@@ -104,6 +104,7 @@ ciAssert(ciPages()===$startPages+2&&OAI_DB::count_all()===$startOps+2,'Different
 $other=wp_create_user('creation-intent-other','ci-local-only-password','creation-intent-other@example.invalid');
 ciAssert(!is_wp_error($other),'Cannot provision a second creation actor');
 (new WP_User((int)$other))->set_role('administrator');
+wp_set_current_user((int)$other);
 $otherLicense=OAI_License::activate_local_owner((int)$other);
 ciAssert(!is_wp_error($otherLicense),'Cannot activate disposable test fixture for second creation actor');
 list($otherToken,$otherPairOption)=ciPairToken((int)$other);
