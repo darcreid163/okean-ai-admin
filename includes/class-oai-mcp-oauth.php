@@ -593,6 +593,8 @@ public static function admin_post_authorize(){
   if($resource==='' || !hash_equals($expected_resource,$resource) || !hash_equals($expected_resource,(string)($row['resource']??''))) return self::json_error('invalid_target','Authorization request resource is not this MCP server');
   $grant_user=get_user_by('id',(int)$row['user_id']);
   if(!$grant_user || !user_can($grant_user,'manage_options')) return self::json_error('invalid_grant','The approving WordPress administrator is no longer authorized; reconnect and approve again');
+  $license=OAI_License::can('mcp');
+  if(is_wp_error($license))return self::json_error('invalid_grant',$license->get_error_message(),403);
   $claimed=$wpdb->query($wpdb->prepare('UPDATE '.self::codes_table().' SET used=1 WHERE id=%d AND used=0',(int)$row['id']));
   if($claimed!==1) return self::json_error('invalid_grant','Authorization code is expired or already used');
 
@@ -602,14 +604,10 @@ public static function admin_post_authorize(){
  private static function issue_tokens($user_id,$client_id,$scope,$resource=''){
   $grant_user=get_user_by('id',absint($user_id));
   if(!$grant_user || !user_can($grant_user,'manage_options')) return self::json_error('invalid_grant','The WordPress administrator authorization is no longer valid');
-  // A successful administrator-approved OAuth exchange bootstraps a fresh local beta install.
-  // Fresh installs previously issued valid OAuth tokens while MCP/license gates still blocked
-  // tools/list, which ChatGPT reported as authentication success followed by discovery failure.
-  $license=OAI_License::status();
-  if(empty($license['active'])){
-   $activated=OAI_License::activate_local_owner((int)$user_id);
-   if(is_wp_error($activated)) return self::json_error('server_error','Could not activate the local beta license',500);
-  }
+  // Native OAuth never creates a local entitlement. Tokens are issued only
+  // when this site already has a fresh, server-signed Cloud entitlement.
+  $license=OAI_License::can('mcp');
+  if(is_wp_error($license))return self::json_error('invalid_grant',$license->get_error_message(),403);
   update_option('oai_mcp_enabled',true,false);
   $scope=self::normalize_scope($scope,false);
   if($scope==='') return self::json_error('invalid_scope','Access token cannot be issued without a valid MCP scope',400);
