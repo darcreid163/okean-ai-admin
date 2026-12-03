@@ -237,7 +237,18 @@ final class WordPress {
         self::core();
         return Reconciliation::report(self::database(),Settings::policy(),$limit);
     }
-    public static function operatorCore(): Core { return self::core(); }
+    /** Admin-only licence/quota operations must remain available while public Gateway is disabled. */
+    public static function operatorCore(): Core {
+        if (!current_user_can('manage_options')) throw new Fault('operator_required',403);
+        if (class_exists('WPAICloud\\\\WordPress',false)) throw new Fault('separate_prototype_must_be_deactivated',503);
+        foreach (['sodium','pdo_mysql'] as $extension) if (!extension_loaded($extension)) throw new Fault($extension.'_required',503);
+        if (self::$core) return self::$core;
+        // Preserve existing wrapped keys; prepareKeys() is atomic and never rotates an existing key.
+        Settings::prepareKeys();
+        self::migrate();
+        $keys=Settings::keys();
+        return self::$core=new Core(self::database(),new Vault($keys['vault']),new HttpsTransport(),Settings::policy(),new Signer($keys['signing']));
+    }
     public static function operatorStore(): Store { self::core(); return self::database(); }
     /** Read-only CLI/operator check; deliberately skips migration and all upstream HTTP calls. */
     public static function diagnoseSiteCredential(string $owner,string $siteId): array {
