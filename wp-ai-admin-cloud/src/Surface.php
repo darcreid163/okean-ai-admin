@@ -99,7 +99,15 @@ final class Surface {
             };
             echo '<p>'.esc_html($message).'</p><p>Код ошибки: <code>'.esc_html($e->reason).'</code></p>';
         }
-        catch(\Throwable $e) { echo '<p>Сервис подключения временно недоступен.</p>'; }
+        catch(\\Throwable $e) {
+            // Keep the public response generic; log only a bounded incident reference.
+            // Never record exception messages, stack traces, credentials or request data.
+            $incident='wpai-'.str_replace('-','',wp_generate_uuid4());
+            $location=basename($e->getFile()).':'.$e->getLine();
+            error_log(sprintf('[WP AI Admin Cloud] connection_surface_failure incident=%s type=%s code=%s location=%s',
+                $incident,get_class($e),(string)$e->getCode(),$location));
+            echo '<p>Сервис подключения временно недоступен.</p><p>Код обращения: <code>'.esc_html($incident).'</code></p>';
+        }
         echo '</main></html>';
         ob_end_flush();
     }
