@@ -1,10 +1,10 @@
 <?php
 /**
- * Regression tests for standalone Local Owner quota authority.
+ * Regression tests for server-only quota authority.
  *
- * A valid unpaired Local Owner licence is the Free plan: it grants the normal
- * Free feature set but must always be metered at 50 actions per UTC day.
- * Pairing must never restore the historical unlimited engineering bypass.
+ * An unpaired installation has no quota authority, even with a valid Local Owner
+ * record or stale local plan option. Only a verified Cloud projection supplies
+ * a tariff and quota. Pairing loss must fail closed.
  *
  * Run: php tests/quota-authority.php
  */
@@ -45,7 +45,7 @@ class OAI_DB {
 class OAI_Cloud_Usage {
     public static $state = 'verified';
     public static $projection = array('plan'=>'businesspro','plan_label'=>'PRO++','limit'=>10000,'used'=>125,'reserved'=>5,'remaining'=>9870,'period'=>'2026-12-01','period_kind'=>'calendar_day_utc','period_end_utc'=>'2026-12-02T00:00:00Z','quota_status'=>'approved');
-    public static function status($refresh=false,$include_local=true) { return array('state'=>self::$state,'available'=>self::$state==='verified','reason'=>self::$state==='verified'?'':'unavailable','projection'=>self::$state==='verified'?self::$projection:null,'checked_at'=>time()); }
+    public static function status($refresh=false,$include_local=true) { return array('state'=>self::$state,'available'=>self::$state==='verified','reason'=>self::$state==='verified'?'':'unavailable','projection'=>in_array(self::$state,array('verified','stale'),true)?self::$projection:null,'checked_at'=>time()); }
 }
 
 require dirname(__DIR__) . '/includes/class-oai-license.php';
@@ -66,14 +66,11 @@ $reset();
 check(!OAI_Gateway_Pairing::is_connected(), 'standalone site is not marked as paired');
 check(!OAI_Quota::is_engineering_access(), 'standalone Local Owner is never exempt from quota metering');
 $GLOBALS['test_options']['oai_plan'] = 'businesspro';
-check(OAI_Quota::current_plan() === 'free', 'unpaired Local Owner is pinned to Free even if a stale paid local plan exists');
+check(OAI_Quota::current_plan() === 'unknown', 'unpaired Local Owner and stale paid local option cannot grant any tariff');
 $status = OAI_Quota::status();
-check($status['plan'] === 'free' && $status['label'] === 'Free', 'Local Owner dashboard status is Free');
-check($status['limit'] === 50 && $status['remaining'] === 50, 'Local Owner receives exactly 50 Free actions per day');
-check(OAI_License::user_status()['plan']==='free', 'unpaired user-facing license status remains Free');
-check($status['period'] === 'day', 'Local Owner Free quota resets daily');
-check($status['period_key'] === gmdate('Y-m-d'), 'standalone daily quota period uses UTC calendar day');
-check(OAI_Quota::plans()['businesspro']['limit'] === 10000, 'Native fallback catalogue includes the approved PRO++ quota');
+check($status['plan'] === 'unknown' && $status['label'] === 'Тариф не подтверждён сервером', 'unpaired dashboard does not invent a local tariff');
+check($status['limit'] === null && $status['remaining'] === null && empty($status['available']), 'unpaired installation has no local quota or billable balance');
+check(OAI_License::user_status()['plan']==='unknown', 'unpaired user-facing status never labels Local Owner as Free');
 
 $GLOBALS['test_options']['oai_pair_credential_' . str_repeat('a', 64)] = array('user_id' => 7);
 $reset();
@@ -82,6 +79,20 @@ check(!OAI_Quota::is_engineering_access(), 'paired site cannot use an unlimited 
 check(OAI_Quota::current_plan() === 'businesspro', 'after pairing the signed Cloud PRO++ plan overrides standalone Local Owner Free');
 $cloudStatus=OAI_Quota::status();
 check($cloudStatus['plan']==='businesspro'&&$cloudStatus['label']==='PRO++'&&$cloudStatus['limit']===10000&&$cloudStatus['remaining']===9870&&$cloudStatus['source']==='cloud','paired status exposes the authoritative PRO++ quota to Native/MCP clients');
+OAI_Cloud_Usage::$state='stale';
+$staleStatus=OAI_Quota::status();
+check($staleStatus['plan']==='businesspro'&&$staleStatus['state']==='stale','stale signed projection remains displayable');
+check(empty($staleStatus['available']),'stale signed projection cannot authorize a new billable dispatch');
+OAI_Cloud_Usage::$state='verified';
+OAI_Cloud_Usage::$projection['quota_status']='requires_owner_approval';
+OAI_Cloud_Usage::$projection['limit']=null;
+OAI_Cloud_Usage::$projection['remaining']=null;
+$pendingStatus=OAI_Quota::status();
+check($pendingStatus['plan']==='businesspro'&&$pendingStatus['quota_status']==='requires_owner_approval','pending signed plan remains displayable');
+check(empty($pendingStatus['available'])&&$pendingStatus['limit']===null,'pending owner approval cannot authorize billable dispatch');
+OAI_Cloud_Usage::$projection['quota_status']='approved';
+OAI_Cloud_Usage::$projection['limit']=10000;
+OAI_Cloud_Usage::$projection['remaining']=9870;
 $userLicense=OAI_License::user_status();
 check($userLicense['plan']==='businesspro'&&$userLicense['plan_label']==='PRO++'&&$userLicense['quota']['limit']===10000,'user-facing license/MCP info no longer reports local Free for a paid paired site');
 OAI_Cloud_Usage::$state='unknown';
@@ -94,7 +105,8 @@ unset($GLOBALS['test_options']['oai_pair_credential_' . str_repeat('a', 64)]);
 $reset();
 check(!OAI_Gateway_Pairing::is_connected(), 'site without credentials is not marked as paired');
 check(!OAI_Quota::is_engineering_access(), 'removing Cloud pairing never restores unlimited Local Owner access');
-check(OAI_Quota::current_plan() === 'free', 'unpaired Local Owner remains on Free after Cloud disconnect');
-check(OAI_License::user_status()['plan']==='free', 'user-facing license status returns to Free after Cloud disconnect');
+check(OAI_Quota::current_plan() === 'unknown', 'Cloud disconnect removes tariff authority instead of restoring local Free');
+check(OAI_Quota::status()['limit']===null && empty(OAI_Quota::status()['available']), 'Cloud disconnect fails closed for quota reads');
+check(OAI_License::user_status()['plan']==='unknown', 'user-facing license status remains unknown after Cloud disconnect');
 
 echo "All quota authority regression tests passed.\n";
