@@ -11,7 +11,7 @@
 - PHP: **8.5.13**
 - WooCommerce: **11.3.1**
 - Elementor: **4.4.2**
-- Theme: Woodmart Child 1.0.0 (parent Woodmart 8.6.7)
+- Theme: Woodmart Child 1.0.0
 - Gateway: enabled
 - Cloud Gateway DB schema: **4**
 - Active server entitlement: **PRO++ / businesspro**, scheme **tariffs_v3**, **10,000 actions per UTC day**
