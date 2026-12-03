@@ -2,7 +2,7 @@
 /**
  * Plugin Name: WP AI Admin
  * Description: Universal AI Admin for WordPress with sandbox, diff, preview, approval, verification, rollback, Elementor, WooCommerce, Gutenberg, files and MCP.
- * Version: 2.1.18
+ * Version: 2.1.19
  * Requires at least: 6.4
  * Requires PHP: 8.2
  * Tested up to: 7.1
@@ -19,8 +19,8 @@ add_action('before_woocommerce_init', function(){
   \Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility('custom_order_tables', __FILE__, true);
  }
 });
-define('OAI_VERSION','2.1.18');
-define('OAI_BUILD_ID','2.1.18-native-rate-limit-hpos-v1-20261117');
+define('OAI_VERSION','2.1.19');
+define('OAI_BUILD_ID','2.1.19-cloud-authoritative-quota-v1-20261201');
 define('OAI_DB_VERSION',25);
 define('OAI_MCP_VERSION','2025-06-18');
 define('OAI_COPYRIGHT','Авторские права Андриянов Н.Г.');
