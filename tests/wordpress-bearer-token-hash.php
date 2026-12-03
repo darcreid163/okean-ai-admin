@@ -89,8 +89,11 @@ try {
     delete_option('oai_bearer_token_hash');
     delete_option('oai_bearer_token');
     delete_option('oai_api_token');
+    delete_option('oai_bearer_user_id');
     update_option('oai_runtime_build_id',defined('OAI_BUILD_ID')?OAI_BUILD_ID:'',false);
+    wp_set_current_user(1);
     OAI_Admin::ensure_token();
+    bearerHashAssert((int)get_option('oai_bearer_user_id',0)===1,'New read-only bearer identity was not bound to the current wp-admin administrator');
     $newHash=(string)get_option('oai_bearer_token_hash','');
     bearerHashAssert((bool)preg_match('/^[a-f0-9]{64}$/D',$newHash),'New bearer hash was not created');
     bearerHashAssert(get_option('oai_bearer_token',null)===null && get_option('oai_api_token',null)===null,'New bearer token was stored in plaintext');
