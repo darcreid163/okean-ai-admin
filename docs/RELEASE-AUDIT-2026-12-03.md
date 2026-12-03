@@ -190,9 +190,9 @@ These final checks supersede all earlier in-progress/failing SHA results. The on
 
 ## 9. Final release gates — must all close
 
-1. <underline>Closed:</underline> exact PR #282 HEAD Native validation, Cloud Core validation and Secret History Scan all green.
-2. <underline>Closed:</underline> Native ZIP and Cloud artifact built; provenance, checksums and package contents verified; Native ZIP installed/activated/reactivated on three disposable WordPress/PHP profiles.
-3. <underline>Partially closed:</underline> source-level clean install, upgrade, full code+DB restore and repeat upgrade passed in disposable WordPress. Exact ZIP upgrade/restore on a production-like existing database remains a staging/manual acceptance.
+1. **Closed:** exact PR #282 HEAD Native validation, Cloud Core validation and Secret History Scan all green.
+2. **Closed:** Native ZIP and Cloud artifact built; provenance, checksums and package contents verified; Native ZIP installed/activated/reactivated on three disposable WordPress/PHP profiles.
+3. **Partially closed:** source-level clean install, upgrade, full code+DB restore and repeat upgrade passed in disposable WordPress. Exact ZIP upgrade/restore on a production-like existing database remains a staging/manual acceptance.
 4. Two-account FREE 50/day onboarding and cross-tenant isolation.
 5. Existing PRO++ account pairing and signed Cloud projection compatibility; verify no local plan/license/quota fallback.
 6. Cloud MCP write dispatch: sandbox → explicit approval → apply → verify → receipt/proof → rollback; direct REST and Agent writes blocked.
