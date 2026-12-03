@@ -110,9 +110,30 @@ $claimName='';$isInsertInto=static function($sql,$table){return preg_match('~^\\
  // Six independent WP processes race before any persistent media side effects.
  $concurrent=creationFile($prefix,'concurrent');$before=creationState();
  for($i=0;$i<6;$i++)$workers[]=creationRunWorker($concurrent['filename']);
- $wins=0;$denied=0;$notes=[];foreach($workers as $worker){$out=creationWorkerResult($worker);if(isset($out['id']))$wins++;elseif(in_array($out['error']??'',['oai_duplicate_pending','oai_creation_unresolved','oai_creation_busy'],true)&&($out['status']??0)===409)$denied++;if(!empty($out['detail']))$notes[]=implode(' / ',$out['detail']);}$workers=[];
- $after=creationState();$delta=sprintf('wins=%d denied=%d files=%+d attachments=%+d operations=%+d',$wins,$denied,count($after[0])-count($before[0]),$after[1]-$before[1],$after[2]-$before[2]);
- creationAssert($wins===1&&$denied===5&&$after[1]===$before[1]+1&&$after[2]===$before[2]+1&&count($after[0])===count($before[0])+1,'Concurrent media requests created extra artifacts/operations ('.$delta.($notes?'; '.implode(' | ',$notes):'').')');
+ $wins=0;$denied=0;$notes=[];$winningAttachment=0;
+ foreach($workers as $worker){
+  $out=creationWorkerResult($worker);
+  if(isset($out['id'])){$wins++;$winningAttachment=(int)$out['attachment'];}
+  elseif(in_array($out['error']??'',['oai_duplicate_pending','oai_creation_unresolved','oai_creation_busy'],true)&&($out['status']??0)===409)$denied++;
+  if(!empty($out['detail']))$notes[]=implode(' / ',$out['detail']);
+ }
+ $workers=[];
+ $after=creationState();
+ // WordPress may create legitimate image-size derivatives in addition to the
+ // original upload. Assert every new file belongs to the single winning
+ // attachment; an orphan/duplicate artifact still fails this concurrency gate.
+ $newFiles=array_diff_key($after[0],$before[0]);
+ $original=wp_normalize_path((string)get_attached_file($winningAttachment));
+ $expectedFiles=[$original=>true];
+ $metadata=wp_get_attachment_metadata($winningAttachment);
+ if(is_array($metadata)&&!empty($metadata['sizes'])&&is_array($metadata['sizes'])){
+  foreach($metadata['sizes'] as $size){
+   if(!empty($size['file']))$expectedFiles[wp_normalize_path(dirname($original).'/'.$size['file'])]=true;
+  }
+ }
+ $actualPaths=array_keys($newFiles);$expectedPaths=array_keys($expectedFiles);sort($actualPaths);sort($expectedPaths);
+ $delta=sprintf('wins=%d denied=%d files=%+d attachments=%+d operations=%+d',$wins,$denied,count($after[0])-count($before[0]),$after[1]-$before[1],$after[2]-$before[2]);
+ creationAssert($wins===1&&$denied===5&&$after[1]===$before[1]+1&&$after[2]===$before[2]+1&&$winningAttachment>0&&$actualPaths===$expectedPaths,'Concurrent media requests created unowned artifacts/operations ('.$delta.'; actual='.wp_json_encode($actualPaths).'; expected='.wp_json_encode($expectedPaths).($notes?'; '.implode(' | ',$notes):'').')');
  echo 'PASS: '.CreationFixture::$checks." durable media creation checks; sequential/URL/concurrent retries, actor/terminal/uncertain fences, SQL ownership, rollback and 6-process single artifact\n";
 }finally{
  foreach($workers as [$process,$pipes]){foreach($pipes as $pipe)if(is_resource($pipe))fclose($pipe);if(is_resource($process)){proc_terminate($process);proc_close($process);}}
