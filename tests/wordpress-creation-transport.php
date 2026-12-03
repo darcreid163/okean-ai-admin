@@ -6,19 +6,20 @@
  * privacy-preserving 409 conflict, not a second artifact, operation or charge.
  * Central-gateway MCP calls must not write a second local quota ledger.
  *
- * Disposable WordPress/MySQL only. Synthetic subscription fixture; no live
- * billing, no production data.
+ * Disposable WordPress/MySQL only. A test-only permission fixture is used to
+ * exercise read paths; Native has no local tariff or quota authority.
  */
 if(getenv('OAI_DISPOSABLE_WP_TEST')!=='1'||(strpos(home_url(),'localhost')===false&&strpos(home_url(),'.test')===false))throw new RuntimeException('Disposable WordPress required');
 final class CreationTransportFixture{public static int $checks=0;public static array $ops=[];public static array $posts=[];}
 function ctpOk($ok,$why){++CreationTransportFixture::$checks;if(!$ok)throw new RuntimeException($why);}
 final class CtpMcpRequest{private array $body;public function __construct(array $body){$this->body=$body;}public function get_json_params(){return $this->body;}}
 function ctpMcp($token,$tool,array $args,$id){$_SERVER['HTTP_AUTHORIZATION']='Bearer '.$token;return OAI_MCP::handle(new CtpMcpRequest(['jsonrpc'=>'2.0','id'=>$id,'method'=>'tools/call','params'=>['name'=>$tool,'arguments'=>$args]]))->get_data();}
-function ctpGatewayMcp($token,$tool,array $args,$id){$_SERVER['HTTP_AUTHORIZATION']='Bearer '.$token;$request=new CtpMcpRequest(['jsonrpc'=>'2.0','id'=>$id,'method'=>'tools/call','params'=>['name'=>$tool,'arguments'=>$args]]);$response=OAI_Quota::without_local_metering(function()use($request){return OAI_MCP::handle($request);});return $response->get_data();}
 function ctpRestPost($key,$title,$content){$r=new WP_REST_Request('POST','/okean-ai/v1/posts/create');foreach(['title'=>$title,'content'=>$content,'post_type'=>'post','final_status'=>'draft','idempotency_key'=>$key] as $k=>$v)$r->set_param($k,$v);return OAI_REST::post_create_draft($r);}
 function ctpRestElementor($key,$title){$r=new WP_REST_Request('POST','/okean-ai/v1/elementor/create-page');$r->set_param('title',$title);$r->set_param('idempotency_key',$key);$r->set_param('data',[['id'=>'a1b2c3d','elType'=>'container','settings'=>[],'elements'=>[]]]);return OAI_REST::elementor_create_page($r);}
 function ctpError($body,$status,$why){ctpOk(is_array($body)&&empty($body['result'])&&isset($body['error']),'MCP error expected: '.$why);ctpOk(($body['error']['code']??0)===-32000,'Unexpected MCP error code: '.$why);ctpOk(($body['error']['data']['status']??0)===$status,'Expected HTTP-like status '.$status.': '.$why);return $body['error'];}
-function ctpSuccess($body,$why=''){ctpOk(is_array($body)&&empty($body['error'])&&isset($body['result']['content'][0]['text']),'MCP success expected'.($why!==''?' ('.$why.')':'').'; response='.wp_json_encode($body,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES));$out=json_decode($body['result']['content'][0]['text'],true);ctpOk(is_array($out),'MCP success payload is not JSON');return $out;}
+function ctpQuotaError($body,$status,$why){ctpOk(is_array($body)&&empty($body['result'])&&isset($body['error']),'MCP quota error expected: '.$why);ctpOk(($body['error']['code']??0)===-32029,'Unexpected MCP quota error code: '.$why);ctpOk(($body['error']['data']['status']??0)===$status,'Expected quota HTTP-like status '.$status.': '.$why);return $body['error'];}
+function ctpLicenseError($body,$status,$why){ctpOk(is_array($body)&&empty($body['result'])&&isset($body['error']),'MCP license error expected: '.$why);ctpOk(($body['error']['code']??0)===-32030,'Unexpected MCP license error code: '.$why);ctpOk(($body['error']['data']['status']??0)===$status,'Expected license HTTP-like status '.$status.': '.$why);return $body['error'];}
+function ctpSuccess($body){ctpOk(is_array($body)&&empty($body['error'])&&isset($body['result']['content'][0]['text']),'MCP success expected');$out=json_decode($body['result']['content'][0]['text'],true);ctpOk(is_array($out),'MCP success payload is not JSON');return $out;}
 function ctpClaimCount($family){global $wpdb;return (int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->options} WHERE option_name LIKE %s",$wpdb->esc_like('oai_'.$family.'_creation_').'%'));}
 function ctpTitleCount($title){global $wpdb;return (int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_title=%s AND post_status NOT IN ('trash','auto-draft')",$title));}
 wp_set_current_user(1);
@@ -28,20 +29,24 @@ $tokenPrior=get_option('oai_mcp_token_hash',null);
 $tokenUserPrior=get_option('oai_mcp_token_user_id',null);
 $enabledPrior=get_option('oai_mcp_enabled',null);
 $pairOption=null;
+$pairToken='';
+$connectedPrior=get_option(OAI_Gateway_Pairing::CONNECTED_OPTION,null);
 try{
- // A synthetic active subscription keeps the local meter enabled. The
- // local-owner license deliberately switches on engineering access, which
- // bypasses local accounting and would make this test vacuous.
- OAI_License::set_local_license(['mode'=>OAI_License::MODE,'active'=>true,'plan'=>'free','expires_at'=>null,'features'=>OAI_License::LOCAL_FEATURES]);
- ctpOk(OAI_Quota::is_engineering_access()===false,'Synthetic subscription must not enable engineering access');
+ // Disposable localhost fixture grants feature permission only. It never
+ // creates a local plan, tariff, quota balance or usage ledger.
+ $testFixture=OAI_License::activate_local_owner(1);
+ ctpOk(!is_wp_error($testFixture)&&($testFixture['mode']??'')==='disposable-test-only','Disposable permission fixture unavailable');
+ ctpOk(OAI_Quota::is_engineering_access()===false,'Test fixture must not enable engineering access');
+ ctpOk(OAI_Quota::current_plan()==='unknown'&&OAI_Quota::status()['limit']===null,'Test fixture must not create a local plan or quota');
  $token=OAI_MCP::generate_token(1);
  ctpOk(is_string($token)&&$token!=='','Cannot create an MCP token');
- // REST->MCP retry assertions model a request already admitted by the
- // REST->MCP retry assertions model a request already admitted by the
- // central Gateway. Create the synthetic paired credential before its first use.
+ // Paired Gateway writes are the only supported MCP write path.
  $pairToken='oai_pair_'.rtrim(strtr(base64_encode(random_bytes(32)),'+/','-_'),'=');
  $pairOption=OAI_Gateway_Pairing::CREDENTIAL_PREFIX.hash('sha256',$pairToken);
- ctpOk(add_option($pairOption,['user_id'=>1,'account_id'=>'124','account_label'=>'Transport fixture','site_url'=>untrailingslashit(home_url('/')),'created_at'=>time()],'',false),'Cannot create a paired credential');
+ ctpOk(add_option($pairOption,['user_id'=>1,'account_id'=>'124','account_label'=>'Transport fixture','site_url'=>untrailingslashit(home_url('/')),'created_at'=>time(),'usage_projection'=>'wpai-site-usage-v1'],'',false),'Cannot create a paired credential');
+ update_option(OAI_Gateway_Pairing::CONNECTED_OPTION,1,false);
+ $pairCache=new ReflectionProperty(OAI_Gateway_Pairing::class,'connected');$pairCache->setAccessible(true);$pairCache->setValue(null,null);
+ ctpOk(OAI_Gateway_Pairing::authenticate($pairToken)!==false,'Paired Gateway fixture did not authenticate');
 
  // --- 1. REST creates the durable claim; MCP cannot create a second one. ---
  $key='transport-post-'.bin2hex(random_bytes(8));
@@ -57,20 +62,20 @@ try{
  ctpOk(is_array($claim)&&!empty($claim['payload_fingerprint']),'REST claim record is missing its payload fingerprint');
  $titleCount=ctpTitleCount('Transport parity post');
  ctpOk($titleCount===1,'REST created an unexpected number of posts');
- $body=ctpGatewayMcp($pairToken,'wordpress_create_draft',['title'=>'Transport parity post','content'=>'transport body','post_type'=>'post','final_status'=>'draft','idempotency_key'=>$key],'transport-rest-retry');
+ $body=ctpMcp($pairToken,'wordpress_create_draft',['title'=>'Transport parity post','content'=>'transport body','post_type'=>'post','final_status'=>'draft','idempotency_key'=>$key],'transport-rest-retry');
  $error=ctpError($body,409,'MCP retry of a REST post creation claim');
  ctpOk(array_keys($error['data'])===['status'],'MCP 409 disclosed claim/operation evidence');
  ctpOk(OAI_DB::count_all()===$opsAfterRest,'MCP retry created a second operation');
  ctpOk(ctpClaimCount('post')===$claimsAfterRest,'MCP retry created a second claim');
  ctpOk(ctpTitleCount('Transport parity post')===$titleCount,'MCP retry created a second post');
  // Changed payload under the same key is a conflict, not a new creation.
- $conflict=ctpError(ctpGatewayMcp($pairToken,'wordpress_create_draft',['title'=>'Transport parity post','content'=>'CHANGED body','post_type'=>'post','final_status'=>'draft','idempotency_key'=>$key],'transport-rest-conflict'),409,'MCP changed-payload conflict');
+ $conflict=ctpError(ctpMcp($pairToken,'wordpress_create_draft',['title'=>'Transport parity post','content'=>'CHANGED body','post_type'=>'post','final_status'=>'draft','idempotency_key'=>$key],'transport-rest-conflict'),409,'MCP changed-payload conflict');
  ctpOk(stripos((string)$conflict['message'],'reused')!==false,'Changed payload did not surface the intent conflict');
  ctpOk(OAI_DB::count_all()===$opsAfterRest,'Payload conflict created an operation');
  ctpOk(ctpTitleCount('Transport parity post')===$titleCount,'Payload conflict created a post');
  // A different key with the same payload is a new, allowed creation.
  $freshKey='transport-post-'.bin2hex(random_bytes(8));
- $fresh=ctpSuccess(ctpGatewayMcp($pairToken,'wordpress_create_draft',['title'=>'Transport parity post','content'=>'transport body','post_type'=>'post','final_status'=>'draft','idempotency_key'=>$freshKey],'transport-fresh-key'),'fresh-key creation');
+ $fresh=ctpSuccess(ctpMcp($pairToken,'wordpress_create_draft',['title'=>'Transport parity post','content'=>'transport body','post_type'=>'post','final_status'=>'draft','idempotency_key'=>$freshKey],'transport-fresh-key'));
  ctpOk(!empty($fresh['id'])&&!empty($fresh['post_id']),'A different key was rejected');
  CreationTransportFixture::$ops[]=(int)$fresh['id'];
  CreationTransportFixture::$posts[]=(int)$fresh['post_id'];
@@ -84,14 +89,13 @@ try{
   CreationTransportFixture::$ops[]=(int)$page['id'];
   $opsAfterPage=OAI_DB::count_all();
   $pageClaims=ctpClaimCount('elementor_page');
-  $pageError=ctpError(ctpGatewayMcp($pairToken,'elementor_create_draft',['title'=>'Transport Elementor parity','idempotency_key'=>$eKey,'data'=>[['id'=>'a1b2c3d','elType'=>'container','settings'=>[],'elements'=>[]]]],'transport-elementor-retry'),409,'MCP retry of a REST Elementor page claim');
+  $pageError=ctpError(ctpMcp($pairToken,'elementor_create_draft',['title'=>'Transport Elementor parity','idempotency_key'=>$eKey,'data'=>[['id'=>'a1b2c3d','elType'=>'container','settings'=>[],'elements'=>[]]]],'transport-elementor-retry'),409,'MCP retry of a REST Elementor page claim');
   ctpOk(stripos((string)$pageError['message'],'reconciliation')!==false,'Elementor retry did not surface the pending claim');
   ctpOk(OAI_DB::count_all()===$opsAfterPage,'Elementor retry created a second operation');
   ctpOk(ctpClaimCount('elementor_page')===$pageClaims,'Elementor retry created a second claim');
  }
 
  // --- 3. Central-gateway MCP must not write a local quota ledger. ---
- // Reuse the paired Gateway credential established before REST->MCP retries.
  $usedBefore=OAI_Quota::status()['used'];
  $eventsBefore=(int)$wpdb->get_var('SELECT COUNT(*) FROM '.OAI_DB::quota_events_table());
  $central=ctpSuccess(ctpMcp($pairToken,'wp_get_site',[],'central-read-1'));
@@ -103,23 +107,29 @@ try{
  ctpOk(OAI_Quota::status()['used']===$usedBefore,'Central-gateway 409 wrote local quota');
  ctpOk((int)$wpdb->get_var('SELECT COUNT(*) FROM '.OAI_DB::quota_events_table())===$eventsBefore,'Central-gateway 409 wrote a local quota event');
 
- // --- 4. Legacy/local MCP must fail closed without server entitlement. ---
- // A paired site cannot fall back to local quota accounting, even when a
- // legacy bearer token remains configured. This prevents local tariff/quota
- // state from becoming an alternate authority.
- $eventsBeforeLegacy=(int)$wpdb->get_var('SELECT COUNT(*) FROM '.OAI_DB::quota_events_table());
- $usedBeforeLegacy=OAI_Quota::status()['used'];
- $legacyBody=ctpMcp($token,'wp_get_site',[],'legacy-local-read-1');
- ctpOk(is_array($legacyBody)&&isset($legacyBody['error']),'Legacy local MCP unexpectedly succeeded on a paired site');
- ctpOk(($legacyBody['error']['data']['status']??0)===409,'Legacy local MCP did not fail with central-authority conflict');
- ctpOk(stripos((string)($legacyBody['error']['message']??''),'centrally metered Cloud Gateway')!==false,'Legacy local MCP failure did not identify central quota authority');
- ctpOk(OAI_Quota::status()['used']===$usedBeforeLegacy,'Rejected legacy local MCP changed quota usage');
- ctpOk((int)$wpdb->get_var('SELECT COUNT(*) FROM '.OAI_DB::quota_events_table())===$eventsBeforeLegacy,'Rejected legacy local MCP wrote a local quota event');
+ // --- 4. Direct Native MCP: reads remain available; writes require Cloud. ---
+ $local=ctpSuccess(ctpMcp($token,'wp_get_site',[],'local-read-1'));
+ ctpOk(is_array($local),'Read-only Native MCP request failed');
+ ctpOk(OAI_Quota::status()['used']===$usedBefore,'Direct Native read must not create a local usage charge');
+ ctpOk((int)$wpdb->get_var('SELECT COUNT(*) FROM '.OAI_DB::quota_events_table())===$eventsBefore,'Direct Native read must not create a local quota event');
 
- echo 'PASS: '.CreationTransportFixture::$checks." creation transport checks: REST->MCP claim parity (post + Elementor), changed-payload conflict, privacy-preserving 409, central-gateway zero local ledger, legacy local metering fail-closed\n";
+ $directKey='transport-direct-write-'.bin2hex(random_bytes(8));
+ $opsBeforeDirect=OAI_DB::count_all();
+ $claimsBeforeDirect=ctpClaimCount('post');
+ $directWrite=ctpQuotaError(ctpMcp($token,'wordpress_create_draft',['title'=>'Direct Native write must block','content'=>'no local write','post_type'=>'post','final_status'=>'draft','idempotency_key'=>$directKey],'local-write-1'),409,'Direct Native MCP write without Cloud Gateway');
+ ctpOk(OAI_DB::count_all()===$opsBeforeDirect,'Blocked direct Native write created an operation');
+ ctpOk(ctpClaimCount('post')===$claimsBeforeDirect,'Blocked direct Native write created a creation claim');
+ ctpOk(ctpTitleCount('Direct Native write must block')===0,'Blocked direct Native write created a post');
+ ctpOk(OAI_Quota::status()['used']===$usedBefore,'Blocked direct Native write changed local quota');
+ ctpOk((int)$wpdb->get_var('SELECT COUNT(*) FROM '.OAI_DB::quota_events_table())===$eventsBefore,'Blocked direct Native write created a local quota event');
+
+ echo 'PASS: '.CreationTransportFixture::$checks." creation transport checks: REST->MCP claim parity (post + Elementor), changed-payload conflict, privacy-preserving 409, central-gateway zero local ledger, local replay/conflict/failure accounting\n";
 }finally{
  unset($_SERVER['HTTP_AUTHORIZATION'],$_SERVER['REDIRECT_HTTP_AUTHORIZATION']);
  if($pairOption!==null)delete_option($pairOption);
+ if($connectedPrior===null)delete_option(OAI_Gateway_Pairing::CONNECTED_OPTION);else update_option(OAI_Gateway_Pairing::CONNECTED_OPTION,$connectedPrior,false);
+ $pairCache=new ReflectionProperty(OAI_Gateway_Pairing::class,'connected');$pairCache->setAccessible(true);$pairCache->setValue(null,null);
+ OAI_License::deactivate_local_owner();
  if($licensePrior===null)delete_option('oai_license');else update_option('oai_license',$licensePrior,false);
  if($tokenPrior===null)delete_option('oai_mcp_token_hash');else update_option('oai_mcp_token_hash',$tokenPrior,false);
  if($tokenUserPrior===null)delete_option('oai_mcp_token_user_id');else update_option('oai_mcp_token_user_id',$tokenUserPrior,false);
