@@ -1,6 +1,6 @@
 WP AI Admin Build Metadata (not a cryptographic signature)
 Version: 2.1.19
-Build ID: 2.1.19-cloud-authority-v2-20261203
+Build ID: 2.1.19-cloud-authority-v3-20261203
 Release channel: commercial_beta
 Release profile: commercial_beta_candidate
 Purpose: server-authoritative Cloud tariffs and quotas; no Native local tariff fallback; paired Gateway-only billable writes; FREE account provisioning and entitlement enforcement
