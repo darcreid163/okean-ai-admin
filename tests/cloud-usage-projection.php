@@ -120,11 +120,13 @@ $projectionMethod=new ReflectionMethod(OAI_Cloud_Usage::class,'public_projection
 $projectionMethod->setAccessible(true);
 usageAssert($projectionMethod->invoke(null,$currentResult['claims'])['plan_label']==='PRO++','Current PRO++ label not canonicalized');
 $wrongV3Limit=$currentV3;$wrongV3Limit['limit']=50;$wrongV3Limit['remaining']=0;
-usageAssert(OAI_Cloud_Usage::verify(usageSigned($wrongV3Limit,$secret,$now,$site,$siteId),$context,$now)['reason']==='tariff_limit','Current PRO++ with Free quota accepted');
+$signedLimitResult=OAI_Cloud_Usage::verify(usageSigned($wrongV3Limit,$secret,$now,$site,$siteId),$context,$now);
+usageAssert($signedLimitResult['valid']===true&&$signedLimitResult['claims']['limit']===50,'Signed Cloud quota limit was incorrectly overridden by a Native hardcoded tariff catalogue');
 $wrongV3Period=$currentV3;$wrongV3Period['period_kind']='calendar_month_utc';$wrongV3Period['period']='2026-11';
 usageAssert(OAI_Cloud_Usage::verify(usageSigned($wrongV3Period,$secret,$now,$site,$siteId),$context,$now)['reason']==='tariff_period','Monthly tariffs_v3 projection accepted');
 $wrongV3Label=$currentV3;$wrongV3Label['plan_label']='Free';
-usageAssert(OAI_Cloud_Usage::verify(usageSigned($wrongV3Label,$secret,$now,$site,$siteId),$context,$now)['reason']==='tariff_label','Mismatched signed plan label accepted');
+$signedLabelResult=OAI_Cloud_Usage::verify(usageSigned($wrongV3Label,$secret,$now,$site,$siteId),$context,$now);
+usageAssert($signedLabelResult['valid']===true&&$signedLabelResult['claims']['plan_label']==='Free','Signed Cloud plan label was incorrectly overridden by a Native hardcoded label catalogue');
 $pendingV3=$currentV3;$pendingV3['limit']=null;$pendingV3['remaining']=null;$pendingV3['quota_status']='requires_owner_approval';
 usageAssert(OAI_Cloud_Usage::verify(usageSigned($pendingV3,$secret,$now,$site,$siteId),$context,$now)['valid']===true,'Pending current PRO++ entitlement rejected');
 // Licence display claims are signed evidence, strict and all-or-nothing.
