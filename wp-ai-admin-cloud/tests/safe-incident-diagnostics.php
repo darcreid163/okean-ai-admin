@@ -10,7 +10,7 @@ $checks = [
     [$surface, 'connection_surface_failure incident=%s type=%s code=%s location=%s'],
     [$surface, 'Код обращения: <code>'],
     [$admin, 'admin_action_failure incident=%s action=%s type=%s code=%s location=%s'],
-    [$admin, "'incident'=>$incident"],
+    [$admin, "'incident'=>\$incident"],
 ];
 foreach ($checks as [$source, $needle]) {
     if (!str_contains($source, $needle)) {
