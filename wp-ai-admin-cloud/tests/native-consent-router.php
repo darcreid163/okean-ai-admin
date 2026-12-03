@@ -27,7 +27,7 @@ function update_option($k,$v,$autoload=false){$o=fixture_options();$o[$k]=$v;fil
 function add_option($k,$v,$deprecated='',$autoload=false){$o=fixture_options();if(isset($o[$k]))return false;return update_option($k,$v);}
 function wp_schedule_single_event($t,$hook,$args){}
 class OAI_License {public static function activate_local_owner($id){update_option('oai_license',['fixture'=>true]);return true;}public static function can($cap){return true;}}
-function wp_remote_get($url,$args){parse_str(parse_url($url,PHP_URL_QUERY),$q);return ['response'=>['code'=>200],'body'=>json_encode(['protocol'=>'wpai-browser-pairing-v1','state'=>$q['state'],'site_url'=>isset($_GET['fixture_wrong_home'])?'https://other.example':'https://okean.market','gateway'=>'https://wpaiadmin.ru','callback'=>OAI_Gateway_Pairing::CALLBACK,'challenge'=>str_repeat('c',43),'account_id'=>'7','account_label'=>'Fixture account','expires'=>time()+590])];}
+function wp_remote_get($url,$args){parse_str(parse_url($url,PHP_URL_QUERY),$q);return ['response'=>['code'=>200],'body'=>json_encode(['protocol'=>'wpai-browser-pairing-v1','state'=>$q['state'],'site_url'=>isset($_GET['fixture_wrong_home'])?'https://other.example':'https://okean.market','gateway'=>'https://wpaiadmin.ru','callback'=>OAI_Gateway_Pairing::CALLBACK,'challenge'=>str_repeat('c',43),'account_id'=>'7','account_label'=>'Fixture account','usage_projection'=>'wpai-site-usage-v1','signing_public_key'=>str_repeat('A',43),'signing_key_id'=>'0123456789abcdef','expires'=>time()+590])];}
 function wp_remote_retrieve_response_code($r){return $r['response']['code'];}
 function wp_remote_retrieve_body($r){return $r['body'];}
 require getenv('WPAI_NATIVE_PAIRING_SOURCE')?:dirname(__DIR__,2).'/includes/class-oai-gateway-pairing.php';
