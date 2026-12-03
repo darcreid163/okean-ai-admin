@@ -182,8 +182,10 @@ These final checks supersede all earlier in-progress/failing SHA results. The on
 - The production account/licence inventory by quota scheme was not available. Since wpai_gateway_quota_cutover_v1 was absent, the candidate's first migration path may process legacy accounts. The migration is idempotent/audited and current tariffs_v3 PRO++ is protected by regression, but the complete production impact must be inventoried before deployment.
 - No real Robokassa browser checkout/callback/email/reveal/refund E2E was executed.
 - No actual ChatGPT OAuth expiry/reconnect/revoke E2E was executed.
-- No two-independent-owner production-like tenant isolation acceptance was executed in this session.
+- No live two-independent-owner staging acceptance was executed; automated SQLite/MySQL cross-account isolation tests pass.
 - No candidate Native ZIP was deployed to production. The exact candidate ZIP was built, provenance-verified, and installed/activated/reactivated in disposable WordPress profiles.
+- Separate issue [#262](https://github.com/darcreid163/okean-ai-admin/issues/262) remains open for Okean.market production WP_DEBUG/performance hardening. It was not changed during this audit; do not use Okean.market for live acceptance until its debug exposure is closed.
+- Issues [#261](https://github.com/darcreid163/okean-ai-admin/issues/261) and [#263](https://github.com/darcreid163/okean-ai-admin/issues/263) remain open until live paired-site PRO++ projection/tenant acceptance is confirmed.
 - Legal/privacy/terms/refund/support/subprocessor/retention disclosures remain draft and need owner/legal review.
 - Independent security review remains open.
 - The user's local Docker lab was unavailable during this session; CI disposable WordPress matrix is not a substitute for the user's manual acceptance.
@@ -193,15 +195,16 @@ These final checks supersede all earlier in-progress/failing SHA results. The on
 1. **Closed:** exact PR #282 HEAD Native validation, Cloud Core validation and Secret History Scan all green.
 2. **Closed:** Native ZIP and Cloud artifact built; provenance, checksums and package contents verified; Native ZIP installed/activated/reactivated on three disposable WordPress/PHP profiles.
 3. **Partially closed:** source-level clean install, upgrade, full code+DB restore and repeat upgrade passed in disposable WordPress. Exact ZIP upgrade/restore on a production-like existing database remains a staging/manual acceptance.
-4. Two-account FREE 50/day onboarding and cross-tenant isolation.
-5. Existing PRO++ account pairing and signed Cloud projection compatibility; verify no local plan/license/quota fallback.
-6. Cloud MCP write dispatch: sandbox → explicit approval → apply → verify → receipt/proof → rollback; direct REST and Agent writes blocked.
+4. **Partially closed:** automated two-account FREE 50/day and cross-account isolation tests pass; live paired staging acceptance remains.
+5. Existing PRO++ account pairing and signed Cloud projection compatibility must be confirmed live in dashboard/MCP/OpenCode; automated signed projection and no-local-fallback tests pass.
+6. **Partially closed:** disposable Native sandbox → approval → apply → verify → receipt/proof → rollback tests pass; repeat against the live paired Cloud Gateway. Direct REST and Agent writes are blocked by tests.
 7. Robokassa Test Mode checkout, signed callback, payment ledger, licence issuance, one-time reveal, email retry, partial/full refunds, duplicate and out-of-order callbacks.
 8. OAuth PKCE, expiry, reconnect and revocation; no refresh-token grant or offline_access.
-9. WooCommerce HPOS, product/taxonomy rollback conflicts, Elementor, Gutenberg, Media, Menus and files lifecycle acceptance.
+9. **Partially closed:** CI WooCommerce HPOS, product/taxonomy rollback, Elementor, Gutenberg, Media, Menus and files lifecycle matrix passes; live Okean.market acceptance remains blocked by issue #262.
 10. Inventory production legacy quota schemes and review the exact migration plan; verify current tariffs_v3 accounts/licences, OAuth/site identities and keys remain intact.
 11. Independent security review, legal/privacy review and final publication metadata.
-12. Owner's explicit approval for merge, release and production deployment.
+12. **Partially closed:** WordPress.org plugin metadata/readme validation and Native-only package build/install checks pass; final owner sign-off is still required.
+13. Owner's explicit approval for merge, release and production deployment.
 
 ## 10. Actions explicitly not performed
 
