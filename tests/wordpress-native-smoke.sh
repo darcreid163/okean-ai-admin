@@ -39,9 +39,24 @@ wp_test eval 'if (!class_exists("WC_Product_Simple")) { throw new RuntimeExcepti
 # complete pre-upgrade code/database restore. Restore the clean fixture before
 # the remaining smoke suites, including their unlicensed-denial assertions.
 OAI_DISPOSABLE_WP_TEST=1 bash tests/wordpress-native-upgrade-restore.sh "$WORK/site" "$WORK/wp-cli.phar"
+# Restore may reset dependency activation; ensure fixtures are present and active again.
+if ! wp_test plugin get elementor >/dev/null 2>&1; then install_ci_plugin elementor "${ELEMENTOR_TEST_VERSION:-latest}"; else wp_test plugin is-active elementor || wp_test plugin activate elementor; fi
+if ! wp_test plugin get woocommerce >/dev/null 2>&1; then install_ci_plugin woocommerce "${WOO_TEST_VERSION:-latest}"; else wp_test plugin is-active woocommerce || wp_test plugin activate woocommerce; fi
 mkdir -p "$WORK/site/wp-content/plugins/okean-ai-admin"
 cp -R okean-ai-admin.php includes starter-themes README.txt "$WORK/site/wp-content/plugins/okean-ai-admin/"
-wp_test plugin activate okean-ai-admin
+if ! wp_test plugin activate okean-ai-admin --skip-plugins=woocommerce --debug >"$WORK/native-activation.log" 2>&1; then
+  cat "$WORK/native-activation.log" >&2
+  wp_test plugin list >&2 || true
+  [[ ! -f "$WORK/site/wp-content/debug.log" ]] || tail -n 120 "$WORK/site/wp-content/debug.log" >&2
+  exit 1
+fi
+cat "$WORK/native-activation.log"
+if ! wp_test plugin is-active okean-ai-admin; then
+  echo "Native plugin did not remain active after activation" >&2
+  wp_test plugin list >&2 || true
+  exit 1
+fi
+wp_test eval 'if (!defined("OAI_DB_VERSION") || OAI_DB_VERSION < 25 || !class_exists("OAI_Quota")) { throw new RuntimeException("Current Native bootstrap/schema 25 did not load"); } echo "PASS: Native bootstrap/schema loaded\\n";'
 # Standalone Local Owner is the metered Free plan: 50 successful billable actions per UTC day.
 OAI_DISPOSABLE_WP_TEST=1 wp_test eval-file "$GITHUB_WORKSPACE/tests/wordpress-local-owner-quota.php"
 # Run the complete live Native self-test against the freshly installed current schema.
