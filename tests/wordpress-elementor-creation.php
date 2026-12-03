@@ -13,7 +13,8 @@ function ecCreate($title,$key,$data=null){
  return OAI_REST::elementor_create_page($r);
 }
 wp_set_current_user(1);
-$lic=OAI_License::activate_local_owner(1);ecAssert(!is_wp_error($lic),'Disposable license activation failed');
+$lic=OAI_License::activate_local_owner(1);ecAssert(!is_wp_error($lic),'Disposable permission fixture activation failed');
+register_shutdown_function(static function(){if(class_exists('OAI_License'))OAI_License::deactivate_local_owner();});
 ecAssert(current_user_can('edit_pages')&&OAI_Elementor::available(),'Elementor/page edit support unavailable');
 $initial=ecCount();$ops=OAI_DB::count_all();
 $a=ecCreate('WP AI Elementor First','elementor-create-first-1234567');
@@ -63,6 +64,7 @@ foreach($workers as [$proc,$pipes]){
 ecAssert($wins===1&&$denied===5,'Expected one concurrent Elementor draft: '.$wins.'/'.$denied);
 ecAssert(ecCount()===$initial+5&&OAI_DB::count_all()===$ops+5,'Concurrent Elementor duplicate page/operation');
 wp_set_current_user(0);
-ecErr(ecCreate('WP AI Anonymous Elementor','elementor-anonymous-1234567'),'oai_page_permission');
+// Without a paired Cloud entitlement, anonymous direct writes fail at the server-authority boundary before page capability checks.
+ecErr(ecCreate('WP AI Anonymous Elementor','elementor-anonymous-1234567'),'oai_cloud_pairing_required');
 ecAssert(ecCount()===$initial+5,'Anonymous page created');
 echo "PASS Elementor page creation admission: ".ECounters::$count." assertions and six separate WP workers\n";
