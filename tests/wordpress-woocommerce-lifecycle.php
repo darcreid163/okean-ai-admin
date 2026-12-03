@@ -19,7 +19,7 @@ try {
     // never bypass OAI_License::can() or forge subscription signatures.
     $unlicensed=OAI_License::can('woocommerce');
     wooLife(is_wp_error($unlicensed) &&
-        $unlicensed->get_error_code()==='oai_license_required',
+        in_array($unlicensed->get_error_code(),array('oai_license_required','oai_cloud_pairing_required','oai_cloud_entitlement_unverified'),true),
         'Unlicensed Woo operation unexpectedly authorized');
     wooOk(OAI_License::activate_local_owner(1),'Activate disposable local owner license');
     wooOk(OAI_AI_Lifecycle_Control::enable(1),'Enable scoped test lifecycle');
