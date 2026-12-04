@@ -41,6 +41,8 @@ try {
         $owner='site-limit-'.$plan;
         $core->ensureAccount($owner);
         $core->setPlan('site-limit-admin',$owner,$plan,$now,QuotaPolicy::TARGET);
+        $licenseRow=$store->row('SELECT activation_limit FROM '.$store->table('licenses').' WHERE owner=? AND status=?',[$owner,Licenses::ACTIVE]);
+        siteLimitCheck((int)$licenseRow['activation_limit']===1,$plan.' paired-site allowance leaked into per-key activation slots');
         $connected=[];
         for($i=0;$i<$limit;$i++) {
             $connected[]=$core->connect($owner,'https://'.$owner.'-'.$i.'.example.com','fixture-site-limit-token-'.$plan.'-'.$i,$now+$i*60);
