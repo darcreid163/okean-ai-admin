@@ -29,7 +29,7 @@ $gateway=new \WPAICloudGateway\Gateway($core);
 
 foreach (['alpha','beta','gamma'] as $owner) $core->ensureAccount($owner);
 /* The platform-ceiling fixture uses the highest paid tier; FREE is capped at one site. */
-$store->execute('UPDATE '.$store->table('accounts').' SET plan=?,quota_scheme=? WHERE owner=?',['businesspro',\WPAICloudGateway\QuotaPolicy::TARGET,'gamma']);
+$core->issueLicense('lic-admin','gamma','businesspro',$now,\WPAICloudGateway\QuotaPolicy::TARGET);
 
 /* ------------------------------------------------------- 1. site ownership --- */
 
