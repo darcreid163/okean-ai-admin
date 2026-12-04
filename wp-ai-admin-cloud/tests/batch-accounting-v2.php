@@ -23,7 +23,7 @@ $policy['schemes'][QuotaPolicy::TARGET]['plans']['free']=4;
 $policy['batch']=BatchAccounting::POLICY;QuotaPolicy::validate($policy);
 $pair=sodium_crypto_sign_keypair();
 $core=new Core($store,new Vault(str_repeat('k',32)),$transport,$policy,new Signer(sodium_crypto_sign_secretkey($pair)));
-$core->ensureAccount('1');$core->ensureAccount('2');$core->setPlan('operator','1','business',$now);
+$core->ensureAccount('1');$core->ensureAccount('2');
 $site=$core->connect('1','https://batch-one.example.com','fixture-batch-credential-owner-1',$now);
 $sameOwnerSite=$core->connect('1','https://batch-owner-second.example.com','fixture-batch-credential-owner-1-second',$now);
 $other=$core->connect('2','https://batch-two.example.com','fixture-batch-credential-owner-2',$now);
