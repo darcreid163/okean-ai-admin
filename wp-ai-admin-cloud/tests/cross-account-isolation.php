@@ -122,7 +122,7 @@ for ($i=0; $i<Core::MAX_SITES; $i++) {
     $core->connect('gamma',sprintf('https://gamma-%02d.example.com',$i),sprintf('fixture-site-admin-token-g%07d',$i),$capNow);
 }
 check(count($core->sites('gamma'))===Core::MAX_SITES,'Gamma did not reach the documented ceiling');
-rejects(fn()=>$core->connect('gamma','https://gamma-over.example.com','fixture-site-admin-token-overflow',$capNow+3600),'pilot_site_count_limit');
+rejects(fn()=>$core->connect('gamma','https://gamma-over.example.com','fixture-site-admin-token-overflow',$capNow+3600),'site_plan_limit_reached');
 
 /* ----------------------------------------------------------------------------
  * Tier A skill/media tools are deliberately not asserted here: they are added by
