@@ -76,6 +76,7 @@ usageCheck(($projection['site_url']??null)===$homeA&&($projection['site_id']??nu
 usageCheck($claims['contract_version']===1&&$claims['issuer']==='okean-cloud-gateway'&&$claims['audience']==='wp-ai-admin-native','Projection claims contract changed');
 usageCheck($claims['site_url']===$homeA&&$claims['site_id']===$siteA['id']&&$claims['account_id']==='1','Projection claim binding changed');
 usageCheck($claims['plan']==='free'&&$claims['quota_scheme']==='tariffs_v3'&&$claims['period_kind']==='calendar_day_utc','Projection tariff claims changed');
+usageCheck($claims['site_limit']===50&&$claims['active_sites']===1&&$claims['sites_over_limit']===false,'Signed projection paired-site policy claims changed');
 usageCheck($claims['timezone']==='UTC'&&$claims['period']===gmdate('Y-m-d',$now),'Projection period is not the UTC calendar day');
 usageCheck($claims['issued_at']===$now&&$claims['expires_at']===$now+300,'Projection freshness window changed');
 usageCheck($claims['policy_version']===$policy['version'],'Projection policy version mismatch');
@@ -94,7 +95,7 @@ $ledger=$core->usage('1',$now);
 usageCheck($ledger['used']===1,'Fixture usage was not recorded');
 $after=$core->siteUsage($homeA,$keyA,$now+1);
 $afterClaims=usageClaims($after);
-foreach(['limit','used','reserved','remaining','period','period_kind','quota_scheme','policy_version'] as $field)
+foreach(['limit','used','reserved','remaining','period','period_kind','quota_scheme','policy_version','site_limit','active_sites','sites_over_limit'] as $field)
     usageCheck($afterClaims[$field]===$ledger[$field],'Projection '.$field.' differs from the ledger');
 usageCheck($afterClaims['remaining']===$afterClaims['limit']-$afterClaims['used']-$afterClaims['reserved'],'Projection remaining is not derived by the server');
 
