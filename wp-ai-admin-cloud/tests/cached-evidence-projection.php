@@ -50,7 +50,7 @@ $transport=new class($fixture) implements Transport {
 $policy=json_decode(file_get_contents(dirname(__DIR__).'/config/plans.json'),true);$policy['plans']['free']=50;$policy['batch']=BatchAccounting::POLICY;
 $vault=new Vault(str_repeat('v',32));$core=new Core($store,$vault,$transport,$policy);$gateway=new Gateway($core);$now=strtotime('2026-10-23T12:00:00Z');
 try{
-    $core->ensureAccount('owner-a');$core->ensureAccount('owner-b');
+    $core->ensureAccount('owner-a');$core->ensureAccount('owner-b');$core->setPlan('operator','owner-a','business',$now);
     $site=$core->connect('owner-a','https://view-a.example.com','synthetic-credential-owner-a',$now);
     $unselected=$core->connect('owner-a','https://view-unselected.example.com','synthetic-credential-unselected',$now);
     $other=$core->connect('owner-b','https://view-b.example.com','synthetic-credential-owner-b',$now);
