@@ -12,7 +12,7 @@ $database=sys_get_temp_dir().'/wpai-multisite-'.bin2hex(random_bytes(8)).'.sqlit
 $store=fixtureStore($database);$store->migrate();
 if(getenv('TEST_MYSQL_DSN'))foreach(['audit','requests','oauth_access','oauth_refresh','oauth_codes','oauth_grants','oauth_clients','tokens','sites','balances','accounts','rate'] as $name)$store->execute('DELETE FROM '.$store->table($name));
 $transport=new FakeTransport();$core=fixtureCore($store,$transport);
-$core->ensureAccount('71');$core->ensureAccount('72');$core->setPlan('operator','71','business',$now);
+$core->ensureAccount('71');$core->ensureAccount('72');$core->setPlan('operator','71','pro',$now);
 $sites=[];
 foreach(['https://wpaiadmin.ru','https://okean.market','https://third.example.com'] as $home)$sites[]=$core->connect('71',$home,'fixture-multisite-admin-token-'.hash('sha256',$home),$now);
 $other=$core->connect('72','https://other.example.com','fixture-other-admin-token-aaaaaaaa',$now);
@@ -56,7 +56,7 @@ $core->setPlan('operator','71','business',$now);
 check($core->usage('71',$now)['limit']===5000&&$core->usage('71',$now)['used']===3,'Plan upgrade must preserve shared balance');
 check(sameIds(array_column($core->sites('71'),'id'),array_merge($ids,[$extra['id']])),'Plan upgrade changed registration identities');
 // Every plan uses the same registration capacity; reconnect at capacity is still allowed.
-$core->ensureAccount('73');$core->setPlan('operator','73','businesspro',$now);
+$core->ensureAccount('73');
 $capacity=[];
 for($i=0;$i<Core::MAX_SITES;$i++)$capacity[]=$core->connect('73','https://site-'.$i.'.example.com','fixture-capacity-site-token-aaaaaaaa',$now+$i*60);
 check(count($core->sites('73'))===Core::MAX_SITES,'Fifty sites cannot share one account');
