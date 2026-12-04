@@ -43,14 +43,14 @@ try {
         $core->setPlan('site-limit-admin',$owner,$plan,$now,QuotaPolicy::TARGET);
         $connected=[];
         for($i=0;$i<$limit;$i++) {
-            $connected[]=$core->connect($owner,'https://'.$owner.'-'.$i.'.example.com','fixture-site-limit-token-'.$plan.'-'.$i,$now+$i);
+            $connected[]=$core->connect($owner,'https://'.$owner.'-'.$i.'.example.com','fixture-site-limit-token-'.$plan.'-'.$i,$now+$i*60);
         }
         siteLimitCheck(count($core->sites($owner))===$limit,$plan.' did not admit exactly '.$limit.' sites');
-        $repeat=$core->connect($owner,$connected[0]['home'],'fixture-site-limit-token-'.$plan.'-0',$now+$limit+1);
+        $repeat=$core->connect($owner,$connected[0]['home'],'fixture-site-limit-token-'.$plan.'-0',$now+$limit*60+1);
         siteLimitCheck($repeat['id']===$connected[0]['id'],'Active reconnect consumed a slot for '.$plan);
-        siteLimitRejects(fn()=>$core->connect($owner,'https://'.$owner.'-overflow.example.com','fixture-site-limit-overflow-'.$plan,$now+$limit+2),'site_plan_limit_reached');
-        $core->disconnect($owner,$connected[0]['id'],$now+$limit+3);
-        $replacement=$core->connect($owner,'https://'.$owner.'-replacement.example.com','fixture-site-limit-replacement-'.$plan,$now+$limit+4);
+        siteLimitRejects(fn()=>$core->connect($owner,'https://'.$owner.'-overflow.example.com','fixture-site-limit-overflow-'.$plan,$now+$limit*60+2),'site_plan_limit_reached');
+        $core->disconnect($owner,$connected[0]['id'],$now+$limit*60+3);
+        $replacement=$core->connect($owner,'https://'.$owner.'-replacement.example.com','fixture-site-limit-replacement-'.$plan,$now+$limit*60+4);
         siteLimitCheck($replacement['status']==='active'&&count($core->sites($owner))===$limit,$plan.' disconnect did not free one slot');
     }
 
