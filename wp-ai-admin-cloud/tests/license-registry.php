@@ -62,6 +62,7 @@ try {
     $ownerA='lic-owner-a'; $ownerB='lic-owner-b'; $operator='lic-admin';
     $core->ensureAccount($ownerA);
     $core->ensureAccount($ownerB);
+    $core->setPlan($operator,$ownerA,'business',$now,QuotaPolicy::TARGET);
     $now=time()+1;
 
     $siteA=$core->connect($ownerA,'https://licence-a.example.com','fixture-site-admin-token-licence-a',$now);
