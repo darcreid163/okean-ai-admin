@@ -43,6 +43,8 @@ $store=new WPAICloudGateway\Store($pdo,'qa_usage_'.bin2hex(random_bytes(5)).'_')
 $store->migrate();
 try {
 $policy=json_decode((string)file_get_contents(dirname(__DIR__).'/config/plans.json'),true,32,JSON_THROW_ON_ERROR);
+// This suite validates the signed projection independently of the dedicated capacity contract.
+$policy['site_limits']=array_fill_keys(['free','daily','pro','business','businesspro'],50);
 $pair=sodium_crypto_sign_keypair();
 $signer=new Signer(sodium_crypto_sign_secretkey($pair));
 $core=new Core($store,new Vault(str_repeat('k',32)),new FakeTransport(),$policy,$signer);
