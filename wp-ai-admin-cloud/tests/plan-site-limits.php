@@ -96,6 +96,34 @@ try {
     siteLimitRejects(fn()=>$core->connect($expiredOwner,'https://expired-entitlement-extra.example.com','fixture-expired-entitlement-extra-token',$now+31+86402),'site_plan_limit_reached');
     siteLimitCheck(count($core->sites($expiredOwner))===1,'Expiry unexpectedly disconnected an existing site');
 
+    // Concurrent admission must serialize on the locked account row. Ten
+    // independent processes compete for the five PRO+ slots; exactly five win.
+    $raceOwner='site-limit-concurrent';
+    $core->ensureAccount($raceOwner);
+    $core->setPlan('site-limit-admin',$raceOwner,'business',$now+50,QuotaPolicy::TARGET);
+    $workers=[];
+    for($i=0;$i<10;$i++) {
+        $command=[PHP_BINARY,__DIR__.'/plan-site-limits-worker.php',$database,$prefix,$raceOwner,'https://site-limit-race-'.$i.'.example.com','fixture-site-limit-race-token-'.$i,(string)($now+60+$i)];
+        $pipes=[];
+        $handle=proc_open($command,[0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']],$pipes);
+        if(!is_resource($handle)) throw new RuntimeException('Could not start concurrent site worker');
+        fclose($pipes[0]);
+        $workers[]=[$handle,$pipes];
+    }
+    $accepted=0; $denied=0;
+    foreach($workers as [$handle,$pipes]) {
+        $out=trim(stream_get_contents($pipes[1]));
+        $err=stream_get_contents($pipes[2]);
+        fclose($pipes[1]); fclose($pipes[2]);
+        $exit=proc_close($handle);
+        if($exit!==0) throw new RuntimeException('Concurrent site worker failed: '.$out.' '.$err);
+        if($out==='success') ++$accepted;
+        elseif($out==='site_plan_limit_reached') ++$denied;
+        else throw new RuntimeException('Unexpected concurrent site result: '.$out);
+    }
+    siteLimitCheck($accepted===5&&$denied===5,'Concurrent PRO+ admission exceeded or underfilled the five-site limit');
+    siteLimitCheck(count($core->sites($raceOwner))===5,'Concurrent site rows do not match the plan limit');
+
     // Disabled accounts fail closed before a new site can be paired.
     $disabledOwner='site-limit-disabled';
     $core->ensureAccount($disabledOwner);
