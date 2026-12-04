@@ -64,6 +64,58 @@ function cloudUpgradeRows(Store $store,array $only=[]): array {
     }
     return $rows;
 }
+function cloudUpgradeCloudPlanSnapshot(): array {
+    global $wpdb;
+    $plans=$wpdb->prefix.'wpai_plans';
+    $versions=$wpdb->prefix.'wpai_plan_versions';
+    return [
+        'plans'=>$wpdb->get_results("SELECT id,slug,name,active,created_at,updated_at FROM $plans ORDER BY id",ARRAY_A),
+        'versions'=>$wpdb->get_results("SELECT id,plan_id,version_key,monthly_actions,batch_objects_per_action,failed_actions_billable,rollback_billable,verify_billable,active,effective_from,created_at FROM $versions ORDER BY id",ARRAY_A),
+    ];
+}
+function cloudUpgradeCloudSchema(bool $candidate): void {
+    global $wpdb;
+    $table=$wpdb->prefix.'wpai_plan_versions';
+    $columns=$wpdb->get_col("SHOW COLUMNS FROM $table",0);
+    $indexes=$wpdb->get_results("SHOW INDEX FROM $table",ARRAY_A);
+    $indexNames=array_values(array_unique(array_map(static fn($row)=>(string)$row['Key_name'],$indexes)));
+    cloudUpgradeAssert((string)get_option('wpai_cloud_db_version','')===($candidate?'2':'1'),'Wrong WordPress Cloud DB schema version');
+    cloudUpgradeAssert(in_array('scheme',$columns,true)===$candidate,'Unexpected plan_versions.scheme column state');
+    cloudUpgradeAssert(in_array('quota_status',$columns,true)===$candidate,'Unexpected plan_versions.quota_status column state');
+    cloudUpgradeAssert(in_array('scheme',$indexNames,true)===$candidate,'Unexpected plan_versions.scheme index state');
+    cloudUpgradeAssert(in_array('quota_status',$indexNames,true)===$candidate,'Unexpected plan_versions.quota_status index state');
+}
+function cloudUpgradeCloudRestGet(string $route): WP_REST_Response {
+    $request=new WP_REST_Request('GET',$route);
+    return rest_do_request($request);
+}
+function cloudUpgradeCloudRestContract(): void {
+    $status=cloudUpgradeCloudRestGet('/wpai-cloud/v1/status');
+    $statusData=$status->get_data();
+    cloudUpgradeAssert($status->get_status()===200 && ($statusData['success']??false)===true,'/status REST envelope failed');
+    cloudUpgradeAssert(($statusData['data']['version']??'')==='0.3.13-dev' && (string)($statusData['data']['db_version']??'')==='2','/status did not report Cloud 0.3.13-dev / DB v2');
+    $response=cloudUpgradeCloudRestGet('/wpai-cloud/v1/plans');
+    $payload=$response->get_data();
+    cloudUpgradeAssert($response->get_status()===200 && ($payload['success']??false)===true && is_array($payload['data']??null),' /plans REST envelope failed');
+    $data=$payload['data'];
+    cloudUpgradeAssert(($data['quota_scheme']??'')==='tariffs_v3' && ($data['payments_enabled']??true)===false && ($data['automatic_money_debits']??true)===false,'/plans payment or scheme flags changed');
+    $expected=['free'=>50,'daily'=>500,'pro'=>2000,'business'=>5000,'businesspro'=>10000];
+    $periods=['free'=>'calendar_day_utc','daily'=>'calendar_day_utc','pro'=>'calendar_day_utc','business'=>'calendar_day_utc','businesspro'=>'calendar_day_utc'];
+    $top=[];foreach((array)($data['items']??[]) as $item)$top[(string)($item['slug']??'')]=(int)($item['actions_limit']??-1);
+    cloudUpgradeAssert($top===$expected,'/plans top-level items do not match the canonical daily quota contract');
+    $target=$data['target']??null;
+    cloudUpgradeAssert(is_array($target) && ($target['quota_scheme']??'')==='tariffs_v3' && ($target['all_tools']??false)===true,'/plans target catalogue missing');
+    $targetItems=[];foreach((array)($target['items']??[]) as $item)$targetItems[(string)($item['slug']??'')]=$item;
+    cloudUpgradeAssert(array_keys($targetItems)===array_keys($expected),'/plans target.items does not contain the five canonical plans');
+    foreach($expected as $slug=>$quota) {
+        $item=$targetItems[$slug];
+        cloudUpgradeAssert((int)($item['actions_limit']??-1)===$quota && ($item['quota_period']??'')===$periods[$slug] && ($item['timezone']??'')==='UTC','/plans target quota/period mismatch for '.$slug);
+        cloudUpgradeAssert(($item['quota_status']??'')==='approved','/plans target quota is not approved for '.$slug);
+    }
+    $sites=['free'=>1,'daily'=>1,'pro'=>1,'business'=>5,'businesspro'=>50];
+    $offers=[];foreach((array)($target['offers']??[]) as $offer)$offers[(string)($offer['plan']??'')]=max((int)($offers[(string)($offer['plan']??'')]??0),(int)($offer['sites']??0));
+    cloudUpgradeAssert($offers===$sites,'/plans offers do not expose the canonical paired-site counts');
+}
 function cloudUpgradeOptions(): array {
     global $wpdb;
     return $wpdb->get_results("SELECT option_name,option_value,autoload FROM $wpdb->options WHERE option_name IN ('wpai_gateway_enabled','wpai_gateway_wrapped_keys_v1','wpai_gateway_db_version','wpai_gateway_batch_object_v1','wpai_gateway_quota_cutover_v1','wpai_cloud_upgrade_sentinel') ORDER BY option_name",ARRAY_A);
@@ -82,11 +134,20 @@ $dsn=defined('WP_AI_CLOUD_DSN')?WP_AI_CLOUD_DSN:('mysql:'.($socket?'unix_socket=
 $store=new Store(new PDO($dsn,DB_USER,DB_PASSWORD,[PDO::ATTR_EMULATE_PREPARES=>false]),$wpdb->prefix.'wpai_gateway_');
 if($phase==='seed') {
     cloudUpgradeAssert(WPAI_CLOUD_VERSION==='0.3.11','Historical Cloud source not installed');
+    cloudUpgradeCloudSchema(false);
     WordPress::enable();
 } else {
     cloudUpgradeAssert(WPAI_CLOUD_VERSION===($phase==='restored'?'0.3.11':'0.3.13-dev'),'Unexpected Cloud source version');
 }
 cloudUpgradeAssert(WordPress::configured() && (string)get_option('wpai_gateway_db_version')==='4','Gateway normal boot failed');
+if(WPAI_CLOUD_VERSION==='0.3.13-dev') {
+    cloudUpgradeCloudSchema(true);
+    $beforeSeed=cloudUpgradeCloudPlanSnapshot();
+    WPAI_Cloud_DB::install(); // Repeat dbDelta + legacy/v3 seeding on the already-upgraded DB.
+    cloudUpgradeCloudSchema(true);
+    cloudUpgradeAssert(cloudUpgradeSame(cloudUpgradeCloudPlanSnapshot(),$beforeSeed),'Repeated Cloud DB install changed plan rows or catalogue timestamps');
+    cloudUpgradeCloudRestContract();
+}
 // Only the 0.3.13-dev candidate owns the additive operational-index migration.
 // The restored 0.3.11 phase must remain byte-for-byte historical.
 if (WPAI_CLOUD_VERSION==='0.3.13-dev') {
@@ -139,12 +200,32 @@ if($phase==='seed') {
     $state=['now'=>$now,'site'=>$site,'other_site'=>$siteB,'owner_b'=>(string)$other,'token'=>$token,'other_token'=>$otherToken,'revoked_token'=>$revoked,'client'=>$client,'receipt'=>$receipt,'usage'=>$core->usage('1',$now),'foundation'=>$signer->foundation($site,1,$now),'public_key'=>$signer->publicKey(),'keys_sha256'=>hash('sha256',$keys['vault'].$keys['signing'])];
     cloudUpgradeAssert($state['usage']['used']===8 && $state['usage']['reserved']===1 && $state['usage']['legacy_terms']===true,'Legacy usage/uncertain reservation not seeded');
     $state['rows']=cloudUpgradeRows($store); $state['options']=cloudUpgradeOptions();
+    $state['cloud_plan_snapshot']=cloudUpgradeCloudPlanSnapshot();
     $state['tables']=$wpdb->get_col('SHOW TABLES');
     // Only disposable credentials are written, in a private temporary file;
     // no values, raw HTTP bodies or database dumps are sent to CI artifacts/logs.
     cloudUpgradeAssert(file_put_contents($snapshot,Security::canonical($state))!==false,'Cannot persist private fixture snapshot');
 } else {
     $state=json_decode(file_get_contents($snapshot),true,512,JSON_THROW_ON_ERROR);
+    if(WPAI_CLOUD_VERSION==='0.3.11') {
+        cloudUpgradeCloudSchema(false);
+        cloudUpgradeAssert(cloudUpgradeSame(cloudUpgradeCloudPlanSnapshot(),$state['cloud_plan_snapshot']),'Historical Cloud plan rows changed during restore');
+    } else {
+        cloudUpgradeCloudSchema(true);
+        $currentCloudPlans=cloudUpgradeCloudPlanSnapshot();
+        $legacyKeys=array_column($state['cloud_plan_snapshot']['versions'],'version_key');
+        $legacyPlanSlugs=array_column($state['cloud_plan_snapshot']['plans'],'slug');
+        $legacyVersions=array_values(array_filter($currentCloudPlans['versions'],static fn($row)=>in_array($row['version_key'],$legacyKeys,true)));
+        $legacyPlans=array_values(array_filter($currentCloudPlans['plans'],static fn($row)=>in_array($row['slug'],$legacyPlanSlugs,true)));
+        cloudUpgradeAssert(cloudUpgradeSame($legacyVersions,$state['cloud_plan_snapshot']['versions']),'Legacy plan-version rows changed during schema v1→v2 migration');
+        cloudUpgradeAssert(cloudUpgradeSame($legacyPlans,$state['cloud_plan_snapshot']['plans']),'Legacy plan rows changed during schema v1→v2 migration');
+        $v3=$wpdb->get_results("SELECT p.slug,v.version_key,v.scheme,v.quota_status,v.monthly_actions FROM ".$wpdb->prefix."wpai_plans p INNER JOIN ".$wpdb->prefix."wpai_plan_versions v ON v.plan_id=p.id WHERE v.scheme='tariffs_v3' ORDER BY p.slug",ARRAY_A);
+        $actual=[];foreach($v3 as $row)$actual[$row['slug']]=$row;
+        $expectedV3=['free'=>50,'daily'=>500,'pro'=>2000,'business'=>5000,'businesspro'=>10000];
+        cloudUpgradeAssert(array_keys($actual)===array_keys($expectedV3),'Tariff-v3 seed does not contain exactly five canonical plan rows');
+        foreach($expectedV3 as $slug=>$quota) cloudUpgradeAssert(($actual[$slug]['version_key']??'')===strtoupper($slug).'_V5' && ($actual[$slug]['quota_status']??'')==='approved' && (int)($actual[$slug]['monthly_actions']??-1)===$quota,'Tariff-v3 seed mismatch for '.$slug);
+        cloudUpgradeCloudRestContract();
+    }
     $retained=['balances','sites','tokens','requests','batch_steps','oauth_clients','oauth_codes','oauth_grants','oauth_refresh','oauth_access'];
     // The daily cutover changes the account and audit rows only; all retained
     // payment-independent ledgers, credentials, sites and OAuth rows stay exact.
