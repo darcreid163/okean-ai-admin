@@ -253,6 +253,9 @@ class OAI_Admin {
   $license_activations=$server_ready?max(0,(int)($projection['license_activations']??0)):0;
   $license_issued=$server_ready?max(0,(int)($projection['license_issued_at']??0)):0;
   $license_expires=$server_ready?max(0,(int)($projection['license_expires_at']??0)):0;
+  $site_limit=$server_ready&&is_int($projection['site_limit']??null)?(int)$projection['site_limit']:null;
+  $active_sites=$server_ready&&is_int($projection['active_sites']??null)?(int)$projection['active_sites']:null;
+  $sites_over_limit=$server_ready&&($projection['sites_over_limit']??false)===true;
   $action_statuses=array('pending','approved');$pending=OAI_DB::count_by_status($action_statuses);$action_rows=OAI_DB::by_status($action_statuses,self::ACTION_TABLE_LIMIT,0);
   $ops_per_page=self::OPERATIONS_PER_PAGE;$ops_total=OAI_DB::count_all();$ops_pages=max(1,(int)ceil($ops_total/$ops_per_page));$ops_page=max(1,absint($_REQUEST['oai_ops_page']??1));if($ops_page>$ops_pages)$ops_page=$ops_pages;
   $rows=OAI_DB::page($ops_per_page,($ops_page-1)*$ops_per_page);
@@ -278,7 +281,7 @@ class OAI_Admin {
   .oai-card h2{margin:0 0 8px;font-size:17px;color:#16253c}.oai-card p{font-size:13px;line-height:1.6}.oai-kpi{font-size:30px;font-weight:700;color:#07366f;line-height:1.15;margin:6px 0}.oai-kpi small{font-size:14px;font-weight:600;color:#64748b}.oai-kpi-note{font-size:13px!important;color:#64748b;line-height:1.6}
   .oai-badge{display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:999px;background:#e8f7ed;color:#126436;font-weight:600;font-size:12px}.oai-badge.oai-warn{background:#fff4e5;color:#8a4b00}.oai-badge.oai-bad{background:#fdecec;color:#a01b1b}.oai-badge.oai-info{background:#e8f1fd;color:#0b4f97}
   .oai-section{margin-top:20px}.oai-section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px}.oai-section-head h2{margin:0;font-size:19px}
-  .oai-licence{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px}.oai-licence-block{background:#f8fafd;border:1px solid #e4ebf4;border-radius:12px;padding:16px}.oai-licence-block h3{margin:0 0 10px;font-size:12px;color:#475569;text-transform:uppercase;letter-spacing:.06em}.oai-licence-activate{margin-top:18px}
+  .oai-licence{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}.oai-licence-block{background:#f8fafd;border:1px solid #e4ebf4;border-radius:12px;padding:16px}.oai-licence-block h3{margin:0 0 10px;font-size:12px;color:#475569;text-transform:uppercase;letter-spacing:.06em}.oai-licence-activate{margin-top:18px}
   .oai-licence dl{display:grid;grid-template-columns:auto 1fr;gap:7px 14px;margin:0;font-size:13px}.oai-licence dt{color:#64748b}.oai-licence dd{margin:0;color:#16253c;overflow-wrap:anywhere}
   .oai-quota-line{display:flex;align-items:baseline;gap:8px;margin:4px 0 10px}.oai-quota-line strong{font-size:28px;color:#07366f}.oai-progress{height:8px;background:#e3ebf5;border-radius:999px;overflow:hidden;margin:10px 0}.oai-progress span{display:block;height:100%;background:#0b6bcb;border-radius:999px}
   .oai-note{border-left:3px solid #0b6bcb;background:#f4f8ff;padding:12px 14px;border-radius:8px;font-size:13px;color:#334155;line-height:1.6}.oai-note.oai-note-warn{border-color:#e77a18;background:#fff7ec}
@@ -361,6 +364,19 @@ class OAI_Admin {
        <p class="oai-kpi-note">Использовано <?php echo (int)$projection['used'];?>, зарезервировано <?php echo (int)$projection['reserved'];?>. Период: <?php echo esc_html((string)$projection['period_start_utc']);?> — <?php echo esc_html((string)$projection['period_end_utc']);?> UTC.</p>
       <?php endif;?>
       <p class="oai-kpi-note">Схема: <code><?php echo esc_html((string)$projection['quota_scheme']);?></code> · версия политики: <code><?php echo esc_html((string)$projection['policy_version']);?></code></p>
+     </div>
+     <div class="oai-licence-block">
+      <h3>Подключённые сайты</h3>
+      <?php if($site_limit!==null&&$active_sites!==null):?>
+       <div class="oai-quota-line"><strong><?php echo (int)$active_sites;?></strong><span class="oai-muted">из <?php echo (int)$site_limit;?> сайтов доступно по тарифу</span></div>
+       <?php if($sites_over_limit):?>
+        <p class="oai-note oai-note-warn">Текущий тариф допускает меньше сайтов, чем уже подключено. Существующие сайты не отключены; новые подключения и повторная активация будут доступны после уменьшения числа активных сайтов или повышения тарифа.</p>
+       <?php else:?>
+        <p class="oai-kpi-note">Лимит подключений определяется активным тарифом аккаунта на сервере WP AI Admin.</p>
+       <?php endif;?>
+      <?php else:?>
+       <p class="oai-kpi-note">Сервер пока не передаёт подтверждённый лимит подключённых сайтов. Локальное значение не используется.</p>
+      <?php endif;?>
      </div>
      <div class="oai-licence-block">
       <h3>Лицензия</h3>
