@@ -46,7 +46,7 @@ $policy=json_decode((string)file_get_contents(dirname(__DIR__).'/config/plans.js
 $pair=sodium_crypto_sign_keypair();
 $signer=new Signer(sodium_crypto_sign_secretkey($pair));
 $core=new Core($store,new Vault(str_repeat('k',32)),new FakeTransport(),$policy,$signer);
-$core->ensureAccount('1');$core->ensureAccount('2');$core->setPlan('operator','1','business',$now);
+$core->ensureAccount('1');$core->ensureAccount('2');
 // The fixture clock predates automatic issuance (which uses real time). Move
 // the synthetic licence into the fixture window without changing its terms.
 $store->execute('UPDATE '.$store->table('licenses').' SET issued_at=?,starts_at=? WHERE owner=?',[$now-100,$now-100,'1']);
