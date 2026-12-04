@@ -92,13 +92,11 @@ final class Admin {
                 elseif ($action==='disable') {
                     if (defined('WP_AI_CLOUD_ENABLED')) throw new Fault('gateway_mode_managed_in_wp_config',409);
                     update_option('wpai_gateway_enabled',false,false); $output=['gateway'=>'disabled'];
-                } elseif ($action==='beta_users') {
-                    $text=self::submitted('beta_users');
-                    if(!preg_match('/^[0-9, ]*$/D',$text))throw new Fault('invalid_beta_user_ids');
-                    $ids=array_values(array_unique(array_filter(array_map('intval',preg_split('/[, ]+/',$text)))));
-                    if(count($ids)>100)throw new Fault('beta_user_limit');
-                    update_option('wpai_gateway_beta_users',$ids,false);$output=['beta_users'=>$ids];
                 } else {
+                    // Licence issuance/activation and daily quota reset are server-side
+                    // operator tasks and remain available while public Gateway is off.
+                    $operatorActions=['license_issue','license_activate','license_reissue','license_revoke','license_suspend','license_reactivate','quota_reset'];
+                    if (!in_array($action,$operatorActions,true) && !WordPress::configured()) throw new Fault('cloud_not_configured',503);
                     $core=WordPress::operatorCore(); $owner=WordPress::operatorOwner();
                     if ($action==='connect') $output=$core->connect($owner,home_url('/'),self::submitted('site_token'),time());
                     elseif ($action==='provider_site') {
@@ -169,10 +167,19 @@ final class Admin {
                     else throw new Fault('unknown_form_action');
                 }
             } catch (Fault $e) { $output=['error'=>$e->reason]; }
-            catch (\Throwable $e) { $output=['error'=>'gateway_service_unavailable']; }
+            catch (\Throwable $e) {
+                // Keep the admin response generic while recording a safe incident reference.
+                // Never log exception messages, stack traces, credentials, request payloads or SQL parameters.
+                $incident='wpai-'.str_replace('-','',wp_generate_uuid4());
+                $failedAction=isset($action)&&is_string($action)&&preg_match('/^[a-z_]{1,32}$/D',$action)?$action:'unknown';
+                $location=basename($e->getFile()).':'.$e->getLine();
+                error_log(sprintf('[WP AI Admin Cloud] admin_action_failure incident=%s action=%s type=%s code=%s location=%s',
+                    $incident,$failedAction,get_class($e),(string)$e->getCode(),$location));
+                $output=['error'=>'gateway_service_unavailable','incident'=>$incident];
+            }
         }
         echo '<hr><h2>Gateway — тестовый режим</h2><p>Сервер '.(WordPress::configured()?'настроен':'выключен или требует настройки').'. MCP: <code>'.esc_html(Settings::endpoint()).'</code></p>';
-        echo '<p>Доступ к бете — администраторам и допущенным пользователям. OAuth с PKCE и выбором сайтов добавлен; платежи и автоматические списания не включены. Дневные квоты утверждённого каталога: Free — 50, Daily — 500, Pro — 2 000, PRO+ — 5 000, PRO++ — 10 000 действий в сутки UTC. Для платных планов Pro, PRO+ и PRO++ квота активируется только после отдельного утверждения владельцем. До утверждения все billable-вызовы отклоняются; чтение, проверки, получение квитанций и откат остаются доступны. Исторические аккаунты legacy_monthly_v1 сохраняют прежние месячные условия до отдельно авторизованного перевода. Cloud Core — единственный источник плана, лицензии и квоты. Ручной сброс дневной квоты доступен только администратору на стороне сервера; публичного REST/MCP-инструмента для сброса нет.</p>';
+        echo '<p>Каждый зарегистрированный пользователь WordPress сразу получает серверную лицензию FREE и полный доступ к Gateway без бета-допуска: 50 действий в сутки UTC, без оплаты и ручного подтверждения. Платные тарифы активируются только после подтверждённой оплаты Robokassa либо ручной выдачи лицензии администратором Cloud Core. Дневные квоты: Daily — 500, Pro — 2 000, PRO+ — 5 000, PRO++ — 10 000 действий в сутки UTC. Native-плагин не может самостоятельно менять тариф, лицензию или квоту. Исторические аккаунты legacy_monthly_v1 сохраняют прежние месячные условия до отдельно авторизованного перевода. Cloud Core — единственный источник плана, лицензии и квоты. Ручной сброс дневной квоты доступен только администратору на стороне сервера; публичного REST/MCP-инструмента для сброса нет.</p>';
         if ($output!==null) {
             if(isset($output['credential'],$output['upstream'])) self::diagnosticPanel($output);
             else echo '<pre style="white-space:pre-wrap">'.esc_html(wp_json_encode($output,JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES)).'</pre>';
@@ -186,12 +193,11 @@ final class Admin {
                 echo '<p>Для отзыва сохраните SHA-256 токена: <code>'.esc_html(hash('sha256',$secret)).'</code></p>';
             }
         }
-        self::form('beta_users','Сохранить пользователей беты','<p><label>ID пользователей WordPress через запятую<br><input name="beta_users" value="'.esc_attr(implode(',',get_option('wpai_gateway_beta_users',[]))).'" size="70"></label></p>');
         echo '<p>Кабинет подключения сайтов: <a href="'.esc_url(home_url('/wpai-cloud/connect')).'">Открыть</a></p>';
         if (!WordPress::configured()) {
             self::form('enable','Включить тестовый gateway');
             echo '<p>Ключи создаются автоматически и шифруются ключами AUTH_KEY / AUTH_SALT из wp-config.php. Сохраните резервную копию wp-config.php и базы вместе; изменение этих ключей требует предварительного переноса ключей gateway.</p>';
-            return;
+            echo '<p>Публичный Gateway остаётся выключенным. Серверные операции с лицензиями и сброс дневной квоты доступны администратору отдельно; подключение сайтов и выдача Gateway-токенов активируются после включения Gateway.</p>';
         }
         try {
             $core=WordPress::operatorCore(); $owner=WordPress::operatorOwner(); $sites=$core->sites($owner);

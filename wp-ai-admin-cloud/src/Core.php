@@ -19,22 +19,49 @@ final class Core {
     public function ensureAccount(string $owner): void {
         Security::identifier($owner,64);
         $this->store->ensureLicenseSchema();
-        $this->store->execute($this->store->ignore().' INTO '.$this->store->table('accounts').' (owner,plan,quota_scheme) VALUES (?,?,?)',[$owner,'free',QuotaPolicy::scheme($this->policy)]);
-        // Every account receives exactly one current bound entitlement. A
-        // pre-existing free account without a licence link is upgraded in
-        // place; an account with a linked licence is left untouched.
-        $account=$this->store->row('SELECT owner,plan,quota_scheme,license_id FROM '.$this->store->table('accounts').' WHERE owner=?',[$owner]);
-        if ($account && empty($account['license_id'])) {
-            $plan=(string)$account['plan']; $scheme=(string)$account['quota_scheme'];
-            // Historical accounts are normalised to the final daily catalogue.
-            // Unknown or mismatched slugs are left alone so automatic issuance
-            // never guesses a quota or turns a working account into a failure.
-            $targetPlan=QuotaPolicy::normalizePlan($scheme,$plan);
-            $targetScheme=QuotaPolicy::assignmentScheme($this->policy,$scheme);
-            if ($targetPlan!==null && QuotaPolicy::offers($this->policy,$targetScheme,$targetPlan) && empty($this->policy['incompatible_plans'][$targetScheme.'|'.$targetPlan])) {
-                Licenses::ensureBound($this->store,$this->policy,$owner,$targetPlan,$targetScheme,time());
-            }
+        $scheme=QuotaPolicy::scheme($this->policy);
+        if (!QuotaPolicy::offers($this->policy,$scheme,'free')) throw new Fault('free_plan_unavailable',503);
+        $inserted=$this->store->execute($this->store->ignore().' INTO '.$this->store->table('accounts').' (owner,plan,quota_scheme) VALUES (?,?,?)',[$owner,'free',$scheme])->rowCount()===1;
+
+        // A paid plan is never inferred from the mutable account.plan column.
+        // If a valid server-issued licence exists but its link was lost during
+        // an interrupted upgrade, restore that link from the licence registry.
+        $account=$this->store->row('SELECT owner,plan,quota_scheme,license_id,disabled FROM '.$this->store->table('accounts').' WHERE owner=?',[$owner]);
+        if (!$account) return;
+        $now=time();
+        if (!empty($account['license_id'])) {
+            // Refresh expiry and apply the licence subsystem's audited Free
+            // fallback before deciding whether a new baseline is required.
+            $account=Licenses::syncAccount($this->store,$this->policy,$owner,$now,$account);
+            if (!empty($account['license_id'])) return;
         }
+        $issued=$this->store->row(
+            'SELECT id,plan,quota_scheme FROM '.$this->store->table('licenses').'
+             WHERE owner=? AND status=? AND starts_at<=? AND (expires_at IS NULL OR expires_at>?)
+             ORDER BY issued_at DESC LIMIT 1',
+            [$owner,Licenses::ACTIVE,$now,$now]
+        );
+        if ($issued && QuotaPolicy::offers($this->policy,(string)$issued['quota_scheme'],(string)$issued['plan'])) {
+            $this->store->execute(
+                'UPDATE '.$this->store->table('accounts').' SET plan=?,quota_scheme=?,license_id=?,sequence=sequence+1 WHERE owner=? AND license_id IS NULL',
+                [$issued['plan'],$issued['quota_scheme'],$issued['id'],$owner]
+            );
+            return;
+        }
+
+        // A newly created Gateway account, or an existing Free account,
+        // receives the automatic Free baseline. Historical paid-looking rows
+        // without a server-issued licence are not grandfathered into paid plans;
+        // leave them unlicensed for explicit operator reconciliation.
+        if (!$inserted && (string)$account['plan']!=='free') return;
+
+        // Without an active server-issued licence, the account receives Free.
+        // Local/stale plan slugs cannot grant paid quota.
+        $this->store->execute(
+            'UPDATE '.$this->store->table('accounts').' SET plan=?,quota_scheme=?,sequence=sequence+1 WHERE owner=? AND license_id IS NULL',
+            ['free',$scheme,$owner]
+        );
+        Licenses::ensureBound($this->store,$this->policy,$owner,'free',$scheme,$now,'system',true);
     }
     /**
      * Repairs retired plan slugs that are still attached to a known tariff
@@ -94,7 +121,9 @@ final class Core {
                 }
                 $updated=$store->execute('UPDATE '.$store->table('accounts').' SET plan=?,quota_scheme=?,sequence=sequence+1 WHERE owner=? AND plan=? AND quota_scheme=?',[$target,$active,$row['owner'],$row['plan'],$scheme])->rowCount();
                 if($updated!==1) continue;
-                $store->audit($row['owner'],'','quota_scheme_retired',hash('sha256',$row['owner'].'|'.$scheme.'|'.$active),$now);
+                // Bind grandfathered access evidence to the exact final
+                // plan, not merely the fact that some quota cutover occurred.
+                $store->audit($row['owner'],'','quota_scheme_retired',hash('sha256',$row['owner'].'|'.$active.'|'.$target),$now);
                 if($target!==(string)$row['plan']) $store->audit($row['owner'],'','plan_slug_retired',hash('sha256',$row['owner'].'|'.$row['plan'].'|'.$target),$now);
                 ++$changed;
             }

@@ -24,7 +24,14 @@ function ciMcpCreate($token,$title,array $data,$requestId=null){
  $body=array('jsonrpc'=>'2.0','id'=>$requestId,'method'=>'tools/call','params'=>array(
   'name'=>'elementor.create_draft','arguments'=>array('title'=>$title,'data'=>$data)
  ));
- return OAI_MCP::handle(new CreationIntentMcpRequest($body));
+ $request=new CreationIntentMcpRequest($body);
+ return OAI_MCP::handle($request);
+}
+function ciPairToken($userId){
+ $token='oai_pair_'.rtrim(strtr(base64_encode(random_bytes(32)),'+/','-_'),'=');
+ $option=OAI_Gateway_Pairing::CREDENTIAL_PREFIX.hash('sha256',$token);
+ ciAssert(add_option($option,array('user_id'=>(int)$userId,'account_id'=>'creation-intent-fixture','account_label'=>'Creation intent fixture','site_url'=>untrailingslashit(home_url('/')),'created_at'=>time()),'',false),'Cannot create synthetic paired credential');
+ return array($token,$option);
 }
 function ciMcpData($response){
  ciAssert($response instanceof WP_REST_Response,'MCP response is not a REST response');
@@ -80,8 +87,8 @@ ciAssert(!is_wp_error($rest),'REST alias create failed: '.(is_wp_error($rest)?$r
 ciAssert(ciPages()===$startPages+1&&OAI_DB::count_all()===$startOps+1,'REST alias create was not persisted');
 
 // Entry point 2: MCP with plain aliases and the identical normalized payload.
-$token=OAI_MCP::generate_token(1);
-ciAssert(is_string($token)&&$token!=='','Cannot issue a disposable MCP token');
+// MCP creation is exercised as an already-admitted Cloud Gateway request.
+list($token,$pairOption)=ciPairToken(1);
 $duplicate=ciMcpError(ciMcpCreate($token,$title,$data));
 ciAssert((int)($duplicate['data']['status']??0)===409,'MCP duplicate status is not 409: '.substr(wp_json_encode($duplicate),0,300));
 ciAssert(stripos((string)($duplicate['message']??''),'reconciliation')!==false,'MCP duplicate is not a held intent');
@@ -97,12 +104,16 @@ ciAssert(ciPages()===$startPages+2&&OAI_DB::count_all()===$startOps+2,'Different
 $other=wp_create_user('creation-intent-other','ci-local-only-password','creation-intent-other@example.invalid');
 ciAssert(!is_wp_error($other),'Cannot provision a second creation actor');
 (new WP_User((int)$other))->set_role('administrator');
-$otherToken=OAI_MCP::generate_token((int)$other);
-ciAssert(is_string($otherToken)&&$otherToken!=='','Cannot issue an alternate-actor MCP token');
+wp_set_current_user((int)$other);
+$otherLicense=OAI_License::activate_local_owner((int)$other);
+ciAssert(!is_wp_error($otherLicense),'Cannot activate disposable test fixture for second creation actor');
+list($otherToken,$otherPairOption)=ciPairToken((int)$other);
 $crossActor=ciMcpResult(ciMcpCreate($otherToken,$title,$data));
 ciAssert(isset($crossActor['id'])&&(int)$crossActor['id']>0,'Another actor was blocked by the first owner claim');
 ciAssert(ciPages()===$startPages+3&&OAI_DB::count_all()===$startOps+3,'Actor identity is not part of the intent');
 
 wp_set_current_user(1);
+delete_option($pairOption);
+delete_option($otherPairOption);
 unset($_SERVER['HTTP_AUTHORIZATION']);
 echo 'PASS canonical creation intent: '.CreationIntentChecks::$count." checks, REST/MCP aliases, actor isolation\n";

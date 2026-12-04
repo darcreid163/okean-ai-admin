@@ -1,58 +1,13 @@
 <?php
 /**
- * Авторские права Андриянов Н.Г.
+ * Server-authoritative licence facade.
+ * Native intentionally has no local plan, licence or entitlement fallback.
  */
 if (!defined('ABSPATH')) exit;
 
 class OAI_License {
- const MODE='subscription-ready';
- const LOCAL_MODE='local-owner';
- const LOCAL_PLAN='local-owner';
- const LOCAL_FEATURES=array('mcp','mcp_apply','mcp_rollback','agent','sandbox','preview','verify','proof','rollback','elementor','gutenberg','woocommerce','wp_cli');
-
- public static function status(){
-  $lic=get_option('oai_license',array());
-  if(!is_array($lic)) $lic=array();
-  $local_valid=self::local_valid($lic);
-  $active=!empty($lic['active']);
-  if(($lic['mode']??'')===self::LOCAL_MODE) $active=$local_valid;
-  return array(
-   'mode'=>($lic['mode']??self::MODE),
-   'active'=>$active,
-   'plan'=>$lic['plan']??'unlicensed',
-   'expires_at'=>$lic['expires_at']??null,
-   'features'=>isset($lic['features'])&&is_array($lic['features'])?$lic['features']:array(),
-   'site_id'=>self::site_id(),
-   'license_id'=>$lic['license_id']??null,
-   'source'=>$lic['source']??null,
-   'owner_user_id'=>isset($lic['owner_user_id'])?(int)$lic['owner_user_id']:null,
-   'local_valid'=>$local_valid,
-  );
- }
-
- /**
-  * User-facing license state. Internal local-owner identifiers and features
-  * are deliberately normalized away.
-  */
- public static function user_status(){
-  $s=self::status();
-  $plan=sanitize_key((string)($s['plan']??''));
-  if($plan===self::LOCAL_PLAN)$plan='free';
-  $result=array('active'=>(bool)$s['active'],'plan'=>$plan?:'unlicensed','expires_at'=>$s['expires_at']);
-  // A paired site's user-facing license must not leak the Local Owner's
-  // bootstrap Free plan. Cloud-signed usage is the only plan authority.
-  $paired=class_exists('OAI_Gateway_Pairing')&&OAI_Gateway_Pairing::is_connected();
-  if($paired){
-   if(!class_exists('OAI_Quota'))$quota=array('plan'=>'unknown','label'=>'Тариф не подтверждён сервером','state'=>'unknown','available'=>false,'limit'=>null,'used'=>null,'reserved'=>null,'remaining'=>null,'source'=>'cloud');
-   else $quota=OAI_Quota::status();
-   $result['plan']=sanitize_key((string)($quota['plan']??'unknown'))?:'unknown';
-   $result['plan_label']=(string)($quota['label']??'Тариф не подтверждён сервером');
-   $result['entitlement_source']='cloud';
-   $result['entitlement_state']=(string)($quota['state']??'unknown');
-   $result['quota']=$quota;
-  }
-  return $result;
- }
+ const MODE='cloud-authoritative';
+ private static $disposable_test_user=0;
 
  public static function site_id(){
   $id=get_option('oai_site_id','');
@@ -60,66 +15,86 @@ class OAI_License {
   return $id;
  }
 
- private static function local_signature($site_id,$user_id){
-  return hash_hmac('sha256','AI-Admin|local-owner|'.$site_id.'|'.absint($user_id),wp_salt('auth'));
+ private static function cloud_state(){
+  if(!class_exists('OAI_Gateway_Pairing')||!OAI_Gateway_Pairing::is_connected())return array('state'=>'unpaired','projection'=>null,'reason'=>'not_paired','checked_at'=>0);
+  return class_exists('OAI_Cloud_Usage')?OAI_Cloud_Usage::status(false,false):array('state'=>'unknown','projection'=>null,'reason'=>'projection_unavailable','checked_at'=>0);
  }
 
- private static function local_valid(array $lic){
-  if(($lic['mode']??'')!==self::LOCAL_MODE) return false;
-  $uid=isset($lic['owner_user_id'])?(int)$lic['owner_user_id']:0;
-  $site_id=(string)($lic['site_id']??'');
-  $sig=(string)($lic['signature']??'');
-  if($uid<=0||!$site_id||!$sig||!get_user_by('id',$uid)) return false;
-  if(!hash_equals($site_id,self::site_id())) return false;
-  return hash_equals(self::local_signature($site_id,$uid),$sig);
+ /** A narrowly scoped feature-only fixture for disposable localhost WP-CLI tests. */
+ private static function disposable_test_allowed(){
+  if(!defined('WP_CLI')||!WP_CLI||getenv('OAI_DISPOSABLE_WP_TEST')!=='1'||!function_exists('current_user_can')||!current_user_can('manage_options'))return false;
+  $host=(string)parse_url(home_url('/'),PHP_URL_HOST);
+  return in_array(strtolower($host),array('localhost','127.0.0.1','::1'),true);
+ }
+
+ private static function valid_cloud_entitlement($projection){
+  if(!is_array($projection))return false;
+  if(!is_string($projection['plan']??null)||!preg_match('/^[a-z0-9_]{1,32}$/D',$projection['plan']))return false;
+  if(!is_int($projection['expires_at']??null)||$projection['expires_at']<=time())return false;
+  if(($projection['license_status']??'')!=='active')return false;
+  $licenseExpiry=$projection['license_expires_at']??null;
+  return $licenseExpiry===null||(is_int($licenseExpiry)&&$licenseExpiry>time());
+ }
+
+ public static function status(){
+  if(self::$disposable_test_user>0&&self::disposable_test_allowed()&&self::$disposable_test_user===get_current_user_id()){
+   return array('mode'=>'disposable-test-only','active'=>true,'plan'=>'unknown','expires_at'=>null,'features'=>array(),'site_id'=>self::site_id(),'license_id'=>null,'source'=>'test','owner_user_id'=>self::$disposable_test_user,'local_valid'=>false,'entitlement_state'=>'test');
+  }
+  $cloud=self::cloud_state();
+  $projection=is_array($cloud['projection']??null)?$cloud['projection']:array();
+  $verified=($cloud['state']??'')==='verified'&&self::valid_cloud_entitlement($projection);
+  return array(
+   'mode'=>self::MODE,
+   'active'=>$verified,
+   'plan'=>$verified?(string)$projection['plan']:'unknown',
+   // This is the actual licence expiry, not the short-lived signed projection expiry.
+   'expires_at'=>$verified?($projection['license_expires_at']??null):null,
+   'features'=>array(),
+   'site_id'=>self::site_id(),
+   'license_id'=>$verified?($projection['license_id']??null):null,
+   'source'=>'cloud',
+   'owner_user_id'=>null,
+   'local_valid'=>false,
+   'entitlement_state'=>(string)($cloud['state']??'unknown'),
+   'reason'=>(string)($cloud['reason']??'')
+  );
+ }
+
+ public static function user_status(){
+  $status=self::status();
+  $quota=class_exists('OAI_Quota')?OAI_Quota::status():array('plan'=>'unknown','label'=>'Тариф не подтверждён сервером','state'=>'unknown','available'=>false,'limit'=>null,'used'=>null,'reserved'=>null,'remaining'=>null,'source'=>'cloud');
+  $status['plan']=sanitize_key((string)($quota['plan']??'unknown'))?:'unknown';
+  $status['plan_label']=(string)($quota['label']??'Тариф не подтверждён сервером');
+  $status['entitlement_source']=(string)($quota['source']??'cloud');
+  $status['entitlement_state']=(string)($quota['state']??'unknown');
+  $status['quota']=$quota;
+  return $status;
  }
 
  public static function can($feature='mcp'){
-  $s=self::status();
-  if(!$s['active']) return new WP_Error('oai_license_required','Active Okean AI subscription/license required for this feature',array('status'=>402,'feature'=>$feature));
-  if(!empty($s['expires_at']) && strtotime($s['expires_at'])<time()) return new WP_Error('oai_license_expired','Okean AI subscription has expired',array('status'=>402));
-  // Enforce the same plan matrix used by the public entitlement layer.
-  // An active subscription with an empty/missing feature list must NOT become
-  // an accidental allow-all license.
-  if(class_exists('OAI_Entitlements') && !OAI_Entitlements::can($feature)) return new WP_Error('oai_feature_unavailable','Feature is not included in the current plan',array('status'=>403,'feature'=>$feature));
-  if(!class_exists('OAI_Entitlements') && !empty($s['features']) && !in_array($feature,$s['features'],true)) return new WP_Error('oai_feature_unavailable','Feature is not included in the current plan',array('status'=>403,'feature'=>$feature));
+  $feature=sanitize_key((string)$feature);
+  if(class_exists('OAI_Entitlements')&&!OAI_Entitlements::can($feature))return new WP_Error('oai_feature_unavailable','Feature is not available',array('status'=>403,'feature'=>$feature));
+  if(self::$disposable_test_user>0&&self::disposable_test_allowed()&&self::$disposable_test_user===get_current_user_id())return true;
+  if(!class_exists('OAI_Gateway_Pairing')||!OAI_Gateway_Pairing::is_connected())return new WP_Error('oai_cloud_pairing_required','Connect this site to the WP AI Admin Cloud Gateway first',array('status'=>402,'feature'=>$feature));
+  $cloud=self::cloud_state();
+  $projection=is_array($cloud['projection']??null)?$cloud['projection']:array();
+  if(($cloud['state']??'')!=='verified')return new WP_Error('oai_cloud_entitlement_unverified','The server entitlement is unavailable or stale; operations are blocked until it is verified',array('status'=>503,'reason'=>$cloud['reason']??'unknown'));
+  if(!self::valid_cloud_entitlement($projection))return new WP_Error('oai_cloud_entitlement_expired','The server entitlement is invalid, inactive or expired',array('status'=>402));
   return true;
  }
 
- public static function set_local_license(array $data){
-  $data['active']=!empty($data['active']);
-  update_option('oai_license',$data,false);
-  return self::status();
- }
-
+ /** Test-only feature fixture; it never creates a plan, quota or licence record. */
  public static function activate_local_owner($user_id=0){
-  $user_id=absint($user_id?:get_current_user_id());
-  if($user_id<=0 || !user_can($user_id,'manage_options')) return new WP_Error('oai_license_owner_required','A WordPress administrator is required to activate the Local Owner License',array('status'=>403));
-  $site_id=self::site_id();
-  $license_id='LOCAL-'.strtoupper(substr(hash('sha256',$site_id.'|'.$user_id.'|AI-Admin'),0,20));
-  $lic=array(
-   'mode'=>self::LOCAL_MODE,
-   'active'=>true,
-   'plan'=>self::LOCAL_PLAN,
-   'expires_at'=>null,
-   'features'=>self::LOCAL_FEATURES,
-   'site_id'=>$site_id,
-   'license_id'=>$license_id,
-   'source'=>'local-owner',
-   'owner_user_id'=>$user_id,
-   'issued_at'=>current_time('mysql',true),
-   'signature'=>self::local_signature($site_id,$user_id),
-  );
-  update_option('oai_license',$lic,false);
-  return self::status();
+  if(!self::disposable_test_allowed())return new WP_Error('oai_local_entitlements_disabled','Local licences are disabled outside explicitly opted-in disposable localhost tests',array('status'=>403));
+  $userId=absint($user_id?:get_current_user_id());
+  if(!$userId||$userId!==get_current_user_id()||!user_can($userId,'manage_options'))return new WP_Error('oai_test_fixture_forbidden','Disposable test fixture must belong to the current administrator',array('status'=>403));
+  self::$disposable_test_user=$userId;
+  return array('mode'=>'disposable-test-only','active'=>true,'plan'=>'unknown','source'=>'test');
  }
 
  public static function deactivate_local_owner(){
-  $lic=get_option('oai_license',array());
-  if(!is_array($lic)) $lic=array();
-  if(($lic['mode']??'')!==self::LOCAL_MODE) return self::status();
-  delete_option('oai_license');
-  return self::status();
+  if(!self::disposable_test_allowed())return new WP_Error('oai_local_entitlements_disabled','Local licence management is disabled outside disposable localhost tests',array('status'=>403));
+  self::$disposable_test_user=0;
+  return true;
  }
 }
-

@@ -5,6 +5,7 @@ namespace WPAICloudGateway;
 /** Pilot configuration. Keys never appear in HTML, REST, logs or autoloaded options. */
 final class Settings {
     private const KEY_OPTION='wpai_gateway_wrapped_keys_v1';
+    private const ACCESS_META='wpai_gateway_access';
     public static function endpoint(): string {
         $url=defined('WP_AI_CLOUD_PUBLIC_MCP_URL')?WP_AI_CLOUD_PUBLIC_MCP_URL:'https://wpaiadmin.ru/mcp';
         $p=is_string($url)?parse_url($url):false;
@@ -20,30 +21,72 @@ final class Settings {
     public static function eligible(string $owner): bool {
         $user=get_user_by('id',(int)$owner);
         if(!$user||!user_can($user,'read'))return false;
-        if (user_can($user,'manage_options') || in_array((int)$owner,get_option('wpai_gateway_beta_users',[]),true)) return true;
+        // An explicit service-access revocation is independent of WordPress role
+        // and must survive later registration/provisioning checks.
+        if (get_user_meta((int)$owner,'wpai_gateway_access_revoked',true)==='1') return false;
+        // Backfill legacy registered users once; do not rewrite an existing
+        // access marker on every request.
+        if (get_user_meta((int)$owner,self::ACCESS_META,true)!=='1') self::grantGatewayAccess($owner);
+        if(get_user_meta((int)$owner,self::ACCESS_META,true)!=='1')return false;
 
-        // Every authenticated WordPress account receives a server-issued Free baseline.
-        // Paid upgrades are still derived exclusively from the authoritative licence registry.
+        // Access is determined only by a valid server-side entitlement.
+        // Every authenticated WordPress user receives an automatic Free
+        // licence; paid plans require a paid-order settlement or manual issue.
+        // Administrator and beta-user status never substitutes for a licence.
         global $wpdb;
         $accounts=$wpdb->prefix.'wpai_gateway_accounts';
         $licenses=$wpdb->prefix.'wpai_gateway_licenses';
-        $sql="SELECT l.plan,l.status,l.starts_at,l.expires_at
-            FROM `{$accounts}` a
-            INNER JOIN `{$licenses}` l ON l.id=a.license_id
-            WHERE a.owner=%s AND a.disabled=0
-            LIMIT 1";
+        $audit=$wpdb->prefix.'wpai_gateway_audit';
         try {
-            $row=$wpdb->get_row($wpdb->prepare($sql,$owner),ARRAY_A);
+            $accountSql="SELECT a.plan AS account_plan,a.quota_scheme AS account_scheme
+                FROM `{$accounts}` a
+                WHERE a.owner=%s AND a.disabled=0
+                LIMIT 1";
+            $account=$wpdb->get_row($wpdb->prepare($accountSql,$owner),ARRAY_A);
+        } catch (\Throwable $e) {
+            return false;
+        }
+        if (!is_array($account)) return false;
+
+        // Historical accounts without a linked licence may retain access only
+        // when migration evidence is bound to this exact owner, active scheme
+        // and plan. A generic quota_scheme_retired event is not sufficient proof.
+        $accountPlan=(string)($account['account_plan']??'');
+        $accountScheme=(string)($account['account_scheme']??'');
+        if ($accountPlan!=='' && $accountScheme!=='') {
+            $migrationKey=hash('sha256',$owner.'|'.$accountScheme.'|'.$accountPlan);
+            try {
+                $migrationSql="SELECT request_key FROM `{$audit}`
+                    WHERE owner=%s AND event=%s AND request_key=%s LIMIT 1";
+                $migration=$wpdb->get_var($wpdb->prepare($migrationSql,$owner,'quota_scheme_retired',$migrationKey));
+                if (is_string($migration) && hash_equals($migrationKey,$migration)) return true;
+            } catch (\Throwable $e) {
+                // Older schemas may not contain the audit table; the normal
+                // licence lookup below remains available and fail-closed.
+            }
+        }
+
+        try {
+            $licenseSql="SELECT l.plan,l.status,l.starts_at,l.expires_at
+                FROM `{$accounts}` a
+                INNER JOIN `{$licenses}` l ON l.id=a.license_id
+                WHERE a.owner=%s AND a.disabled=0
+                LIMIT 1";
+            $row=$wpdb->get_row($wpdb->prepare($licenseSql,$owner),ARRAY_A);
         } catch (\Throwable $e) {
             // Missing/inaccessible Cloud licence tables must never grant access.
             return false;
         }
-        // A server-issued Free baseline is assigned to every account, but it
-        // does not bypass the existing subscriber/beta-access boundary.
-        if (!is_array($row) || ($row['status']??'')!==Licenses::ACTIVE || ($row['plan']??'')==='free') return false;
+        if (!is_array($row) || ($row['status']??'')!==Licenses::ACTIVE || !is_string($row['plan']??null) || $row['plan']==='') return false;
         $now=time();
         return (int)($row['starts_at']??0)<=$now
             && ($row['expires_at']===null || (int)$row['expires_at']>$now);
+    }
+    public static function grantGatewayAccess(string $owner): void {
+        $user=get_user_by('id',(int)$owner);
+        if(!$user||!user_can($user,'read'))return;
+        if(get_user_meta((int)$owner,'wpai_gateway_access_revoked',true)==='1')return;
+        update_user_meta((int)$owner,self::ACCESS_META,'1');
     }
     public static function enabled(): bool {
         if(defined('WP_AI_CLOUD_ENABLED'))return WP_AI_CLOUD_ENABLED===true;
@@ -114,5 +157,8 @@ final class Settings {
             $row=$wpdb->get_row($wpdb->prepare("SELECT id,status FROM $table WHERE wp_user_id=%d",(int)$owner),ARRAY_A);
         }
         if (!$row || $row['status']!=='active') throw new Fault('core_account_unavailable',403);
+        // Every registered user is admitted to the Free baseline. WordPress
+        // role changes do not revoke service access; account/license status does.
+        self::grantGatewayAccess($owner);
     }
 }

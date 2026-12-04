@@ -56,7 +56,7 @@ function wooCpn_mcp(string $token,string $name,array $arguments) {
 }
 
 wp_set_current_user(1);
-$product_id=0;$category_id=0;$coupon_a=0;$coupon_b=0;$limited=0;$role='';
+$product_id=0;$category_id=0;$coupon_a=0;$coupon_b=0;$limited=0;$role='';$pair_option=null;
 $mcp_options=array(
     'oai_mcp_enabled'=>get_option('oai_mcp_enabled',null),
     'oai_mcp_token_hash'=>get_option('oai_mcp_token_hash',null),
@@ -292,10 +292,18 @@ try {
         wooCpn(in_array($tool,OAI_Batch_Executor::supported_tools(),true),'Batch coupon tool missing: '.$tool);
     }
 
-    $token='oai-coupon-test-'.wp_generate_password(40,false,false);
-    update_option('oai_mcp_enabled',true,false);
-    update_option('oai_mcp_token_hash',hash('sha256',$token),false);
-    update_option('oai_mcp_token_user_id',1,false);
+    // Exercise the same central-gateway auth path used by a paired site.
+    // Local Owner above enables the disposable feature surface only; it is
+    // deliberately not treated as a tariff or local quota entitlement.
+    $token='oai_pair_'.rtrim(strtr(base64_encode(random_bytes(32)),'+/','-_'),'=');
+    $pair_option=OAI_Gateway_Pairing::CREDENTIAL_PREFIX.hash('sha256',$token);
+    wooCpn(add_option($pair_option,array(
+        'user_id'=>1,
+        'account_id'=>'coupon-test-fixture',
+        'account_label'=>'Disposable coupon fixture',
+        'site_url'=>untrailingslashit(home_url('/')),
+        'created_at'=>time(),
+    ),'',false),'Could not create synthetic paired gateway credential');
     $mcp_read=wooCpn_mcp($token,'woocommerce.search_coupons',array('search'=>$code_a_stored));
     wooCpn(($mcp_read['count']??0)>=1,'MCP coupon search did not find the synthetic coupon');
     $mcp_create=wooCpn_mcp($token,'woocommerce.create_coupon_sandbox',array('coupon'=>array('code'=>$code_mcp,'discount_type'=>'fixed_cart','amount'=>'7')));
@@ -311,6 +319,7 @@ try {
     wp_set_current_user(1);
     OAI_AI_Lifecycle_Control::disable(1,'disposable_ci_teardown');
     OAI_License::deactivate_local_owner();
+    if ($pair_option!==null) delete_option($pair_option);
     foreach ($mcp_options as $name=>$value) {
         if ($value===null) delete_option($name);
         else update_option($name,$value,false);

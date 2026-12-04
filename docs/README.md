@@ -1,69 +1,62 @@
-# Documentation index
+# Индекс документации WP AI Admin
 
-This directory contains current operating documents and dated historical evidence. Dated snapshots remain available for traceability, but only the current release audit and canonical GitHub tracker define the latest Beta status.
+**Актуальность: 3 декабря 2026.** Этот каталог содержит действующие политики, инструкции, юридические черновики и исторические доказательства. Датированные аудиты сохраняются для трассируемости; текущий статус определяют PR #282, его exact-head CI и новый Release Audit.
 
-## Tariff catalogue policy
+## Текущая интеграция и релизный статус
 
-- [Active tariff catalogue and historical-record policy](TARIFF-CATALOGUE-POLICY.md) — the only active five-tier catalogue, retired aliases, historical entitlement compatibility and data-preservation rules.
-- `tests/current-tariff-catalogue.php` is executed by Cloud CI to prevent stale active tariff definitions from returning.
+- [Release Audit — 3 декабря 2026](RELEASE-AUDIT-2026-12-03.md) — эталон сравнения рабочего wpaiadmin.ru, GitHub main, интеграционного PR #282, результатов CI, оставшихся блокеров и плана безопасного завершения.
+- [PR #282](https://github.com/darcreid163/okean-ai-admin/pull/282) — единственный текущий интеграционный кандидат Native + Cloud Core. Draft, не слит и не развернут. Exact-head CI на qualified source/package SHA `471d744f46724ab3e955fde3f445ca6a579b19f9` зелёный; Native ZIP build/install и Cloud artifact PASS. Последующие изменения ветки — только документация.
+- [Issue #40](https://github.com/darcreid163/okean-ai-admin/issues/40) — канонический GitHub release tracker; синхронизировать с актуальным Release Audit.
+- [Issue #212](https://github.com/darcreid163/okean-ai-admin/issues/212) — freeze и обязательный acceptance contract.
+- [Issue #203](https://github.com/darcreid163/okean-ai-admin/issues/203) — Robokassa checkout → Cloud licence → Native activation E2E.
+- [Issue #92](https://github.com/darcreid163/okean-ai-admin/issues/92) — реальная ChatGPT OAuth expiry/reconnect/revoke квалификация.
+- [Issue #261](https://github.com/darcreid163/okean-ai-admin/issues/261) — завершение Cloud-only Native tariff/quota authority и live paired-site acceptance.
 
-## Current release authority
+### PR disposition
 
-1. [Consolidated Beta Release Audit — 30 November 2026](RELEASE-AUDIT-2026-11-30.md) — current candidate and branch comparison, live read-only observations, exact-SHA CI evidence, release blockers, acceptance criteria and execution order.
-2. [Issue #40](https://github.com/darcreid163/okean-ai-admin/issues/40) — canonical GitHub release tracker; reconcile it with the current audit before changing release status.
-3. [Issue #212](https://github.com/darcreid163/okean-ai-admin/issues/212) — release freeze and mandatory acceptance contract.
-4. [Issue #203](https://github.com/darcreid163/okean-ai-admin/issues/203) — Robokassa checkout-to-licence end-to-end acceptance.
-5. [Issue #92](https://github.com/darcreid163/okean-ai-admin/issues/92) — real ChatGPT token expiry/reconnect qualification.
-6. [Issue #233](https://github.com/darcreid163/okean-ai-admin/issues/233) — Windows file replacement qualification, conditional on Windows being a supported deployment target.
-7. [Issue #261](https://github.com/darcreid163/okean-ai-admin/issues/261) — reconcile Local Owner mode, dashboard quota display and Cloud tariff behavior before publication.
+- **#253** — merged; базовая интеграция тарифов, Robokassa и выдачи лицензий.
+- **#268** — merged; серверное FREE provisioning.
+- **#282** — текущая консолидация: FREE policy, diagnostics, operator bootstrap, Native Cloud-only licence/quota authority, external REST read-only, Agent write restriction, signed Cloud dispatch, WooCommerce rollback freshness и compatibility tests.
+- **#279, #267, #269, #270, #271, #280, #281** — закрыты без merge; принятые изменения интегрированы или намеренно заменены в #282. #270 и роль-based revoke из #280 исключены из-за конфликта с финальной политикой.
+- **#269** — закрыт как superseded; Cloud-only Native hardening и тесты перенесены/сверены в #282.
+- **#280** — закрыт как superseded; rollback freshness patch включён в #282, fixture QA заменён более строгой Native smoke/package-install матрицей. Автоматический отзыв по смене роли не принят из-за финальной политики FREE для всех зарегистрированных пользователей.
+- **#266** — необязательная i18n работа, остаётся отдельной задачей и не входит в текущий release freeze.
+- Не возобновлять старые ветки и не сливать PR в main без отдельного согласования.
 
-## Current integration PRs
+## Канонические политики
 
-- [PR #253](https://github.com/darcreid163/okean-ai-admin/pull/253) — Native + Cloud Core, tariffs, Robokassa and licence-delivery integration candidate; exact executable SHA `6c7c2c3` qualified, docs-only final audit changes pending no code requalification.
-- [PR #254](https://github.com/darcreid163/okean-ai-admin/pull/254) — earlier SECURITY.md-only reconciliation; its content is incorporated and expanded in #258; superseded by the merged #258.
-- [PR #255](https://github.com/darcreid163/okean-ai-admin/pull/255) — OAuth discovery metadata aligned with the no-refresh-token / no-`offline_access` policy.
-- [PR #256](https://github.com/darcreid163/okean-ai-admin/pull/256) — Native secret redaction for read responses and operation evidence.
-- [PR #257](https://github.com/darcreid163/okean-ai-admin/pull/257) — refund/email-dispatch race protection.
-- [PR #258](https://github.com/darcreid163/okean-ai-admin/pull/258) — consolidated Beta audit and documentation reconciliation.
-- [PR #259](https://github.com/darcreid163/okean-ai-admin/pull/259) — preserve one-time licence reveal after a partial refund.
-- [PR #260](https://github.com/darcreid163/okean-ai-admin/pull/260) — add PHP 8.5 compatibility qualification.
-- [PR #264](https://github.com/darcreid163/okean-ai-admin/pull/264) — closed as superseded by #253; do not merge independently.
+- [Тарифный каталог и сохранение исторических записей](TARIFF-CATALOGUE-POLICY.md) — пять тарифов, одна схема tariffs_v3, квоты UTC, цены, продукты и миграционные ограничения.
+- [Реестр лицензий](LICENSE-REGISTRY.md) — серверная выдача, привязки, активации, история и revoke.
+- [Robokassa → WooCommerce → Cloud licence](ROBOKASSA-LICENSE-AUTOMATION.md) — требования к проверке оплаты и выпуску лицензии; реальный E2E ещё нужен.
+- [Cloud Admin Diagnostics](CLOUD-ADMIN-DIAGNOSTICS.md) — безопасная диагностика панели Cloud без раскрытия исключений/секретов.
+- [Data flow](DATA-FLOW.md) и [Data retention](DATA-RETENTION.md) — потоки и сроки хранения данных.
+- [Operation risk policy](OPERATION-RISK-POLICY.md) — классификация операций, sandbox, approval и rollback.
+- [Repository boundaries](REPOSITORY-BOUNDARIES.md) — единственный активный монорепозиторий и правила исторических snapshots.
 
-PRs #255, #256, #257, #258, #259 and #260 have been squash-merged into the PR #253 integration branch. PR #254 is superseded by merged #258. Older PR #264 (paired Cloud quota authority) has been closed as superseded; its newer signed-projection implementation and regression coverage are in #253. PR #253 remains Draft/open/unmerged; the candidate branch is 228 commits ahead and 0 behind `main`, and GitHub reports `mergeable:true`. The latest executable candidate SHA is `6c7c2c3e0efb86512faec84b6e551eef2a9f9417`. On this exact SHA, Native PHP 8.2–8.5, all four WordPress Smoke profiles, deterministic Native ZIP build, provenance verification and all three clean package install/boot profiles passed in Native run [46585293223](https://github.com/darcreid163/okean-ai-admin/actions/runs/46585293223); Cloud PHP 8.2–8.5 contracts, browser contracts and three WordPress upgrade/restore profiles passed in [46585293221](https://github.com/darcreid163/okean-ai-admin/actions/runs/46585293221); Secret History Scan passed in [46585293290](https://github.com/darcreid163/okean-ai-admin/actions/runs/46585293290). Native 2.1.18 and Cloud 0.3.13-dev candidate packages were downloaded and their embedded ZIP hashes and every provenance-manifest file hash independently verified. Three commits after the executable SHA modify documentation only; the final release audit records the exact evidence and artifact digests. The 16 November Beta readiness document is archived/superseded. External Robokassa Test Mode checkout-to-licence E2E, actual ChatGPT OAuth expiry/reconnect/revoke, independent security review and owner/legal publication remain open. The public Privacy Policy and Refund Policy pages are draft/sample templates and no published Terms of Service page was found in the read-only 30 Nov review; owner/legal review and publication are launch blockers. See the current audit for exact artifact hashes and remaining evidence.
+## Архитектура и подключение
 
-## WordPress.org publication and legal documentation
+- [ChatGPT connection contract](CHATGPT-CONNECTION-CONTRACT.md) и [amendment 2026-11-18](CHATGPT-CONNECTION-CONTRACT-ADDENDUM-2026-11-18.md) — действующий контракт подключения; исторические refresh-token положения superseded.
+- [ChatGPT token renewal qualification](CHATGPT-TOKEN-RENEWAL-QUALIFICATION.md) — подтверждение истечения и повторной авторизации.
+- [Abilities Cloud 0.3.13 gate](ABILITIES-CLOUD-0313-GATE.md) — Cloud abilities contract.
+- [Agent collaboration](AGENT-COLLABORATION.md) — правила работы нескольких агентов.
+- [Creation claim audit](CREATION-CLAIM-AUDIT.md), [reconciliation](CREATION-CLAIM-RECONCILIATION.md), [identity](CREATION-INTENT-IDENTITY.md) и [evidence retention](CREATION-EVIDENCE-RETENTION.md) — создание, идемпотентность и доказательства.
+- [Elementor page creation intents](ELEMENTOR-PAGE-CREATION-INTENTS.md), [Media](MEDIA-CREATION-INTENTS.md), [Menus](MENU-CREATION-INTENTS.md), [Menu items](MENU-ITEM-CREATION-INTENTS.md), [Products](PRODUCT-CREATION-INTENTS.md) и [Workspaces](WORKSPACE-CREATION-INTENTS.md) — отдельные lifecycle-контракты.
+- [CI acceptance lab](CI-ACCEPTANCE-LAB.md) — изолированные WordPress/DB тесты; production не является тестовой лабораторией.
 
-- [WordPress.org publication plan](WORDPRESS-ORG-PUBLICATION-PLAN.md) — Native-only package boundaries, directory requirements, review risks and submission sequence.
-- [WordPress.org readme draft](WORDPRESS-ORG-README-DRAFT.txt) — candidate 2.1.18 listing copy and external-service/data disclosures; placeholders must be completed.
-- [Russian user guide — initial draft](USER-DOCUMENTATION-DRAFT-RU.md) — restored from `main`; review against the final UI before publication.
-- [Privacy and data disclosure map](PRIVACY-AND-DATA-DISCLOSURE-DRAFT.md) — restored technical/legal inventory; not a published policy.
-- [Legal compliance and licensing checklist](LEGAL-COMPLIANCE-CHECKLIST.md) — restored submission checklist; owner/legal evidence remains required.
-- [English user guide draft](USER-GUIDE-EN-DRAFT.md) — install, site pairing, OAuth, safe operations, troubleshooting and deletion limitations.
-- [Russian user guide draft](USER-GUIDE-RU-DRAFT.md) — русскоязычная инструкция по установке, подключению, безопасным операциям и удалению данных.
-- [Privacy Policy draft](PRIVACY-POLICY-DRAFT-EN.md) — technical data flows, sealed idempotency responses, recipients, retention and legal placeholders.
-- [Черновик политики конфиденциальности на русском](PRIVACY-POLICY-DRAFT-RU.md) — категории данных, передача в Cloud, хранение и удаление.
-- [Terms of Service draft](TERMS-OF-SERVICE-DRAFT-EN.md) — hosted service terms, quotas, payments, refunds and consumer-law placeholders.
-- [Черновик условий Cloud на русском](TERMS-OF-SERVICE-DRAFT-RU.md) — тарифы, квоты, оплата, возвраты и правовые условия.
-- [Legal and licensing review](LEGAL-AND-LICENSING-REVIEW.md) — GPL inventory, WordPress.org policy, privacy, payments, security and support checklist.
+## Документация пользователя и публикация
 
-**Publication warning:** these are internal drafts. Do not publish or submit them while placeholders remain or before owner/legal approval. The WordPress.org readme must be finalized from the exact Native release ZIP and validated with the official validator.
+- [Русское руководство пользователя](USER-DOCUMENTATION-DRAFT-RU.md)
+- [Russian user guide](USER-GUIDE-RU-DRAFT.md)
+- [English user guide](USER-GUIDE-EN-DRAFT.md)
+- [WordPress.org publication plan](WORDPRESS-ORG-PUBLICATION-PLAN.md)
+- [WordPress.org readme draft](WORDPRESS-ORG-README-DRAFT.txt)
+- [Privacy/data disclosure draft](PRIVACY-AND-DATA-DISCLOSURE-DRAFT.md)
+- [Privacy Policy EN](PRIVACY-POLICY-DRAFT-EN.md) и [RU](PRIVACY-POLICY-DRAFT-RU.md)
+- [Terms of Service EN](TERMS-OF-SERVICE-DRAFT-EN.md) и [RU](TERMS-OF-SERVICE-DRAFT-RU.md)
+- [Legal compliance checklist](LEGAL-COMPLIANCE-CHECKLIST.md) и [legal/licensing review](LEGAL-AND-LICENSING-REVIEW.md)
 
-## Historical evidence
+**Важно:** руководства, Terms, Privacy и WordPress.org listing — внутренние черновики. Перед публикацией заполнить placeholders, проверить фактические data processors/retention/support/refund details и получить одобрение владельца/юриста.
 
-- This index was reconciled on 1 December 2026 against PR #253. The six documentation commits on `main` were reviewed file-by-file. Three missing drafts (Russian user guide, privacy/data-disclosure map and legal/licensing checklist) have been restored to the candidate branch. The overlapping publication plan and readme draft were compared; the candidate versions were retained because they contain newer product/release details, with remaining main-only publication-target guidance to be preserved in the plan. Root README differences are intentionally candidate-specific. The six documentation commits are now in the candidate branch ancestry via merge commit `0c7884777c1149f8eb35055ab7f90b2383c3f791`; compare reports 0 behind and `mergeable:true`. PR #253 remains Draft/open/unmerged.
+## Исторические аудиты и snapshots
 
-- [Release Control — 18 November 2026](RELEASE-CONTROL-2026-11-18.md) — historical snapshot for PR #232; superseded by the 30 November audit.
-- [Release Integration Status — 25 November 2026](RELEASE-INTEGRATION-STATUS-2026-11-25.md) — historical snapshot for the earlier PR #253 head; refresh exact SHAs and CI before relying on it.
-- [ChatGPT connection contract addendum](CHATGPT-CONNECTION-CONTRACT-ADDENDUM-2026-11-18.md) — versioned protocol and OAuth contract history.
-- [Repository security audit — 18 November 2026](REPOSITORY-SECURITY-AUDIT-2026-11-18.md) — historical visibility and secret-scan evidence.
-- [Data flow](DATA-FLOW.md) and [data retention](DATA-RETENTION.md) — data boundaries, retention and uninstall behavior.
-- [Public release readiness](PUBLIC-RELEASE-READINESS.md) — background gate reference; current status is governed by the 30 November audit.
-
-## Documentation maintenance rules
-
-- Update the consolidated audit and issue #40 whenever candidate HEAD, CI, artifact, release gate or live acceptance state changes.
-- Keep historical dated evidence; add a prominent superseded notice rather than silently rewriting old test results.
-- Keep protocol/security invariants in versioned contracts and ensure discovery metadata matches implementation.
-- Never store tokens, passwords, private keys, production database dumps, customer data, payment credentials, licence keys or unredacted OAuth callback data in documentation or issues.
-- Candidate-branch documents are proposals until their PR is reviewed and merged. No merge, tag, publication or deployment is implied by a green CI result.
-- Use only the project's own Native plugin, Cloud Core and MCP Gateway for product operations and qualification. Do not route work through third-party competitor integrations.
+Следующие документы — датированные свидетельства, а не текущая инструкция: [Release Audit 2026-11-30](RELEASE-AUDIT-2026-11-30.md), [Release Integration Status 2026-11-25](RELEASE-INTEGRATION-STATUS-2026-11-25.md), [Repository Reconciliation 2026-11-24](REPOSITORY-RECONCILIATION-2026-11-24.md), [Beta Readiness 2026-11-16](BETA-READINESS-2026-11-16.md), [Beta Readiness 2026-11-14](BETA-READINESS-2026-11-14.md), [Audit 2026-10-22](AUDIT-2026-10-22.md). Их старые версии, тарифы, SHA, PR статусы и CI результаты не использовать как актуальные без повторной проверки.

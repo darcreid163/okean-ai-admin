@@ -79,12 +79,12 @@ final class Surface {
             Settings::account($owner);
             $core=WordPress::operatorCore();
             $core->ensureAccount($owner);
-            if(!Settings::eligible($owner))throw new Fault('beta_access_not_granted',403);
+            if(!Settings::eligible($owner))throw new Fault('account_unavailable',403);
             if($kind==='portal')self::portal($owner,$core);elseif($kind==='pair_callback')self::paired($owner);else self::consent($owner,$core);
         } catch(Fault $e) {
             $message=match($e->reason) {
                 'cloud_not_configured'=>'Gateway ещё не включён. Администратору нужно включить его в разделе WP AI Admin Cloud.',
-                'beta_access_not_granted'=>'Доступ к тестированию для этой учётной записи пока не открыт.',
+                'account_unavailable'=>'Для учётной записи нет действующей серверной лицензии. Повторите попытку позже или обратитесь в поддержку.',
                 'pairing_client_update_required'=>'Обновите WP AI Admin на подключаемом сайте до версии 2.1.11 или новее.',
                 'pairing_central_host_required'=>'Начните подключение в кабинете на wpaiadmin.ru.',
                 'pairing_request_expired','pairing_request_already_used','invalid_pairing_state','invalid_pairing_code'=>'Ссылка подключения истекла или уже использована. Начните подключение заново.',
@@ -99,7 +99,15 @@ final class Surface {
             };
             echo '<p>'.esc_html($message).'</p><p>Код ошибки: <code>'.esc_html($e->reason).'</code></p>';
         }
-        catch(\Throwable $e) { echo '<p>Сервис подключения временно недоступен.</p>'; }
+        catch(\Throwable $e) {
+            // Keep the public response generic; log only a bounded incident reference.
+            // Never record exception messages, stack traces, credentials or request data.
+            $incident='wpai-'.str_replace('-','',wp_generate_uuid4());
+            $location=basename($e->getFile()).':'.$e->getLine();
+            error_log(sprintf('[WP AI Admin Cloud] connection_surface_failure incident=%s type=%s code=%s location=%s',
+                $incident,get_class($e),(string)$e->getCode(),$location));
+            echo '<p>Сервис подключения временно недоступен.</p><p>Код обращения: <code>'.esc_html($incident).'</code></p>';
+        }
         echo '</main></html>';
         ob_end_flush();
     }

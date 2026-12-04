@@ -68,11 +68,19 @@ $invoke = function($id, $action) use ($dispatch) {
 };
 
 try {
+    // Provision the disposable Local Owner entitlement before Test Automation
+    // creates its managed WooCommerce/Elementor fixtures. Fixture creation uses
+    // the same real entitlement guards as the regression matrix.
+    $test_license = OAI_License::activate_local_owner($admin_id);
+    taLifecycleAssert(!is_wp_error($test_license) && !empty($test_license['active']), 'Could not activate disposable Local Owner License for regression matrix');
+
     $session = OAI_Test_Automation::enable(15, array(), array(), $admin_id);
     taLifecycleAssert(!is_wp_error($session) && !empty($session['active']), 'Could not enable short-lived Test Automation session: '.wp_json_encode($session));
     $lifecycle = OAI_AI_Lifecycle_Control::enable($admin_id);
     taLifecycleAssert(!is_wp_error($lifecycle) && !empty($lifecycle['active']), 'Could not enable overlapping AI Lifecycle Control');
-    $auth_property->setValue(null, array('client_id'=>$client,'user_id'=>$admin_id,'scope'=>'mcp:write'));
+    // This lifecycle suite validates Native operation safety, not Cloud billing.
+    // Mark its synthetic MCP principal as already admitted by the Gateway.
+    $auth_property->setValue(null, array('client_id'=>$client,'user_id'=>$admin_id,'scope'=>'mcp:read mcp:write','quota_authority'=>'central_gateway'));
 
     // The operation is explicitly tagged to the active Test Automation session.
     $operation = taLifecycleOperation($keys[0], 'after');
@@ -98,17 +106,22 @@ try {
     taLifecycleAssert(get_option($keys[0]) === 'before', 'Scoped rollback did not restore the exact original value');
     taLifecycleVerify((int)$operation['id'], 'Scoped rollback');
 
-    // This disposable CI site has no customer subscription. Activate the
-    // built-in Local Owner License only for the test window so premium
-    // WooCommerce/Elementor lifecycle handlers exercise their real path.
-    $test_license = OAI_License::activate_local_owner($admin_id);
-    taLifecycleAssert(!is_wp_error($test_license) && !empty($test_license['active']), 'Could not activate disposable Local Owner License for regression matrix');
 
     // Run the product's complete sequential regression matrix against the
     // managed drafts created for this exact short-lived session. Each write
     // must use the scoped sandbox lifecycle and restore its baseline.
-    $matrix = OAI_Regression_Matrix::run(array('iterations'=>1), $client, $admin_id);
+    $fixture_args = OAI_Test_Automation::regression_fixture_args();
+    $required_fixture_args = array('content_post_id','elementor_post_id','elementor_widget_id','product_id');
+    $missing_fixture_args = array_values(array_filter($required_fixture_args, static function($key) use ($fixture_args) { return empty($fixture_args[$key]); }));
+    taLifecycleAssert(!$missing_fixture_args, 'Scoped regression fixture args missing: '.wp_json_encode(array('missing'=>$missing_fixture_args,'args'=>$fixture_args,'status'=>OAI_Test_Automation::status())));
+    $required_fixture_args = array('content_post_id','elementor_post_id','elementor_widget_id','product_id');
+    $missing_fixture_args = array_values(array_filter($required_fixture_args, static function($key) use ($fixture_args) { return !isset($fixture_args[$key]) || $fixture_args[$key] === '' || $fixture_args[$key] === 0; }));
+    taLifecycleAssert(!$missing_fixture_args, 'Regression fixtures were not provisioned: '.wp_json_encode(array('missing_args'=>$missing_fixture_args,'fixture_args'=>$fixture_args,'test_automation_status'=>OAI_Test_Automation::status(),'fixture_inventory'=>OAI_QA_Fixtures::inventory($admin_id),'elementor_loaded'=>class_exists('Elementor\\Plugin'),'elementor_version'=>defined('ELEMENTOR_VERSION') ? ELEMENTOR_VERSION : null,'woocommerce_simple_loaded'=>class_exists('WC_Product_Simple'),'woocommerce_variable_loaded'=>class_exists('WC_Product_Variable')), JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES));
+    global $wpdb;
+    $quota_events_before=(int)$wpdb->get_var('SELECT COUNT(*) FROM '.OAI_DB::quota_events_table());
+    $matrix = OAI_Regression_Matrix::run(array_merge($fixture_args,array('iterations'=>1)), $client, $admin_id);
     taLifecycleAssert(!is_wp_error($matrix), 'Scoped regression matrix failed to start: '.(is_wp_error($matrix) ? $matrix->get_error_code() : ''));
+    taLifecycleAssert((int)$wpdb->get_var('SELECT COUNT(*) FROM '.OAI_DB::quota_events_table())===$quota_events_before, 'Gateway-authorized lifecycle matrix wrote a duplicate Native quota event');
     $matrix_failures = array_values(array_filter((array)($matrix['tools'] ?? array()), static function($item) {
         return is_array($item) && ($item['status'] ?? '') === 'FAIL';
     }));

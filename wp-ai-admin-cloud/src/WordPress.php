@@ -27,6 +27,7 @@ final class WordPress {
         return self::$core=new Core(self::database(),new Vault($keys['vault']),new HttpsTransport(),Settings::policy(),new Signer($keys['signing']));
     }
     public static function boot(string $file): void {
+        add_action('user_register',[self::class,'provisionRegisteredUser'],20,1);
         add_action('rest_api_init',[self::class,'routes']);
         add_action('template_redirect',[Surface::class,'serve'],-10);
         add_filter('rest_post_dispatch',[self::class,'secureRestHeaders'],10,3);
@@ -236,8 +237,19 @@ final class WordPress {
         self::core();
         return Reconciliation::report(self::database(),Settings::policy(),$limit);
     }
-    public static function operatorCore(): Core { return self::core(); }
-    public static function operatorStore(): Store { self::core(); return self::database(); }
+    /** Admin-only licence/quota operations must remain available while public Gateway is disabled. */
+    public static function operatorCore(): Core {
+        if (!current_user_can('manage_options')) throw new Fault('operator_required',403);
+        if (class_exists('WPAICloud\\WordPress',false)) throw new Fault('separate_prototype_must_be_deactivated',503);
+        foreach (['sodium','pdo_mysql'] as $extension) if (!extension_loaded($extension)) throw new Fault($extension.'_required',503);
+        if (self::$core) return self::$core;
+        // Preserve existing wrapped keys; prepareKeys() is atomic and never rotates an existing key.
+        Settings::prepareKeys();
+        self::migrate();
+        $keys=Settings::keys();
+        return self::$core=new Core(self::database(),new Vault($keys['vault']),new HttpsTransport(),Settings::policy(),new Signer($keys['signing']));
+    }
+    public static function operatorStore(): Store { self::operatorCore(); return self::database(); }
     /** Read-only CLI/operator check; deliberately skips migration and all upstream HTTP calls. */
     public static function diagnoseSiteCredential(string $owner,string $siteId): array {
         if (!self::ready()) throw new Fault('cloud_not_configured',503);
@@ -246,13 +258,21 @@ final class WordPress {
         return $core->diagnoseSiteCredential($owner,$siteId);
     }
     public static function pairing(): Pairing { return new Pairing(self::core(),new Vault(Settings::keys()['vault']),new HttpsTransport()); }
-    public static function operatorOwner(): string { return self::owner(); }
+    public static function operatorOwner(): string {
+        if (!current_user_can('manage_options')) throw new Fault('operator_required',403);
+        $owner=(string)get_current_user_id();
+        if ((int)$owner<=0) throw new Fault('operator_required',403);
+        Settings::account($owner);
+        self::operatorCore()->ensureAccount($owner);
+        return $owner;
+    }
     public static function authenticateHeader(string $auth): array {
         if (!is_string($auth)||!preg_match('/^Bearer (wpai_cloud_[A-Za-z0-9_-]{43})$/D',$auth,$m)) throw new Fault('bearer_required',401);
         $actor=self::core()->authenticate($m[1],time());
         self::oauth()->binding($actor,time());
-        if (!Settings::eligible($actor['owner'])) throw new Fault('account_unavailable',403);
         Settings::account($actor['owner']);
+        self::core()->ensureAccount($actor['owner']);
+        if (!Settings::eligible($actor['owner'])) throw new Fault('account_unavailable',403);
         return $actor;
     }
     public static function configured(): bool {
@@ -274,10 +294,40 @@ final class WordPress {
         catch (Fault $e) { $r=self::response(['error'=>$e->reason],$e->status); if ($e->status===401) $r->header('WWW-Authenticate',Surface::challenge()); return $r; }
         catch (\Throwable $e) { error_log('WP AI Admin Cloud: '.get_class($e).': '.$e->getMessage()); return self::response(['error'=>'cloud_service_unavailable'],503); }
     }
+    /** Provision a server-owned Free baseline immediately after WordPress registration. */
+    public static function provisionRegisteredUser(int $userId): void {
+        if ($userId<=0 || !self::ready()) return;
+        try {
+            $owner=(string)$userId;
+            Settings::account($owner);
+            self::core()->ensureAccount($owner);
+            // Newly registered users receive the access marker together with
+            // their server-issued FREE licence; explicit revocation is respected.
+            Settings::grantGatewayAccess($owner);
+        } catch (\Throwable $e) {
+            // Registration must not fail because the optional Cloud service is unavailable.
+            // The same idempotent provisioning runs again before the user's first API access.
+            error_log('[WP AI Admin Cloud] free_registration_provision_failed type='.get_class($e));
+        }
+    }
+
     public static function provisioningPermission(): bool|\WP_Error {
         // WordPress validates application passwords or cookie+REST nonce. Cloud bearer tokens never authorize provisioning.
-        if (!is_user_logged_in() || !Settings::eligible((string)get_current_user_id())) return new \WP_Error('cloud_auth_required','WordPress authentication required',['status'=>401]);
+        if (!is_user_logged_in()) return new \WP_Error('cloud_auth_required','WordPress authentication required',['status'=>401]);
         if (!is_ssl()) return new \WP_Error('cloud_https_required','HTTPS required',['status'=>403]);
+        $owner=(string)get_current_user_id();
+        try {
+            // Provision before checking the entitlement: new subscribers must
+            // not be blocked by the very Free licence this request needs to create.
+            Settings::account($owner);
+            self::core()->ensureAccount($owner);
+            if (!Settings::eligible($owner)) return new \WP_Error('cloud_entitlement_required','An active server entitlement is required',['status'=>403]);
+        } catch (Fault $e) {
+            return new \WP_Error($e->reason,'Cloud account provisioning failed',['status'=>$e->status]);
+        } catch (\Throwable $e) {
+            error_log('[WP AI Admin Cloud] free_access_provision_failed type='.get_class($e));
+            return new \WP_Error('cloud_provisioning_unavailable','Cloud account provisioning is temporarily unavailable',['status'=>503]);
+        }
         return true;
     }
     private static function requireProvisioning(): void {
@@ -367,7 +417,17 @@ final class WordPress {
             if(!Settings::eligible($target)) throw new Fault('target_account_ineligible',409);
             return self::core()->reactivateAccount((string)get_current_user_id(),$target,time());
         });
-        $admin('/accounts/(?P<owner>[0-9]+)/plan',function($r) { $p=self::body($r); if (!is_string($p['plan']??null)) throw new Fault('plan_required'); self::owner(); self::core()->setPlan((string)get_current_user_id(),$r['owner'],$p['plan'],time()); return ['updated'=>true]; });
+        $admin('/accounts/(?P<owner>[0-9]+)/plan',function($r) {
+            $p=self::body($r);
+            if (!is_string($p['plan']??null)) throw new Fault('plan_required');
+            // Direct plan mutation is retained only for the zero-cost baseline.
+            // Every paid plan must pass through the server licence registry:
+            // verified Robokassa settlement or administrator-only key issuance.
+            if ($p['plan']!=='free') throw new Fault('paid_plan_requires_license_issue',403);
+            self::owner();
+            self::core()->setPlan((string)get_current_user_id(),$r['owner'],'free',time());
+            return ['updated'=>true,'plan'=>'free'];
+        });
         $admin('/licenses',function($r) {
             $p=self::body($r);
             if(!is_string($p['plan']??null)||$p['plan']==='') throw new Fault('plan_required');
@@ -441,7 +501,7 @@ final class WordPress {
                     if(!is_string($p['token']??null)||!is_string($p['client_id']??null))throw new Fault('invalid_request');
                     $oauth->revoke($p['token'],$p['client_id']);return self::response((object)[]);
                 }
-                $eligible=function(string $id): bool { try { if(!Settings::eligible($id))return false;Settings::account($id);return true; } catch(\Throwable $e){return false;} };
+                $eligible=function(string $id): bool { try { Settings::account($id);self::core()->ensureAccount($id);return Settings::eligible($id); } catch(\Throwable $e){return false;} };
                 return self::response($oauth->exchange($p,time(),$eligible));
             } catch(Fault $e) { return self::response(['error'=>$e->reason],$e->status); }
             catch(\Throwable $e) { return self::response(['error'=>'temporarily_unavailable'],503); }

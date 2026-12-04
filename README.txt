@@ -4,7 +4,7 @@ Tags: ai, mcp, woocommerce, elementor, gutenberg
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 8.2
-Stable tag: 2.1.18
+Stable tag: 2.1.19
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -69,9 +69,9 @@ Update through the WordPress Plugins screen or install a newer official ZIP. Bac
 
 == Frequently Asked Questions ==
 
-= What is the standalone Local Owner quota? =
+= Does Native assign a local tariff before Cloud pairing? =
 
-Before a site is connected to WP AI Admin Cloud, an administrator-approved Local Owner site uses the Native Free plan, limited to 50 billable tool actions per UTC calendar day. Service helpers designated as zero-unit by the quota policy are not deducted. After a valid Cloud connection, the Cloud account plan and signed server quota are authoritative.
+No. Native has no standalone tariff catalogue, Local Owner licence or local quota fallback. Until a fresh signed entitlement is received from WP AI Admin Cloud, the plan and quota are shown as unknown and billable MCP/Agent actions are blocked. The Cloud Gateway is the sole authority for plan, quota and usage.
 
 
 = Can an AI assistant change my live site without review? =
@@ -88,7 +88,7 @@ WP AI Admin exposes an MCP connection for compatible clients. The client must su
 
 = Do I need WP AI Admin Cloud? =
 
-A direct MCP OAuth connection is supported where a compatible client and configuration are available. The optional Cloud service adds centralized account/site management, server-authoritative usage information and licensing features. Cloud features require an active service connection and separate service terms.
+Direct Native MCP/OAuth access is limited to read-only tools. Billable MCP/Agent actions and all Native MCP writes must go through an active WP AI Admin Cloud Gateway connection so the server can authorize and account for usage. The Cloud service is the source of truth for licences, plans and quotas; an unpaired or unverified Native site has no local tariff fallback.
 
 = Are WooCommerce and Elementor required? =
 
@@ -124,6 +124,12 @@ For security issues, follow the private reporting instructions in the project's 
 
 == Changelog ==
 
+= 2.1.19 =
+* Security: make WP AI Admin Cloud the sole source of licence, tariff and quota authority; remove standalone Native Local Owner and local quota fallback.
+* Security: block direct Native MCP/Agent billable writes and restrict external REST bearer/Application Password credentials to read-only requests; preserve the wp-admin human approval flow.
+* Fix: distinguish signed Cloud projection expiry from the actual licence expiry so perpetual Free entitlements remain valid.
+* Compatibility: preserve legacy local licence records as inert history and show unknown quota until a fresh signed Cloud projection is verified.
+
 = 2.1.18 =
 * Security: make request rate-limit admission atomic across concurrent requests and fail closed if counter storage is unavailable.
 * Database: add the Native v25 rate-counter table with bounded expiry cleanup; preserve existing operations, OAuth records and quota data during upgrade.
@@ -138,6 +144,9 @@ For security issues, follow the private reporting instructions in the project's 
 * Earlier security, compatibility and lifecycle improvements.
 
 == Upgrade Notice ==
+
+= 2.1.19 =
+Cloud now owns all plan and quota decisions. Paired sites display the signed server entitlement; unpaired or unverified sites no longer receive a local Free fallback. Reconnect a site if its existing pairing does not provide a current signed usage projection. As a safety measure, the build update disables AI Lifecycle Control and Test Automation sessions; an administrator must review and re-enable them if still required.
 
 = 2.1.18 =
 Security and compatibility update. Rate-limit admission is now atomic across concurrent requests. The database upgrade adds a dedicated counter table and preserves existing operation, connection and quota records.

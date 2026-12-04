@@ -98,11 +98,12 @@ class FrontendSession(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn('fixture-consent-reached', body)
 
-    def test_beta_allowlist_still_blocks(self):
+    def test_registered_free_user_is_not_blocked_by_legacy_beta_allowlist(self):
         status, _, body = self.request('/wpai-cloud/connect', 'wordpress_logged_in_fixture=validated-session; fixture_access=blocked')
         self.assertEqual(status, 200)
-        self.assertIn('пока не открыт', body)
-        self.assertNotIn('name="site_token"', body)
+        self.assertIn('Подключить автоматически', body)
+        self.assertIn('name="site_token"', body)
+        self.assertNotIn('пока не открыт', body)
 
     def test_gateway_off_is_explained(self):
         status, _, body = self.request('/wpai-cloud/connect', 'wordpress_logged_in_fixture=validated-session; fixture_gateway=off')

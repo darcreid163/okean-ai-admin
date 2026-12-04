@@ -1,6 +1,6 @@
 <?php
 // WP-CLI eval-file uses eval(); no strict_types declaration here.
-use WPAICloudGateway\{Core,Fault,OAuth,Security,Settings,Signer,Store,Transport,Vault,WordPress};
+use WPAICloudGateway\{Core,Fault,Licenses,OAuth,QuotaPolicy,Security,Settings,Signer,Store,Transport,Vault,WordPress};
 
 if (!defined('WP_CLI') || !WP_CLI || getenv('OAI_DISPOSABLE_WP_TEST')!=='1') throw new RuntimeException('Disposable WP-CLI opt-in required');
 $phase=getenv('WPAI_CLOUD_UPGRADE_PHASE');
@@ -39,10 +39,24 @@ final class CloudUpgradeTransport implements Transport {
     }
 }
 function cloudUpgradeRows(Store $store,array $only=[]): array {
+    global $wpdb;
     $rows=[];
     // Authentication legitimately increments rate counters; retained business,
     // credential and audit rows must remain byte-for-byte equivalent.
     $names=['accounts','balances','sites','tokens','requests','batch_steps','audit','oauth_clients','oauth_codes','oauth_grants','oauth_refresh','oauth_access'];
+    // Licence tables are lazy and appear only after the new registration
+    // fixture provisions its server FREE entitlement. Query WordPress metadata
+    // so the historical 0.3.11 Store class remains compatible with this test.
+    foreach(['licenses','license_activations','license_events'] as $licenceTable) {
+        // The seed phase deliberately runs the historical 0.3.11 Store class,
+        // whose table allowlist predates the lazy licence registry. Probe the
+        // physical table name through wpdb first; only include tables that
+        // actually exist in this phase's database.
+        $physical=$wpdb->prefix.'wpai_gateway_'.$licenceTable;
+        if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s',$physical))===$physical) {
+            $names[]=$licenceTable;
+        }
+    }
     if($only!==[]) $names=array_values(array_intersect($names,$only));
     foreach($names as $name) {
         $items=array_map([Security::class,'canonical'],$store->rows('SELECT * FROM '.$store->table($name)));
@@ -147,17 +161,58 @@ if($phase==='seed') {
         $actualOptions=array_values(array_filter($actualOptions,static fn($option)=>($option['option_name']??'')!=='wpai_gateway_quota_cutover_v1'));
         cloudUpgradeAssert($cutoverOption==='1','Daily quota cutover marker was not persisted exactly once');
     }
-    cloudUpgradeAssert(cloudUpgradeSame($actualOptions,$state['options']),'Gateway keys/settings or sentinel changed outside the additive quota cutover marker');
+    $expectedOptions=$state['options'];
+    if(WPAI_CLOUD_VERSION!=='0.3.11') {
+        // The cutover marker is asserted independently above. Exclude it from
+        // both sides of the unrelated settings-preservation comparison.
+        $expectedOptions=array_values(array_filter($expectedOptions,static fn($option)=>($option['option_name']??'')!=='wpai_gateway_quota_cutover_v1'));
+    }
+    cloudUpgradeAssert(cloudUpgradeSame($actualOptions,$expectedOptions),'Gateway keys/settings or sentinel changed outside the additive quota cutover marker');
+    // Exercise the real WordPress registration hook on the upgraded
+    // Cloud source. A new subscriber must receive an active FREE licence and
+    // the access marker immediately, without a beta allowlist.
+    $registrationLogin='wpai-free-registration-qa';
+    if (WPAI_CLOUD_VERSION!=='0.3.11') {
+        $registeredUser=get_user_by('login',$registrationLogin);
+        if (!$registeredUser) {
+            $registeredUser=wp_insert_user(['user_login'=>$registrationLogin,'user_pass'=>wp_generate_password(40),'user_email'=>'free-registration@example.invalid','role'=>'subscriber']);
+            cloudUpgradeAssert(!is_wp_error($registeredUser),'WordPress user registration failed for FREE entitlement acceptance');
+            $registeredUser=get_user_by('id',(int)$registeredUser);
+        }
+        cloudUpgradeAssert($registeredUser instanceof \WP_User,'FREE registration fixture user is missing');
+        $freeOwner=(string)$registeredUser->ID;
+        $freeAccount=$store->row('SELECT plan,license_id FROM '.$store->table('accounts').' WHERE owner=?',[$freeOwner]);
+        cloudUpgradeAssert(is_array($freeAccount) && $freeAccount['plan']==='free' && !empty($freeAccount['license_id']),'New WordPress registration did not receive a linked FREE entitlement');
+        $freeLicense=$store->row('SELECT plan,status FROM '.$store->table('licenses').' WHERE id=?',[$freeAccount['license_id']]);
+        cloudUpgradeAssert(is_array($freeLicense) && $freeLicense['plan']==='free' && $freeLicense['status']===Licenses::ACTIVE,'New registration FREE licence is not active in the server registry');
+        cloudUpgradeAssert(get_user_meta((int)$freeOwner,'wpai_gateway_access',true)==='1','New registration did not receive the service access marker');
+        $freeUsage=$core->usage($freeOwner,time());
+        cloudUpgradeAssert($freeUsage['plan']==='free' && $freeUsage['limit']===50 && $freeUsage['period_kind']===QuotaPolicy::DAY,'New registration did not receive the 50/day FREE quota');
+        cloudUpgradeAssert(Settings::eligible($freeOwner),'New registration is not eligible for full service access');
+        // Keep the original pre-upgrade snapshot immutable. The restore phase
+        // imports before.sql (the historical 0.3.11 database), so comparing it
+        // against post-upgrade FREE rows would falsely report data loss. The
+        // current upgraded database is independently checked above and again
+        // by the repeat/upgraded-again phases.
+    }
     $actualTables=$wpdb->get_col('SHOW TABLES');
     $expectedTables=$state['tables'];
     if ($expectBatch) {
         $expectedTables[]=$wpdb->prefix.'wpai_gateway_sse_sessions';
         $expectedTables[]=$wpdb->prefix.'wpai_gateway_sse_queue';
     }
+    // The registration fixture created by the upgraded source lazily adds
+    // the three licence lifecycle tables. They remain present across repeat,
+    // backup restore and re-upgrade phases.
+    if (get_user_by('login','wpai-free-registration-qa')) {
+        $expectedTables[]=$wpdb->prefix.'wpai_gateway_licenses';
+        $expectedTables[]=$wpdb->prefix.'wpai_gateway_license_activations';
+        $expectedTables[]=$wpdb->prefix.'wpai_gateway_license_events';
+    }
     $expectedTables=array_values(array_unique($expectedTables));
     sort($expectedTables,SORT_STRING);
     sort($actualTables,SORT_STRING);
-    cloudUpgradeAssert($actualTables===$expectedTables,'Database table set changed or additive SSE queue schema missing');
+    cloudUpgradeAssert($actualTables===$expectedTables,'Database table set changed or additive SSE queue schema missing; expected='.json_encode($expectedTables).' actual='.json_encode($actualTables));
 }
 $transport->executions=0;
 Settings::prepareKeys();
@@ -224,8 +279,23 @@ if (method_exists($store,'ensureSseQueueSchema')) {
 
 cloudUpgradeAssert(hash_equals($state['keys_sha256'],hash('sha256',$keys['vault'].$keys['signing'])) && Settings::keys()===$keys,'Vault/signing key changed');
 $repeatOptions=cloudUpgradeOptions();
-if(WPAI_CLOUD_VERSION!=='0.3.11') $repeatOptions=array_values(array_filter($repeatOptions,static fn($option)=>($option['option_name']??'')!=='wpai_gateway_quota_cutover_v1'));
-cloudUpgradeAssert(cloudUpgradeSame($repeatOptions,$state['options']),'Repeated key preparation rewrote wrapped keys or other gateway settings');
+$expectedRepeatOptions=$state['options'];
+if(WPAI_CLOUD_VERSION!=='0.3.11') {
+    $withoutCutover=static fn($option)=>($option['option_name']??'')!=='wpai_gateway_quota_cutover_v1';
+    $repeatOptions=array_values(array_filter($repeatOptions,$withoutCutover));
+    $expectedRepeatOptions=array_values(array_filter($expectedRepeatOptions,$withoutCutover));
+}
+if (!cloudUpgradeSame($repeatOptions,$expectedRepeatOptions)) {
+    $expectedByName=[];$actualByName=[];
+    foreach($expectedRepeatOptions as $option)$expectedByName[(string)$option['option_name']]=$option;
+    foreach($repeatOptions as $option)$actualByName[(string)$option['option_name']]=$option;
+    $changed=[];
+    foreach(array_unique(array_merge(array_keys($expectedByName),array_keys($actualByName))) as $name) {
+        $before=$expectedByName[$name]??null;$after=$actualByName[$name]??null;
+        if(!cloudUpgradeSame($before,$after))$changed[]=$name;
+    }
+    throw new RuntimeException('Repeated key preparation changed gateway option names: '.implode(',',$changed));
+}
 $keyAutoload=$wpdb->get_var("SELECT autoload FROM $wpdb->options WHERE option_name='wpai_gateway_wrapped_keys_v1'");
 cloudUpgradeAssert(in_array($keyAutoload,['no','off','auto-off'],true),'Wrapped keys became autoloaded');
 cloudUpgradeAssert($signer->publicKey()===$state['public_key'],'Signing identity changed');

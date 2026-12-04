@@ -14,7 +14,11 @@ wp_set_current_user(1);
 nativeRestoreAssert(current_user_can('manage_options'),'Disposable administrator missing');
 $token='oai_pair_'.str_repeat('u',43);
 $oauthToken='synthetic-upgrade-oauth-access';
-$options=['oai_site_id','oai_installation_id','oai_mcp_enabled','oai_mcp_token_hash','oai_oauth_schema_version','oai_license','oai_bearer_token','oai_api_token','oai_bearer_token_hash','oai_bearer_user_id',OAI_Gateway_Pairing::CREDENTIAL_PREFIX.hash('sha256',$token),'wpai_upgrade_sentinel'];
+$pairCredentialOption='oai_pair_credential_'.hash('sha256',$token); // Literal key also exists before the pairing class was introduced.
+if (!class_exists('OAI_DB') || !class_exists('OAI_MCP_OAuth') || !defined('OAI_VERSION')) {
+    throw new RuntimeException('Native bootstrap classes are unavailable in upgrade phase '.$phase.'; active_plugins='.wp_json_encode((array)get_option('active_plugins',array())).'; plugin_file='.realpath(WP_PLUGIN_DIR.'/okean-ai-admin/okean-ai-admin.php'));
+}
+$options=['oai_site_id','oai_installation_id','oai_mcp_enabled','oai_mcp_token_hash','oai_oauth_schema_version','oai_license','oai_bearer_token','oai_api_token','oai_bearer_token_hash','oai_bearer_user_id',$pairCredentialOption,'wpai_upgrade_sentinel'];
 $tables=[OAI_DB::table(),OAI_MCP_OAuth::clients_table(),OAI_MCP_OAuth::codes_table(),OAI_MCP_OAuth::tokens_table()];
 $now=gmdate('Y-m-d H:i:s');
 if ($phase==='seed') {
@@ -26,7 +30,7 @@ if ($phase==='seed') {
     update_option('oai_mcp_token_hash',hash('sha256','synthetic-manual-upgrade-token'),false);
     update_option('oai_bearer_token','wpai_legacy_upgrade_bearer_'.str_repeat('b',32),false);
     update_option('oai_bearer_user_id',1,false);
-    update_option(OAI_Gateway_Pairing::CREDENTIAL_PREFIX.hash('sha256',$token),['user_id'=>1,'account_id'=>'1','account_label'=>'Synthetic upgrade owner','created_at'=>time()],false);
+    update_option($pairCredentialOption,['user_id'=>1,'account_id'=>'1','account_label'=>'Synthetic upgrade owner','created_at'=>time()],false);
     update_option('wpai_upgrade_sentinel','before-upgrade',false);
     $client='synthetic-upgrade-client';
     nativeRestoreAssert($wpdb->insert($tables[1],['client_id'=>$client,'client_name'=>'Synthetic upgrade acceptance','redirect_uris'=>'["https://example.invalid/callback"]','created_at'=>$now])===1,'Cannot seed OAuth client');
@@ -62,7 +66,7 @@ if ($phase==='seed') {
         nativeRestoreAssert(OAI_VERSION==='2.1.14' && (int)get_option('oai_db_version')===23,'Historical code/schema restore failed');
         nativeRestoreAssert($wpdb->get_col('SHOW TABLES')===$expected['database_tables'],'Full database table restore failed');
     } else {
-        nativeRestoreAssert(OAI_VERSION==='2.1.18' && (int)get_option('oai_db_version')===25,'Candidate migration did not run');
+        nativeRestoreAssert(OAI_VERSION==='2.1.19' && (int)get_option('oai_db_version')===25,'Candidate migration did not run');
         $registry_table=OAI_MCP_OAuth::registry_table();
         nativeRestoreAssert($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s',$wpdb->esc_like($registry_table)))===$registry_table,'OAuth registry mutex table missing after upgrade');
         nativeRestoreAssert($wpdb->get_var($wpdb->prepare('SELECT registry_key FROM '.$registry_table.' WHERE registry_key=%s',OAI_MCP_OAuth::CLIENT_REGISTRY_LOCK))===OAI_MCP_OAuth::CLIENT_REGISTRY_LOCK,'OAuth registry mutex row missing after upgrade');
@@ -89,9 +93,22 @@ wp_set_current_user(0);nativeRestoreAssert(OAI_REST::perm($bearerRequest)===true
 wp_set_current_user(0);$badBearer=new WP_REST_Request('GET','/okean-ai/v1/status');$badBearer->set_header('authorization','Bearer '.$legacyBearer.'-wrong');
 nativeRestoreAssert(OAI_REST::perm($badBearer)===false,'Wrong REST bearer token was accepted');wp_set_current_user(1);
 if(method_exists('OAI_REST','token_hash')){$bearerAutoload=$wpdb->get_var($wpdb->prepare('SELECT autoload FROM '.$wpdb->options.' WHERE option_name=%s','oai_bearer_token_hash'));nativeRestoreAssert(in_array($bearerAutoload,['no','off','auto-off'],true),'REST bearer hash became autoloaded');}
-nativeRestoreAssert(is_array(OAI_Gateway_Pairing::authenticate($token)),'Retained paired credential no longer authenticates');
+if (class_exists('OAI_Gateway_Pairing')) {
+    nativeRestoreAssert(is_array(OAI_Gateway_Pairing::authenticate($token)),'Retained paired credential no longer authenticates');
+} elseif ($phase!=='seed') {
+    throw new RuntimeException('Candidate Native did not load the gateway pairing class');
+}
 nativeRestoreAssert(is_array(OAI_MCP_OAuth::authenticate_access_token($oauthToken)),'Retained OAuth credential no longer authenticates');
 nativeRestoreAssert(OAI_MCP_OAuth::authenticate_access_token('synthetic-revoked-access')===false,'Revoked OAuth credential became valid');
-nativeRestoreAssert(OAI_Gateway_Pairing::authenticate('oai_pair_'.str_repeat('z',43))===false,'Unknown paired credential became valid');
-nativeRestoreAssert(OAI_License::status()['active']===true,'Retained local license invalid');
-echo 'PASS: '.$phase.' identities, license, paired credential, OAuth client/code/token and pending operation'."\n";
+if (class_exists('OAI_Gateway_Pairing')) nativeRestoreAssert(OAI_Gateway_Pairing::authenticate('oai_pair_'.str_repeat('z',43))===false,'Unknown paired credential became valid');
+$retainedLocalLicense=get_option('oai_license',null);
+nativeRestoreAssert(is_array($retainedLocalLicense)&&!empty($retainedLocalLicense['active']),'Historical local licence record was not retained byte-for-byte');
+if(in_array($phase,['upgraded','repeat','upgraded-again'],true)){
+    $candidateLicenseStatus=OAI_License::status();
+    nativeRestoreAssert($candidateLicenseStatus['active']===false&&($candidateLicenseStatus['plan']??'')==='unknown','Legacy local licence incorrectly granted an entitlement after Cloud-only upgrade');
+    nativeRestoreAssert(OAI_Quota::current_plan()==='unknown','Legacy local licence incorrectly granted a local quota after Cloud-only upgrade');
+} else {
+    nativeRestoreAssert(OAI_License::status()['active']===true,'Historical pre-Cloud licence status did not restore with historical code');
+}
+echo 'PASS: '.$phase.' identities, license, paired credential, OAuth client/code/token and pending operation'."
+";

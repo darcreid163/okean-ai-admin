@@ -5,7 +5,7 @@ declare(strict_types=1);
 use WPAICloudGateway\{Settings,Store,WordPress,Fault,Admin,Security,QuotaPolicy};
 define('ABSPATH',__DIR__.'/fixtures/wordpress/'); define('ARRAY_A','ARRAY_A');
 define('AUTH_KEY',str_repeat('a',64)); define('AUTH_SALT',str_repeat('b',64));
-$options=[]; $autoload=[]; $routes=[]; $actions=[]; $loggedIn=true; $admin=true; $ssl=true; $coldOptions=false;
+$options=[]; $autoload=[]; $routes=[]; $actions=[]; $userMeta=[]; $loggedIn=true; $admin=true; $ssl=true; $coldOptions=false;
 function get_option($name,$default=false) {
     global $options,$coldOptions;
     if(!array_key_exists($name,$options))return $default;
@@ -24,6 +24,9 @@ function add_action($name,$callback) { global $actions; $actions[$name][]=$callb
 function add_filter($name,$callback,$priority=10,$args=1) {}
 function register_rest_route($namespace,$route,$args) { global $routes; $routes[$namespace.$route][]=$args; }
 function is_user_logged_in() { global $loggedIn; return $loggedIn; }
+function get_user_meta($id,$key,$single=false) { global $userMeta; return $userMeta[$id][$key]??''; }
+function update_user_meta($id,$key,$value) { global $userMeta; $userMeta[$id][$key]=$value; return true; }
+function delete_user_meta($id,$key) { global $userMeta; unset($userMeta[$id][$key]); return true; }
 function current_user_can($capability) { global $admin; return $capability==='manage_options'?$admin:true; }
 function is_ssl() { global $ssl; return $ssl; }
 function get_current_user_id() { return 42; }
@@ -156,7 +159,7 @@ foreach(array_keys($offerPolicy['schemes'][QuotaPolicy::TARGET]['plans']) as $pl
 foreach($offers as $offer)check(QuotaPolicy::offers($offerPolicy,$offer['scheme'],$offer['plan']),'Licence form rendered an unoffered plan/scheme pair');
 check(count($offerValues)===count(array_unique($offerValues)),'Licence offers contain duplicate values');
 $loggedIn=false;check(WordPress::provisioningPermission() instanceof WP_Error,'Anonymous provisioning');
-$loggedIn=true;$admin=false;check(WordPress::provisioningPermission() instanceof WP_Error,'Subscriber provisioning');
+$loggedIn=true;$admin=false;check(WordPress::provisioningPermission()===true,'Registered subscriber must receive Free baseline before provisioning access is checked');
 $admin=true;$ssl=false;check(WordPress::provisioningPermission() instanceof WP_Error,'HTTP provisioning');
 $ssl=true;check(WordPress::provisioningPermission()===true,'HTTPS administrator rejected');
 $owner=WordPress::operatorOwner(); $core=WordPress::operatorCore();
@@ -183,7 +186,7 @@ check(WordPress::mcp(new TestRequest($headers,$message,'GET'))->status===405,'Un
 $notify=new TestRequest($headers,['jsonrpc'=>'2.0','method'=>'notifications/initialized']);
 $notifyResponse=WordPress::mcp($notify);
 check($notifyResponse->status===202 && WordPress::emptyNotification(false,$notifyResponse,$notify,null),'Notification not empty 202');
-$admin=false;check(WordPress::mcp($req)->status===403,'Demoted user retained gateway access');$admin=true;
+$admin=false;Settings::grantGatewayAccess('42');check(get_user_meta(42,'wpai_gateway_access',true)==='1','Registered subscriber access marker was revoked by role change');check(WordPress::mcp($req)->status===200,'Valid server entitlement must remain usable after role change');$admin=true;
 $ssl=false;check(WordPress::mcp($req)->status===403,'HTTP gateway accepted');$ssl=true;
 $core->revokeToken($owner,hash('sha256',$token),time());
 check(WordPress::mcp($req)->status===401,'Revoked HTTP gateway token accepted');
@@ -198,10 +201,10 @@ check(WPAICloudGateway\Settings::sseEndpoint()==='https://wpaiadmin.ru/sse','Wro
 check(WPAICloudGateway\Surface::authorizationMetadata()['issuer']==='https://wpaiadmin.ru/wpai-cloud','Central issuer conflicts with native OAuth');
 check(WPAICloudGateway\Surface::resourceMetadata()['resource']==='https://wpaiadmin.ru/mcp','Wrong public audience');
 check(WPAICloudGateway\Surface::routeKind('/mcp')==='mcp' && str_contains(WPAICloudGateway\Surface::challenge(),'oauth-protected-resource/mcp'),'Alias/discovery challenge missing');
-$admin=false;check(!WPAICloudGateway\Settings::eligible('42'),'Unapproved subscriber access');
-update_option('wpai_gateway_beta_users',[42],false);check(WPAICloudGateway\Settings::eligible('42'),'Approved beta user blocked');
-check(WordPress::provisioningPermission()===true,'Beta user provisioning blocked');
-update_option('wpai_gateway_beta_users',[],false);check(!WPAICloudGateway\Settings::eligible('42'),'Removed beta user still eligible');$admin=true;
+$admin=false;check(WPAICloudGateway\Settings::eligible('42'),'Valid migrated server entitlement must remain eligible for a subscriber');
+update_option('wpai_gateway_beta_users',[43],false);check(!WPAICloudGateway\Settings::eligible('43'),'Legacy beta whitelist must not grant access without a server entitlement');
+check(WordPress::provisioningPermission()===true,'Registered subscriber with a valid server entitlement must retain provisioning access');
+update_option('wpai_gateway_beta_users',[],false);check(!WPAICloudGateway\Settings::eligible('43'),'Removing beta metadata must not change missing-entitlement eligibility');$admin=true;
 $endpointRequests=[];$loopbackBad=false;
 function wp_remote_post($url,$args) {
     global $endpointRequests,$loopbackBad;
