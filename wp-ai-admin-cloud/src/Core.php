@@ -219,11 +219,7 @@ final class Core {
         if (!$manifest || ($manifest['plugin_name']??'')!=='WP AI Admin' || ($manifest['release']['production_defaults']['direct_live_writes']??null)!==false) throw new Fault('site_manifest_incompatible',422);
         $pluginSite=Security::identifier($manifest['site_id']); $installation=Security::identifier($manifest['installation_id']);
         return $this->store->transaction(function() use ($owner,$home,$token,$pluginSite,$installation,$now,$statusHash) {
-            // Lock the account while reading its plan limit so concurrent site
-            // additions and concurrent plan changes cannot bypass the ceiling.
-            $account=$this->account($owner,true,$now);
-            $siteLimit=QuotaPolicy::siteLimit($this->policy,$account);
-            $limitError=$siteLimit<self::MAX_SITES?'plan_site_limit_reached':'pilot_site_count_limit';
+            $this->account($owner,true,$now);
             $hash=hash('sha256',$home); $existing=$this->store->row('SELECT * FROM '.$this->store->table('sites').' WHERE url_hash=?',[$hash]);
             if($existing) {
                 // A URL can never be claimed by another account, even if its old row is revoked.
@@ -234,7 +230,7 @@ final class Core {
                 // reconnects), so valid grants are not needlessly invalidated.
                 if($existing['status']!=='active') {
                     $activeCount=(int)$this->store->row('SELECT COUNT(*) AS n FROM '.$this->store->table('sites').' WHERE owner=? AND status=?',[$owner,'active'])['n'];
-                    if($activeCount>=$siteLimit)throw new Fault($limitError,409);
+                    if($activeCount>=self::MAX_SITES)throw new Fault('pilot_site_count_limit',409);
                 }
                 $id=$existing['status']==='active'?$existing['id']:'reg_'.bin2hex(random_bytes(16));
                 $effectiveStatusHash=$statusHash;
@@ -248,7 +244,7 @@ final class Core {
             }
             // Disconnected registrations remain in the audit history but do not
             // consume the account's active-site capacity.
-            if ((int)$this->store->row('SELECT COUNT(*) AS n FROM '.$this->store->table('sites').' WHERE owner=? AND status=?',[$owner,'active'])['n']>=$siteLimit) throw new Fault($limitError,409);
+            if ((int)$this->store->row('SELECT COUNT(*) AS n FROM '.$this->store->table('sites').' WHERE owner=? AND status=?',[$owner,'active'])['n']>=self::MAX_SITES) throw new Fault('pilot_site_count_limit',409);
             $id='reg_'.bin2hex(random_bytes(16));
             try {
                 $this->store->execute('INSERT INTO '.$this->store->table('sites').' (id,owner,home,url_hash,plugin_site_id,installation_id,token_sealed,status,created_at) VALUES (?,?,?,?,?,?,?,?,?)',[$id,$owner,$home,$hash,$pluginSite,$installation,$this->sealSiteCredential($token,$owner,$id,$statusHash),'active',$now]);
