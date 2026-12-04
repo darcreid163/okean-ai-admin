@@ -8,6 +8,7 @@ require __DIR__.'/bootstrap.php';
 
 use WPAICloudGateway\Core;
 use WPAICloudGateway\Fault;
+use WPAICloudGateway\Licenses;
 use WPAICloudGateway\QuotaPolicy;
 use WPAICloudGateway\Signer;
 use WPAICloudGateway\Store;
