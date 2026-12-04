@@ -70,8 +70,11 @@ try {
     siteLimitCheck($over['site_limit']===1&&$over['active_sites']===5&&$over['sites_over_limit']===true,'Downgrade did not report retained over-limit sites');
     siteLimitRejects(fn()=>$core->connect($owner,'https://downgrade-overflow.example.com','fixture-downgrade-overflow-token',$now+13),'site_plan_limit_reached');
     $core->disconnect($owner,$paid[0]['id'],$now+14);
-    $afterDisconnect=$core->connect($owner,'https://downgrade-replacement.example.com','fixture-downgrade-replacement-token',$now+15);
-    siteLimitCheck($afterDisconnect['status']==='active'&&count($core->sites($owner))===5,'Disconnect did not make room after downgrade');
+    siteLimitRejects(fn()=>$core->connect($owner,'https://downgrade-still-over.example.com','fixture-downgrade-still-over-token',$now+15),'site_plan_limit_reached');
+    foreach(array_slice($paid,1) as $index=>$site) $core->disconnect($owner,$site['id'],$now+16+$index);
+    $core->disconnect($owner,$first['id'],$now+20);
+    $afterDisconnect=$core->connect($owner,'https://downgrade-replacement.example.com','fixture-downgrade-replacement-token',$now+21);
+    siteLimitCheck($afterDisconnect['status']==='active'&&count($core->sites($owner))===1,'New connection was not admitted after account returned under the downgraded limit');
 
     // Revoked paid entitlement resolves to FREE site capacity without deleting
     // already connected sites or silently restoring a paid allowance.
