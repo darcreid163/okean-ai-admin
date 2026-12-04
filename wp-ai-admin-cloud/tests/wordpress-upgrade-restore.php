@@ -222,8 +222,12 @@ if($phase==='seed') {
         $v3=$wpdb->get_results("SELECT p.slug,v.version_key,v.scheme,v.quota_status,v.monthly_actions FROM ".$wpdb->prefix."wpai_plans p INNER JOIN ".$wpdb->prefix."wpai_plan_versions v ON v.plan_id=p.id WHERE v.scheme='tariffs_v3' ORDER BY p.slug",ARRAY_A);
         $actual=[];foreach($v3 as $row)$actual[$row['slug']]=$row;
         $expectedV3=['free'=>50,'daily'=>500,'pro'=>2000,'business'=>5000,'businesspro'=>10000];
-        cloudUpgradeAssert(array_keys($actual)===array_keys($expectedV3),'Tariff-v3 seed does not contain exactly five canonical plan rows');
+        $actualSlugs=array_keys($actual);$expectedSlugs=array_keys($expectedV3);sort($actualSlugs,SORT_STRING);sort($expectedSlugs,SORT_STRING);
+        cloudUpgradeAssert($actualSlugs===$expectedSlugs,'Tariff-v3 seed does not contain exactly five canonical plan rows');
         foreach($expectedV3 as $slug=>$quota) cloudUpgradeAssert(($actual[$slug]['version_key']??'')===strtoupper($slug).'_V5' && ($actual[$slug]['quota_status']??'')==='approved' && (int)($actual[$slug]['monthly_actions']??-1)===$quota,'Tariff-v3 seed mismatch for '.$slug);
+        $legacyMeta=$wpdb->get_results("SELECT version_key,scheme,quota_status FROM ".$wpdb->prefix."wpai_plan_versions WHERE version_key IN ('FREE_V1','PRO_V1','POWER_V1','AGENCY_V1','SCALE_V1') ORDER BY version_key",ARRAY_A);
+        cloudUpgradeAssert(count($legacyMeta)===5,'Legacy plan-version metadata rows were removed');
+        foreach($legacyMeta as $row) cloudUpgradeAssert(($row['scheme']??'')==='legacy_monthly_v1' && ($row['quota_status']??'')==='approved','Legacy plan-version defaults were not preserved for '.$row['version_key']);
         cloudUpgradeCloudRestContract();
     }
     $retained=['balances','sites','tokens','requests','batch_steps','oauth_clients','oauth_codes','oauth_grants','oauth_refresh','oauth_access'];
