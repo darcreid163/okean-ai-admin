@@ -38,6 +38,7 @@ foreach ($expected as $slug) {
     $assert(($data['plans'][$slug] ?? null) === $limits[$slug], "wrong daily quota for {$slug}");
     $assert(($data['names'][$slug] ?? null) === $names[$slug], "wrong display name for {$slug}");
     $assert(($data['periods'][$slug] ?? null) === 'calendar_day_utc', "wrong top-level period for {$slug}");
+    $assert(($data['site_limits'][$slug] ?? null) === $sites[$slug], "wrong account paired-site limit for {$slug}");
     $assert(($scheme['plans'][$slug] ?? null) === $limits[$slug], "wrong scheme quota for {$slug}");
     $assert(($scheme['names'][$slug] ?? null) === $names[$slug], "wrong scheme display name for {$slug}");
     $assert(($scheme['periods'][$slug] ?? null) === 'calendar_day_utc', "wrong scheme period for {$slug}");
