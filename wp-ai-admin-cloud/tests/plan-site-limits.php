@@ -21,7 +21,7 @@ $now=1790942400;
 foreach($expected as $plan=>$limit) {
     $owner='site-limit-'.$plan;
     $core->ensureAccount($owner);
-    if ($plan!=='free') $core->issueLicense('site-limit-admin',$owner,$plan,$now,QuotaPolicy::TARGET);
+    if ($plan!=='free') $core->setPlan('site-limit-admin',$owner,$plan,$now,QuotaPolicy::TARGET);
     siteLimitCheck(QuotaPolicy::siteLimit(json_decode(file_get_contents(dirname(__DIR__).'/config/plans.json'),true),['plan'=>$plan])===$limit,'Catalogue site limit mismatch for '.$plan);
     for($i=0;$i<$limit;$i++) {
         $now+=3600; // keep the per-owner proof throttle out of this boundary test
