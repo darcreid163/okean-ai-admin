@@ -70,6 +70,8 @@ foreach (array('free:lifetime', 'daily:month', 'daily:year', 'pro:month', 'pro:y
     $assert(isset($seen[$key]), "missing current checkout mapping {$key}");
 }
 $assert(($data['automatic_money_debits'] ?? true) === false, 'automatic money debits must remain disabled');
+$paymentsSource = (string) file_get_contents(dirname(__DIR__) . '/wp-ai-admin-cloud/src/WooCommercePayments.php');
+$assert(!str_contains($paymentsSource, "'activation_limit'=>(int)($offer['sites']??1)"), 'checkout site allowance must not be copied into per-key activation_limit');
 
 // Native verifies the server signature and contract shape; it must not ship
 // its own plan catalogue, plan-to-limit mapping or standalone Free fallback.
