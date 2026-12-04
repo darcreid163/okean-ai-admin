@@ -57,7 +57,7 @@ foreach ($products as $product) {
     $key = $slug . ':' . $period;
     $assert(!isset($seen[$key]), "duplicate checkout product mapping {$key}");
     $seen[$key] = true;
-    $assert(($product['sites'] ?? null) === $sites[$slug], "wrong site activation limit for {$key}");
+    $assert(($product['sites'] ?? null) === $sites[$slug], "wrong paired-site limit for {$key}");
     if ($period === 'lifetime') {
         $assert($slug === 'free' && ($product['price_rub'] ?? null) === 0, 'only Free may be lifetime/free');
     } elseif ($period === 'month') {
