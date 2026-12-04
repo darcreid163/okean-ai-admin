@@ -133,6 +133,25 @@ final class QuotaPolicy {
         return array_key_exists($plan,(array)($policy['schemes'][$scheme]['plans']??[]));
     }
     /**
+     * Maximum active sites for the effective tariff. The commercial product
+     * catalogue is the single source of truth; monthly/yearly variants of one
+     * plan must agree. Never silently fall back to the platform-wide ceiling.
+     */
+    public static function siteLimit(array $policy,array $account): int {
+        $plan=(string)($account['plan']??'');
+        if ($plan==='') throw new Fault('site_limit_unavailable',503);
+        $offers=(array)($policy['commerce']['products']??[]);
+        $limits=[];
+        foreach ($offers as $offer) {
+            if (!is_array($offer) || (string)($offer['plan']??'')!==$plan) continue;
+            $limit=$offer['sites']??null;
+            if (!is_int($limit) || $limit<1 || $limit>50) throw new Fault('site_limit_unavailable',503);
+            $limits[$limit]=true;
+        }
+        if (count($limits)!==1) throw new Fault('site_limit_unavailable',503);
+        return (int)array_key_first($limits);
+    }
+    /**
      * Owner decision 16.11.2026: every tariff is counted per UTC day and the
      * retired monthly plans are no longer offered. This map transfers a stored
      * retired plan slug to the closest final daily plan without lowering the
