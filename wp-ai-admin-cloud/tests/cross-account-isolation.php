@@ -28,12 +28,9 @@ $core=fixtureCore($store,$transport);
 $gateway=new \WPAICloudGateway\Gateway($core);
 
 foreach (['alpha','beta','gamma'] as $owner) $core->ensureAccount($owner);
-/* The platform-ceiling fixture uses the highest paid tier; FREE is capped at one site. */
-$core->setPlan('lic-admin','gamma','businesspro',$now,\WPAICloudGateway\QuotaPolicy::TARGET);
 
 /* ------------------------------------------------------- 1. site ownership --- */
 
-$core->setPlan('lic-admin','alpha','business',$now);
 $a1=$core->connect('alpha','https://alpha-one.example.com','fixture-site-admin-token-11111111',$now);
 $a2=$core->connect('alpha','https://alpha-two.example.com','fixture-site-admin-token-22222222',$now);
 $b1=$core->connect('beta','https://beta-one.example.com','fixture-site-admin-token-33333333',$now);
