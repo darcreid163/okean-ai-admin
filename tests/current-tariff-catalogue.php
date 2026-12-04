@@ -38,6 +38,7 @@ foreach ($expected as $slug) {
     $assert(($data['plans'][$slug] ?? null) === $limits[$slug], "wrong daily quota for {$slug}");
     $assert(($data['names'][$slug] ?? null) === $names[$slug], "wrong display name for {$slug}");
     $assert(($data['periods'][$slug] ?? null) === 'calendar_day_utc', "wrong top-level period for {$slug}");
+    $assert(($data['site_limits'][$slug] ?? null) === $sites[$slug], "wrong account paired-site limit for {$slug}");
     $assert(($scheme['plans'][$slug] ?? null) === $limits[$slug], "wrong scheme quota for {$slug}");
     $assert(($scheme['names'][$slug] ?? null) === $names[$slug], "wrong scheme display name for {$slug}");
     $assert(($scheme['periods'][$slug] ?? null) === 'calendar_day_utc', "wrong scheme period for {$slug}");
@@ -56,7 +57,7 @@ foreach ($products as $product) {
     $key = $slug . ':' . $period;
     $assert(!isset($seen[$key]), "duplicate checkout product mapping {$key}");
     $seen[$key] = true;
-    $assert(($product['sites'] ?? null) === $sites[$slug], "wrong site activation limit for {$key}");
+    $assert(($product['sites'] ?? null) === $sites[$slug], "wrong paired-site limit for {$key}");
     if ($period === 'lifetime') {
         $assert($slug === 'free' && ($product['price_rub'] ?? null) === 0, 'only Free may be lifetime/free');
     } elseif ($period === 'month') {
@@ -69,6 +70,8 @@ foreach (array('free:lifetime', 'daily:month', 'daily:year', 'pro:month', 'pro:y
     $assert(isset($seen[$key]), "missing current checkout mapping {$key}");
 }
 $assert(($data['automatic_money_debits'] ?? true) === false, 'automatic money debits must remain disabled');
+$paymentsSource = (string) file_get_contents(dirname(__DIR__) . '/wp-ai-admin-cloud/src/WooCommercePayments.php');
+$assert(strpos($paymentsSource, '$offer[\'sites\']') !== false && strpos($paymentsSource, "'activation_limit'=>") !== false, 'purchased site allowance must also cap per-key activations independently');
 
 // Native verifies the server signature and contract shape; it must not ship
 // its own plan catalogue, plan-to-limit mapping or standalone Free fallback.

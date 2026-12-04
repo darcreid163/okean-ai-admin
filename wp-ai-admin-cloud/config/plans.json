@@ -9,6 +9,13 @@
     "business": 5000,
     "businesspro": 10000
   },
+  "site_limits": {
+    "free": 1,
+    "daily": 1,
+    "pro": 1,
+    "business": 5,
+    "businesspro": 50
+  },
   "names": {
     "free": "Free",
     "daily": "Daily",

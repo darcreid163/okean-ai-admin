@@ -50,6 +50,8 @@ $txPrefix=null;
 $legacyStore=null;
 try {
     $policy=json_decode(file_get_contents(dirname(__DIR__).'/config/plans.json'),true,32,JSON_THROW_ON_ERROR);
+    // This suite tests licence activation slots, not paired-site capacity.
+    $policy['site_limits']=array_fill_keys(['free','daily','pro','business','businesspro'],50);
     // Exercise fail-closed activation behavior with an explicitly pending test
     // policy; the shipped target catalogue now approves every paid tariff.
     $policy['schemes'][QuotaPolicy::TARGET]['plans']['pro']=null;

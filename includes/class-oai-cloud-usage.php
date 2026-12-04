@@ -77,6 +77,16 @@ class OAI_Cloud_Usage {
   if(!is_string($claims['plan']??null)||!preg_match('/^[a-z0-9_]{1,32}$/D',$claims['plan']))return $bad('claims');
   if(array_key_exists('plan_label',$claims)
    &&(!is_string($claims['plan_label'])||$claims['plan_label']===''||strlen($claims['plan_label'])>40||preg_match('/^[\p{L}\p{N}+ ._-]+$/u',$claims['plan_label'])!==1))return $bad('claims');
+  // Paired-site capacity is optional for older Gateways, but all three
+  // server-signed fields are required together when the new contract is used.
+  $site_keys=array('site_limit','active_sites','sites_over_limit');
+  $site_present=0;foreach($site_keys as $key)if(array_key_exists($key,$claims))$site_present++;
+  if($site_present>0){
+   if($site_present!==count($site_keys))return $bad('site_limit');
+   if(!is_int($claims['site_limit'])||$claims['site_limit']<1||$claims['site_limit']>50)return $bad('site_limit');
+   if(!is_int($claims['active_sites'])||$claims['active_sites']<0||$claims['active_sites']>50)return $bad('site_limit');
+   if(!is_bool($claims['sites_over_limit'])||$claims['sites_over_limit']!==($claims['active_sites']>$claims['site_limit']))return $bad('site_limit');
+  }
   // Licence claims are optional for backward compatibility with an older
   // Gateway, but all-or-nothing and strictly typed when present. They are
   // display evidence only; plan/quota authority stays with the signed terms.
@@ -146,6 +156,9 @@ class OAI_Cloud_Usage {
    'license_activations'=>isset($claims['license_activations'])?(int)$claims['license_activations']:null,
    'license_issued_at'=>isset($claims['license_issued_at'])?(int)$claims['license_issued_at']:null,
    'license_expires_at'=>isset($claims['license_expires_at'])?(int)$claims['license_expires_at']:null,
+   'site_limit'=>isset($claims['site_limit'])?(int)$claims['site_limit']:null,
+   'active_sites'=>isset($claims['active_sites'])?(int)$claims['active_sites']:null,
+   'sites_over_limit'=>isset($claims['sites_over_limit'])?(bool)$claims['sites_over_limit']:null,
   );
  }
 

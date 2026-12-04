@@ -49,7 +49,10 @@ class BrowserTransport implements Transport,PairingTransport {
  }
 }
 $db=tempnam(sys_get_temp_dir(),'pairing-');$store=new Store(new PDO('sqlite:'.$db),'pair_fixture_');$store->migrate();$vault=new Vault(str_repeat('p',32));$transport=new BrowserTransport();$keys=sodium_crypto_sign_keypair();
-$core=new Core($store,$vault,$transport,json_decode(file_get_contents(dirname(__DIR__).'/wp-ai-admin-cloud/config/plans.json'),true),new Signer(sodium_crypto_sign_secretkey($keys)));
+$policy=json_decode(file_get_contents(dirname(__DIR__).'/wp-ai-admin-cloud/config/plans.json'),true);
+// This browser protocol fixture pairs two sites to test consent/replay/tenant behavior, not plan capacity.
+$policy['site_limits']=array_fill_keys(['free','daily','pro','business','businesspro'],50);
+$core=new Core($store,$vault,$transport,$policy,new Signer(sodium_crypto_sign_secretkey($keys)));
 $pairing=new Pairing($core,$vault,$transport);$now=time();
 $preflight=$pairing->checkSite('42','https://okean.market',$now);
 check($preflight['site_url']==='https://okean.market'&&$preflight['pairing_available']===true,'Preflight failed');

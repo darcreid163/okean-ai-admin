@@ -309,6 +309,8 @@ final class WooCommercePayments {
 
             $license=Licenses::issue($store,$policy,self::OPERATOR,$owner,(string)$offer['plan'],'tariffs_v3',$now,[
                 'starts_at'=>$now,'expires_at'=>$expiresAt,'source'=>Licenses::SOURCE_AUTOMATIC,
+                // The purchased key may activate on this many sites. Core::connect()
+                // independently enforces the account-level paired-site allowance.
                 'activation_limit'=>(int)($offer['sites']??1),
                 'comment'=>'WooCommerce order #'.$order->get_id().' / Robokassa'
             ]);
