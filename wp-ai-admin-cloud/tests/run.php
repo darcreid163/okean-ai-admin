@@ -14,7 +14,7 @@ $database=sys_get_temp_dir().'/wpai-cloud-'.bin2hex(random_bytes(8)).'.sqlite';
 $store=fixtureStore($database); $store->migrate();
 if (getenv('TEST_MYSQL_DSN')) foreach(['audit','requests','tokens','sites','balances','accounts','rate'] as $name) $store->execute('DELETE FROM '.$store->table($name));
 $transport=new FakeTransport(); $core=fixtureCore($store,$transport);
-$core->ensureAccount('1'); $core->ensureAccount('2'); $core->setPlan('operator','1','business',$now);
+$core->ensureAccount('1'); $core->ensureAccount('2');
 $site=$core->connect('1','https://site-a.example.com','fixture-site-admin-token-aaaaaaaa',$now);
 $site2=$core->connect('1','https://site-b.example.com','fixture-site-admin-token-bbbbbbbb',$now);
 $other=$core->connect('2','https://other.example.com','fixture-site-admin-token-cccccccc',$now);
@@ -156,7 +156,7 @@ check($store->row('SELECT token_sealed FROM '.$store->table('sites').' WHERE id=
 
 // The site cap applies to active registrations only. Historical disconnected
 // rows remain auditable, while a released slot can be reused immediately.
-$core->ensureAccount('capacity'); $core->setPlan('operator','capacity','businesspro',$now);
+$core->ensureAccount('capacity');
 $capacitySites=[];$capacityNow=$now;
 for($i=0;$i<Core::MAX_SITES;$i++) {
     $capacitySites[]=$core->connect('capacity','https://capacity-'.$i.'.example.com','fixture-site-admin-token-capacity-'.$i,$capacityNow);
