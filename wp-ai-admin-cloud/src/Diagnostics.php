@@ -93,7 +93,7 @@ final class Diagnostics {
             actor_id varchar(20) NOT NULL DEFAULT '0',
             duration_ms int unsigned NOT NULL DEFAULT 0,
             created_at datetime NOT NULL,
-            PRIMARY KEY  (id),
+            PRIMARY KEY (id),
             KEY incident_id (incident_id),
             KEY correlation_id (correlation_id),
             KEY level_created (level,created_at),
