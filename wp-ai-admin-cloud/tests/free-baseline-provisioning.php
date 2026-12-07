@@ -58,6 +58,12 @@ namespace {
     $wpdb->row = ['account_plan'=>'pro','account_scheme'=>'tariffs_v3'];
     $auditEvidence = hash('sha256','42|tariffs_v3|pro');
     $check(\WPAICloudGateway\Settings::eligible('42'), 'Owner-approved migration evidence bound to the exact plan must preserve a legacy entitlement');
+    // Migration evidence is a fallback only for accounts with no linked licence.
+    // It must never bypass the authoritative status/expiry check of a linked key.
+    $auditEvidence = hash('sha256','42|tariffs_v3|pro');
+    $wpdb->row = ['account_plan'=>'pro','account_scheme'=>'tariffs_v3','account_license_id'=>'lic_linked','plan'=>'pro','status'=>'revoked','starts_at'=>$now-60,'expires_at'=>null];
+    $check(!\WPAICloudGateway\Settings::eligible('42'), 'Migration evidence must not bypass a linked revoked licence');
+    $wpdb->row = ['account_plan'=>'pro','account_scheme'=>'tariffs_v3'];
     $auditEvidence = hash('sha256','42|legacy_monthly_v1|tariffs_v3');
     $check(!\WPAICloudGateway\Settings::eligible('42'), 'A generic old quota-cutover receipt must not grant an unbound paid plan');
     $auditEvidence = hash('sha256','42|tariffs_v3|pro');
