@@ -66,7 +66,7 @@ function cloudUpgradeRows(Store $store,array $only=[]): array {
 }
 function cloudUpgradeOptions(): array {
     global $wpdb;
-    return $wpdb->get_results("SELECT option_name,option_value,autoload FROM $wpdb->options WHERE option_name IN ('wpai_gateway_enabled','wpai_gateway_wrapped_keys_v1','wpai_gateway_db_version','wpai_gateway_batch_object_v1','wpai_gateway_quota_cutover_v1','wpai_cloud_upgrade_sentinel') ORDER BY option_name",ARRAY_A);
+    return $wpdb->get_results("SELECT option_name,option_value,autoload FROM $wpdb->options WHERE option_name IN ('wpai_gateway_enabled','wpai_gateway_manual_state_v1','wpai_gateway_wrapped_keys_v1','wpai_gateway_db_version','wpai_gateway_batch_object_v1','wpai_gateway_quota_cutover_v1','wpai_cloud_upgrade_sentinel') ORDER BY option_name",ARRAY_A);
 }
 // Real WP REST callbacks and database, with explicit fixture TLS context. This
 // does not stand in for external HTTPS, browser consent or ChatGPT acceptance.
