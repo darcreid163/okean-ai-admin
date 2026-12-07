@@ -148,7 +148,7 @@ final class Settings {
     public static function catalogPolicy(): array {
         try { $policy=json_decode((string)file_get_contents(dirname(__DIR__).'/config/plans.json'),true,16,JSON_THROW_ON_ERROR); }
         catch (\Throwable $e) { throw new Fault('invalid_quota_policy',503); }
-        if (!is_array($policy) || ($policy['period']??'')!=='per_plan_utc') throw new Fault('invalid_quota_policy',503);
+        if (!is_array($policy) || ($policy['period']??'')!=='per_plan_moscow') throw new Fault('invalid_quota_policy',503);
         QuotaPolicy::validate($policy);
         return $policy;
     }
