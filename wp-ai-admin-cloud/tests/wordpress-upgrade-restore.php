@@ -285,9 +285,12 @@ cloudUpgradeAssert(hash_equals($state['keys_sha256'],hash('sha256',$keys['vault'
 $repeatOptions=cloudUpgradeOptions();
 $expectedRepeatOptions=$state['options'];
 if(WPAI_CLOUD_VERSION!=='0.3.11') {
-    $withoutCutover=static fn($option)=>($option['option_name']??'')!=='wpai_gateway_quota_cutover_v1';
-    $repeatOptions=array_values(array_filter($repeatOptions,$withoutCutover));
-    $expectedRepeatOptions=array_values(array_filter($expectedRepeatOptions,$withoutCutover));
+    // These are additive candidate bootstrap markers, not key rotation or
+    // mutation of the historical key-bearing options.
+    $candidateMarkers=['wpai_gateway_quota_cutover_v1','wpai_gateway_manual_state_v1'];
+    $withoutCandidateMarkers=static fn($option)=>!in_array((string)($option['option_name']??''),$candidateMarkers,true);
+    $repeatOptions=array_values(array_filter($repeatOptions,$withoutCandidateMarkers));
+    $expectedRepeatOptions=array_values(array_filter($expectedRepeatOptions,$withoutCandidateMarkers));
 }
 if (!cloudUpgradeSame($repeatOptions,$expectedRepeatOptions)) {
     $expectedByName=[];$actualByName=[];
