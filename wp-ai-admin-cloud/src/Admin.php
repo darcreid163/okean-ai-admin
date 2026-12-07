@@ -185,7 +185,7 @@ final class Admin {
             }
         }
         echo '<hr><h2>Cloud Gateway — рабочий режим</h2><p>Состояние: <strong>'.(WordPress::configured()?'ВКЛЮЧЁН':'НЕ РАБОТАЕТ / ТРЕБУЕТ НАСТРОЙКИ').'</strong> · MCP: <code>'.esc_html(Settings::endpoint()).'</code></p>';
-        echo '<p>Каждый зарегистрированный пользователь WordPress сразу получает серверную лицензию FREE и полный доступ к Gateway без бета-допуска: 50 действий в сутки UTC, без оплаты и ручного подтверждения. Платные тарифы активируются только после подтверждённой оплаты Robokassa либо ручной выдачи лицензии администратором Cloud Core. Дневные квоты: Daily — 500, Pro — 2 000, PRO+ — 5 000, PRO++ — 10 000 действий в сутки UTC. Native-плагин не может самостоятельно менять тариф, лицензию или квоту. Исторические аккаунты legacy_monthly_v1 сохраняют прежние месячные условия до отдельно авторизованного перевода. Cloud Core — единственный источник плана, лицензии и квоты. Ручной сброс дневной квоты доступен только администратору на стороне сервера; публичного REST/MCP-инструмента для сброса нет.</p>';
+        echo '<p>Каждый зарегистрированный пользователь WordPress сразу получает серверную лицензию FREE и полный доступ к Gateway без бета-допуска: 50 действий в сутки по московскому времени, без оплаты и ручного подтверждения. Платные тарифы активируются только после подтверждённой оплаты Robokassa либо ручной выдачи лицензии администратором Cloud Core. Дневные квоты: Daily — 500, Pro — 2 000, PRO+ — 5 000, PRO++ — 10 000 действий в сутки по московскому времени. Native-плагин не может самостоятельно менять тариф, лицензию или квоту. Исторические аккаунты legacy_monthly_v1 сохраняют прежние месячные условия до отдельно авторизованного перевода. Cloud Core — единственный источник плана, лицензии и квоты. Ручной сброс дневной квоты доступен только администратору на стороне сервера; публичного REST/MCP-инструмента для сброса нет.</p>';
         if ($output!==null) {
             if(isset($output['credential'],$output['upstream'])) self::diagnosticPanel($output);
             else echo '<pre style="white-space:pre-wrap">'.esc_html(wp_json_encode($output,JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES)).'</pre>';
@@ -209,7 +209,7 @@ final class Admin {
         try {
             $core=WordPress::operatorCore(); $owner=WordPress::operatorOwner(); $sites=$core->sites($owner);
             echo '<p>Лимит: <code>'.esc_html(wp_json_encode($core->usage($owner,time()))).'</code></p>';
-            echo '<h3>Ручной сброс дневной квоты</h3><p>Только администратор Cloud Core. Сбрасывает использованные действия выбранного аккаунта за текущие сутки UTC. Незавершённые резервы сохраняются; тариф, лицензия и месячные исторические балансы не меняются.</p>';
+            echo '<h3>Ручной сброс дневной квоты</h3><p>Только администратор Cloud Core. Сбрасывает использованные действия выбранного аккаунта за текущие сутки по Москве. Незавершённые резервы сохраняются; тариф, лицензия и месячные исторические балансы не меняются.</p>';
             self::form('quota_reset','Сбросить дневную квоту пользователя','<p><label>ID аккаунта пользователя<br><input name="quota_owner" maxlength="64" required autocomplete="off" size="32"></label></p><p><label>Подтверждение (введите RESET DAILY)<br><input name="quota_confirm" required autocomplete="off" pattern="RESET DAILY" size="24"></label></p>');
             $providerSites=get_user_meta((int)$owner,'wpai_cloud_provider_sites',true);if(!is_array($providerSites))$providerSites=[];
             if($sites){
@@ -238,7 +238,7 @@ final class Admin {
             if($licenseRows){
                 echo '<table class="widefat striped" style="max-width:1100px"><thead><tr><th>ID</th><th>Аккаунт</th><th>Префикс</th><th>План</th><th>Схема</th><th>Статус</th><th>Активации</th><th>Действует до</th></tr></thead><tbody>';
                 foreach($licenseRows as $row){
-                    echo '<tr><td><code>'.esc_html($row['id']).'</code></td><td>'.esc_html($row['owner']===null?'— (не привязана)':$row['owner']).'</td><td><code>'.esc_html($row['key_prefix']).'…</code></td><td>'.esc_html($row['plan']).'</td><td>'.esc_html($row['quota_scheme']).'</td><td>'.esc_html($row['status']).'</td><td>'.(int)$row['activations'].'/'.(int)$row['activation_limit'].'</td><td>'.esc_html($row['expires_at']===null?'—':gmdate('Y-m-d H:i',$row['expires_at']).' UTC').'</td></tr>';
+                    echo '<tr><td><code>'.esc_html($row['id']).'</code></td><td>'.esc_html($row['owner']===null?'— (не привязана)':$row['owner']).'</td><td><code>'.esc_html($row['key_prefix']).'…</code></td><td>'.esc_html($row['plan']).'</td><td>'.esc_html($row['quota_scheme']).'</td><td>'.esc_html($row['status']).'</td><td>'.(int)$row['activations'].'/'.(int)$row['activation_limit'].'</td><td>'.esc_html($row['expires_at']===null?'—':Time::format((int)$row['expires_at'],'Y-m-d H:i').' МСК').'</td></tr>';
                 }
                 echo '</tbody></table><p>Показаны последние 50 лицензий, включая несвязанные. ID нужен для reissue, приостановки, возобновления и отзыва.</p>';
             } else echo '<p>Лицензий пока нет.</p>';
@@ -304,7 +304,7 @@ final class Admin {
                         $valid=$pending
                             ? (($data['limit']??null)===null && ($data['remaining']??null)===null && isset($data['used'],$data['reserved']))
                             : isset($data['limit'],$data['used'],$data['reserved'],$data['remaining']);
-                        if (!$valid || ($data['timezone']??'')!=='UTC') throw new Fault('gateway_usage_failed',502);
+                        if (!$valid || ($data['timezone']??'')!==Time::ZONE) throw new Fault('gateway_usage_failed',502);
                     }
                 }
             }
