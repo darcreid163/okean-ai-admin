@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 /** Recovery gate: real additive v3 -> v4 migration on isolated SQLite or MySQL. */
+require dirname(__DIR__).'/src/Time.php';
 require dirname(__DIR__).'/src/Security.php';
 require dirname(__DIR__).'/src/Store.php';
 require dirname(__DIR__).'/src/BatchAccounting.php';
