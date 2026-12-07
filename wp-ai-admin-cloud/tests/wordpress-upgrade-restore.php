@@ -154,12 +154,14 @@ if($phase==='seed') {
     }
     $actualOptions=cloudUpgradeOptions();
     if(WPAI_CLOUD_VERSION!=='0.3.11') {
-        $cutoverOption=null;
+        $cutoverOption=null; $manualState=null;
         foreach($actualOptions as $option) {
             if(($option['option_name']??'')==='wpai_gateway_quota_cutover_v1') $cutoverOption=(string)($option['option_value']??'');
+            if(($option['option_name']??'')==='wpai_gateway_manual_state_v1') $manualState=(string)($option['option_value']??'');
         }
-        $actualOptions=array_values(array_filter($actualOptions,static fn($option)=>($option['option_name']??'')!=='wpai_gateway_quota_cutover_v1'));
+        $actualOptions=array_values(array_filter($actualOptions,static fn($option)=>!in_array(($option['option_name']??''),['wpai_gateway_quota_cutover_v1','wpai_gateway_manual_state_v1'],true)));
         cloudUpgradeAssert($cutoverOption==='1','Daily quota cutover marker was not persisted exactly once');
+        cloudUpgradeAssert($manualState==='enabled','Explicit upgrade bootstrap did not persist the Gateway manual state');
     }
     $expectedOptions=$state['options'];
     if(WPAI_CLOUD_VERSION!=='0.3.11') {
