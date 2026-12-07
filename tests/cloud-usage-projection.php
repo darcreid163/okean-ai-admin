@@ -35,6 +35,8 @@ function usageContext(string $public,string $keyId,string $site,string $account)
 }
 
 $now=strtotime('2026-11-06T12:00:00Z');
+usageAssert(OAI_Cloud_Usage::format_moscow('2026-11-06T00:00:00Z')==='06.11.2026 03:00','Native ISO timestamp was not converted to Moscow time');
+usageAssert(OAI_Cloud_Usage::format_moscow('2026-11-06 00:00:00')==='06.11.2026 03:00','Native SQL timestamp was not treated as UTC before Moscow conversion');
 $keys=sodium_crypto_sign_keypair();
 $secret=sodium_crypto_sign_secretkey($keys);
 $public=usageEncode(sodium_crypto_sign_publickey($keys));
