@@ -82,7 +82,7 @@ final class Admin {
     /** Render a privacy-safe account/licence/quota diagnostic report. */
     private static function accountDiagnosticPanel(array $report): void {
         $labels=[
-            'account_exists'=>'Аккаунт существует','account_enabled'=>'Аккаунт не заблокирован',
+            'server_runtime'=>'Серверные зависимости и таблицы','wordpress_permissions'=>'Права WordPress и доступ к сервису','account_exists'=>'Аккаунт существует','account_enabled'=>'Аккаунт не заблокирован',
             'license_exists'=>'Лицензия найдена / корректен Free','license_active'=>'Лицензия активна',
             'license_matches_account'=>'Тариф аккаунта совпадает с лицензией',
             'quota_policy'=>'Политика квоты доступна','quota_balance'=>'Баланс квоты корректен',
@@ -96,7 +96,7 @@ final class Admin {
             echo '<tr><td>'.esc_html($labels[$key]??(string)$key).'</td><td>'.($passed?'<strong style="color:#16803c">OK</strong>':'<strong style="color:#b32d2e">ПРОБЛЕМА</strong>').'</td><td><code>'.esc_html((string)($check['code']??'unknown')).'</code></td></tr>';
         }
         echo '</tbody></table>';
-        foreach(['account'=>'Аккаунт','license'=>'Лицензия','quota'=>'Квота','site'=>'Подключённый сайт','payments'=>'Платёжные записи'] as $key=>$label) {
+        foreach(['runtime'=>'Состояние сервера','permissions'=>'Права и доступ','account'=>'Аккаунт','license'=>'Лицензия','quota'=>'Квота','site'=>'Подключённый сайт','payments'=>'Платёжные записи'] as $key=>$label) {
             if(!isset($report[$key])) continue;
             echo '<h3>'.esc_html($label).'</h3><pre style="white-space:pre-wrap;max-height:240px;overflow:auto">'.esc_html(wp_json_encode($report[$key],JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES)).'</pre>';
         }
