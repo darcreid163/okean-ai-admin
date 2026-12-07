@@ -15,9 +15,9 @@ $checks=[
     str_contains($diagnostics,'add_submenu_page'),
     str_contains($diagnostics,'function shutdown'),
     str_contains($diagnostics,'fatal_error'),
-    str_contains($diagnostics,"if ($value==='') return ''"),
+    str_contains($diagnostics,'if ($value===\'\') return \'\''),
     str_contains($diagnostics,"defined('WPAI_CLOUD_DIR')"),
-    str_contains($diagnostics,"basename($normalized)==='Diagnostics.php'"),
+    str_contains($diagnostics,'basename($normalized)===\'Diagnostics.php\''),
     !str_contains($diagnostics,'WP_CONTENT_DIR'),
     str_contains($wordpress,'Diagnostics::boot()'),
     str_contains($wordpress,"'gateway_service_unavailable'"),
@@ -29,7 +29,7 @@ $checks=[
     str_contains($admin,"'admin_action_failed'"),
 ];
 foreach($checks as $i=>$ok)if(!$ok)throw new RuntimeException('Cloud diagnostics contract failed at check '.($i+1));
-$token=new \\ReflectionMethod(\\WPAICloudGateway\\Diagnostics::class,'token');
+$token=new \ReflectionMethod(\WPAICloudGateway\Diagnostics::class,'token');
 if($token->invoke(null,'',80)!=='')throw new RuntimeException('Empty optional diagnostic code must remain empty');
 if($token->invoke(null,'PHP_Fatal-1',80)!=='php_fatal-1')throw new RuntimeException('Diagnostic token normalization regressed');
 foreach(['getMessage()','getTraceAsString()','REQUEST_BODY','Authorization: Bearer','DB_PASSWORD'] as $forbidden){
