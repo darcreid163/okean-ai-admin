@@ -5,6 +5,7 @@ $diagnostics=file_get_contents(__DIR__.'/../src/Diagnostics.php');
 $wordpress=file_get_contents(__DIR__.'/../src/WordPress.php');
 $bootstrap=file_get_contents(__DIR__.'/../wp-ai-admin-cloud.php');
 $admin=file_get_contents(__DIR__.'/../src/Admin.php');
+require_once __DIR__.'/../src/Time.php';
 require_once __DIR__.'/../src/Diagnostics.php';
 if(!is_string($diagnostics)||!is_string($wordpress)||!is_string($bootstrap)||!is_string($admin))throw new RuntimeException('Diagnostics source unavailable');
 $checks=[
@@ -29,6 +30,9 @@ $checks=[
     str_contains($admin,"'admin_action_failed'"),
 ];
 foreach($checks as $i=>$ok)if(!$ok)throw new RuntimeException('Cloud diagnostics contract failed at check '.($i+1));
+if(\\WPAICloudGateway\\Time::ZONE!=='Europe/Moscow')throw new RuntimeException('Cloud display timezone is not Moscow');
+if(\\WPAICloudGateway\\Time::format('2026-11-06T00:00:00Z')!=='2026-11-06 03:00:00')throw new RuntimeException('Cloud ISO timestamp was not converted to Moscow time');
+if(\\WPAICloudGateway\\Time::format('2026-10-31 21:00:00')!=='2026-11-01 00:00:00')throw new RuntimeException('Cloud SQL timestamp was not treated as UTC before Moscow conversion');
 $token=new \ReflectionMethod(\WPAICloudGateway\Diagnostics::class,'token');
 if($token->invoke(null,'',80)!=='')throw new RuntimeException('Empty optional diagnostic code must remain empty');
 if($token->invoke(null,'PHP_Fatal-1',80)!=='php_fatal-1')throw new RuntimeException('Diagnostic token normalization regressed');
