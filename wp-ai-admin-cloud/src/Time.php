@@ -21,7 +21,7 @@ final class Time {
                 $date=new \DateTimeImmutable((string)$value,$utc);
             }
             return $date->setTimezone(new \DateTimeZone(self::ZONE))->format($format);
-        } catch (\\Throwable $e) {
+        } catch (\Throwable $e) {
             return '';
         }
     }
