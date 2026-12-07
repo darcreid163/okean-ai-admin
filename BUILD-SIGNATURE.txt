@@ -1,11 +1,11 @@
 WP AI Admin Build Metadata (not a cryptographic signature)
-Version: 2.1.19
-Build ID: 2.1.19-cloud-authority-v3-20261203
+Version: 2.1.20
+Build ID: 2.1.20-moscow-time-20261207
 Release channel: commercial_beta
 Release profile: commercial_beta_candidate
-Purpose: server-authoritative Cloud tariffs and quotas; no Native local tariff fallback; paired Gateway-only billable writes; FREE account provisioning and entitlement enforcement
+Purpose: server-authoritative Cloud tariffs and quotas; Moscow-time quota and paid calendar accounting; Moscow display for Native timestamps; no Native local tariff fallback; paired Gateway-only billable writes; FREE account provisioning and entitlement enforcement
 Expected Cloud catalog: 128 tools (observed on wpaiadmin.ru, 2026-12-03); Native local registry: 44 commands / 36 handlers
-Production Native 2.1.18 self-test baseline: 79 checks (79 PASS / 0 FAIL on 2026-11-19); candidate Native 2.1.19 self-test: 78/78 PASS across all four WordPress smoke profiles on 2026-12-03
+Production Native 2.1.18 self-test baseline: 79 checks (79 PASS / 0 FAIL on 2026-11-19); candidate Native 2.1.20 self-test: pending CI validation of Moscow-time accounting and timestamp rendering
 Security fuzz baseline at 10 iterations: 220 checks (last live result: 220 PASS / 0 FAIL on 2026-11-19; rerun required for this candidate)
 OAuth schema: version 2; self-test expected version is derived from OAI_MCP_OAuth::SCHEMA_VERSION
 Direct live writes: false
