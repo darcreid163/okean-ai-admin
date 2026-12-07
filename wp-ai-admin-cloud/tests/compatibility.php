@@ -50,7 +50,16 @@ class TestWpdb {
         $i=0; return preg_replace_callback('/%[ds]/',function($m)use(&$i,$args){ $arg=$args[$i++]; return $m[0]==='%d'?(string)(int)$arg:$this->pdo->quote((string)$arg); },$sql);
     }
     public function query($sql) { return $this->pdo->exec($sql); }
-    public function get_var($sql) { return $this->pdo->query($sql)->fetchColumn(); }
+    public function get_var($sql) {
+        if ($this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME)==='sqlite'
+            && preg_match('/^SHOW COLUMNS FROM \x60([A-Za-z0-9_]+)\x60 LIKE \\'([A-Za-z0-9_]+)\\'$/',$sql,$m)) {
+            foreach ($this->pdo->query('PRAGMA table_info(\x60'.$m[1].'\x60)')->fetchAll(PDO::FETCH_ASSOC) as $column) {
+                if ($column['name']===$m[2]) return $column['name'];
+            }
+            return false;
+        }
+        return $this->pdo->query($sql)->fetchColumn();
+    }
     public function get_row($sql,$format=ARRAY_A) { return $this->pdo->query($sql)->fetch(PDO::FETCH_ASSOC)?:null; }
     public function get_results($sql,$format=ARRAY_A) { return $this->pdo->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
     public function insert($table,$data) {
