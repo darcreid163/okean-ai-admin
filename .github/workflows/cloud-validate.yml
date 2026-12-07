@@ -1,7 +1,7 @@
 name: Cloud Core 0.3.13-dev validation (restored 0.3.11 baseline)
 on:
   push:
-    branches: [main, 'integration/**', 'release/**']
+    branches: [main, 'integration/**', 'release/**', 'feature/**']
   pull_request:
   workflow_dispatch:
 permissions:
@@ -47,6 +47,7 @@ jobs:
           php tests/free-baseline-provisioning.php
           php tests/safe-incident-diagnostics.php
           php tests/diagnostics-module.php
+          php tests/admin-diagnostics-center.php
           php tests/admin-operator-bootstrap.php
           php tests/woocommerce-hpos-compatibility.php
           php tests/license-reveal-refund-status.php
