@@ -38,7 +38,7 @@ final class Settings {
         $licenses=$wpdb->prefix.'wpai_gateway_licenses';
         $audit=$wpdb->prefix.'wpai_gateway_audit';
         try {
-            $accountSql="SELECT a.plan AS account_plan,a.quota_scheme AS account_scheme
+            $accountSql="SELECT a.plan AS account_plan,a.quota_scheme AS account_scheme,a.license_id AS account_license_id
                 FROM `{$accounts}` a
                 WHERE a.owner=%s AND a.disabled=0
                 LIMIT 1";
@@ -53,7 +53,7 @@ final class Settings {
         // and plan. A generic quota_scheme_retired event is not sufficient proof.
         $accountPlan=(string)($account['account_plan']??'');
         $accountScheme=(string)($account['account_scheme']??'');
-        if ($accountPlan!=='' && $accountScheme!=='') {
+        if (empty($account['account_license_id']) && $accountPlan!=='' && $accountScheme!=='') {
             $migrationKey=hash('sha256',$owner.'|'.$accountScheme.'|'.$accountPlan);
             try {
                 $migrationSql="SELECT request_key FROM `{$audit}`
