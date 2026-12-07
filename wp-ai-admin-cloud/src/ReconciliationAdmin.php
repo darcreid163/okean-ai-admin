@@ -98,7 +98,7 @@ final class ReconciliationAdmin {
         if (isset($report['error'])) {
             echo '<div class="notice notice-error"><p>'.esc_html($report['error']).'</p></div>';
         } else {
-            echo '<p><strong>Режим:</strong> только чтение · <strong>Время МСК:</strong> '.esc_html($report['generated_at']).' UTC</p>';
+            echo '<p><strong>Режим:</strong> только чтение · <strong>Время МСК:</strong> '.esc_html(Time::format($report['generated_at'])).' МСК</p>';
             echo '<ul>';
             echo '<li>Заказов Robokassa просмотрено: '.(int)$report['orders_scanned'].'</li>';
             echo '<li>Оплаченных заказов: '.(int)$report['paid_robokassa_orders'].'</li>';
