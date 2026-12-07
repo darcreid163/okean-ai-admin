@@ -54,7 +54,7 @@ class TestWpdb {
         if ($this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME)==='sqlite'
             && preg_match('/SHOW COLUMNS FROM \x60([A-Za-z0-9_]+)\x60 LIKE/',$sql,$table)
             && preg_match("/LIKE '([A-Za-z0-9_]+)'$/",$sql,$column)) {
-            foreach ($this->pdo->query('PRAGMA table_info(\x60'.$table[1].'\x60)')->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            foreach ($this->pdo->query('PRAGMA table_info("'.$table[1].'")')->fetchAll(PDO::FETCH_ASSOC) as $row) {
                 if ($row['name']===$column[1]) return $row['name'];
             }
             return false;
