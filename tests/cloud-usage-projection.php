@@ -94,12 +94,12 @@ $badLimit=$claims;$badLimit['limit']=0;$badLimit['remaining']=0;
 usageAssert(OAI_Cloud_Usage::verify(usageSigned($badLimit,$secret,$now,$site,$siteId),$context,$now)['reason']==='claims','Zero-limit projection accepted');
 
 // Legacy monthly projections remain readable. For current tariffs_v3, Native
-// validates the signed UTC period and balance shape but does not duplicate the
+// validates the signed Moscow calendar period and balance shape but does not duplicate the
 // server's plan-to-limit or plan-label catalogue.
 $legacy=$claims;
 $legacy['plan']='free';$legacy['limit']=100;$legacy['used']=0;$legacy['reserved']=0;$legacy['remaining']=100;
-$legacy['period']='2026-11';$legacy['period_kind']='calendar_month_utc';$legacy['quota_scheme']='legacy_monthly_v1';$legacy['quota_status']='approved';
-$legacy['period_start_utc']='2026-11-01T00:00:00Z';$legacy['period_end_utc']='2026-12-01T00:00:00Z';
+$legacy['period']='2026-11';$legacy['period_kind']='calendar_month_moscow';$legacy['quota_scheme']='legacy_monthly_v1';$legacy['quota_status']='approved';$legacy['timezone']='Europe/Moscow';
+$legacy['period_start_utc']='2026-10-31T21:00:00Z';$legacy['period_end_utc']='2026-11-30T21:00:00Z';
 usageAssert(OAI_Cloud_Usage::verify(usageSigned($legacy,$secret,$now,$site,$siteId),$context,$now)['valid']===true,'Legacy monthly projection rejected');
 $pending=$legacy;$pending['limit']=null;$pending['remaining']=null;$pending['quota_status']='requires_owner_approval';
 $pendingResult=OAI_Cloud_Usage::verify(usageSigned($pending,$secret,$now,$site,$siteId),$context,$now);
@@ -113,8 +113,8 @@ usageAssert(OAI_Cloud_Usage::verify(usageSigned($unknownStatus,$secret,$now,$sit
 $currentV3=$claims;
 $currentV3['plan']='businesspro';$currentV3['plan_label']='PRO++';$currentV3['limit']=10000;
 $currentV3['used']=125;$currentV3['reserved']=5;$currentV3['remaining']=9870;
-$currentV3['period']='2026-11-06';$currentV3['period_kind']='calendar_day_utc';$currentV3['quota_scheme']='tariffs_v3';$currentV3['quota_status']='approved';
-$currentV3['period_start_utc']='2026-11-06T00:00:00Z';$currentV3['period_end_utc']='2026-11-07T00:00:00Z';
+$currentV3['period']='2026-11-06';$currentV3['period_kind']='calendar_day_moscow';$currentV3['quota_scheme']='tariffs_v3';$currentV3['quota_status']='approved';$currentV3['timezone']='Europe/Moscow';
+$currentV3['period_start_utc']='2026-11-05T21:00:00Z';$currentV3['period_end_utc']='2026-11-06T21:00:00Z';
 $currentResult=OAI_Cloud_Usage::verify(usageSigned($currentV3,$secret,$now,$site,$siteId),$context,$now);
 usageAssert($currentResult['valid']===true,'Current PRO++ tariffs_v3 projection rejected: '.$currentResult['reason']);
 $projectionMethod=new ReflectionMethod(OAI_Cloud_Usage::class,'public_projection');
@@ -122,7 +122,7 @@ $projectionMethod->setAccessible(true);
 usageAssert($projectionMethod->invoke(null,$currentResult['claims'])['plan_label']==='PRO++','Current PRO++ label not canonicalized');
 $wrongV3Limit=$currentV3;$wrongV3Limit['limit']=50;$wrongV3Limit['remaining']=0;
 usageAssert(OAI_Cloud_Usage::verify(usageSigned($wrongV3Limit,$secret,$now,$site,$siteId),$context,$now)['valid']===true,'Native duplicated the Cloud plan-to-limit catalogue');
-$wrongV3Period=$currentV3;$wrongV3Period['period_kind']='calendar_month_utc';$wrongV3Period['period']='2026-11';
+$wrongV3Period=$currentV3;$wrongV3Period['period_kind']='calendar_month_moscow';$wrongV3Period['period']='2026-11';
 usageAssert(OAI_Cloud_Usage::verify(usageSigned($wrongV3Period,$secret,$now,$site,$siteId),$context,$now)['reason']==='tariff_period','Monthly tariffs_v3 projection accepted');
 $wrongV3Label=$currentV3;$wrongV3Label['plan_label']='Free';
 usageAssert(OAI_Cloud_Usage::verify(usageSigned($wrongV3Label,$secret,$now,$site,$siteId),$context,$now)['valid']===true,'Native rejected a signed server-defined plan label');
