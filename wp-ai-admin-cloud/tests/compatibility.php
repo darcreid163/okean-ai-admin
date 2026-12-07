@@ -131,7 +131,7 @@ check(get_option('wpai_gateway_db_version')==='4','Gateway migration not recorde
 check($snapshot()===$before,'Gateway migration modified legacy data');
 WordPress::enable(); check($snapshot()===$before && Settings::keys()===$keys,'Repeated update changed core data or keys');
 check(Settings::policy()['plans']===['free'=>50,'daily'=>500,'pro'=>2000,'business'=>5000,'businesspro'=>10000],'Final five-tier tariff policy differs from the Native table');
-check(Settings::policy()['periods']===['free'=>'calendar_day_utc','daily'=>'calendar_day_utc','pro'=>'calendar_day_utc','business'=>'calendar_day_utc','businesspro'=>'calendar_day_utc'],'All five tariffs must use UTC calendar days');
+check(Settings::policy()['periods']===['free'=>'calendar_day_moscow','daily'=>'calendar_day_moscow','pro'=>'calendar_day_moscow','business'=>'calendar_day_moscow','businesspro'=>'calendar_day_moscow'],'All five tariffs must use Moscow calendar days');
 check(str_starts_with(Settings::policy()['version'],'tariffs-v5-'),'Quota policy version was not bumped to v5');
 check(!array_key_exists('legacy_plans',Settings::policy()),'Retired monthly catalogue must not ship');
 Settings::account('42');check($snapshot()===$before,'Existing account changed by bridge');
@@ -232,7 +232,7 @@ function wp_remote_post($url,$args) {
         'tools/call'=>['content'=>[['type'=>'text','text'=>json_encode(match($message['params']['name']) {
             'cloud_sites_list'=>[['id'=>'reg_'.str_repeat('c',32)]],
             'cloud_site_tools_list'=>[['name'=>'system_manifest']],
-            'cloud_usage'=>['limit'=>50,'used'=>0,'reserved'=>0,'remaining'=>50,'quota_status'=>'approved','timezone'=>'UTC']
+            'cloud_usage'=>['limit'=>50,'used'=>0,'reserved'=>0,'remaining'=>50,'quota_status'=>'approved','timezone'=>'Europe/Moscow']
         })]],'isError'=>false]
     };
     return ['code'=>200,'body'=>json_encode(['jsonrpc'=>'2.0','id'=>$message['id'],'result'=>$result])];
