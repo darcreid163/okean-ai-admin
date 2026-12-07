@@ -37,6 +37,7 @@ $time=file_get_contents($root.'/src/Time.php');
 if(!is_string($time)||!str_contains($time,"public const ZONE = 'Europe/Moscow'")) throw new RuntimeException('Moscow time helper missing from candidate');
 if(!str_contains($plugin,"define('WPAI_CLOUD_VERSION', '0.3.13-dev')")||
    !str_contains($plugin,"* Version: 0.3.13-dev")||
+   !str_contains($plugin,"foreach (['Time','Diagnostics'")||
    !str_contains($plugin,"'Skills','Unsplash','MediaPolicy','Gateway'")||
    !str_contains($gateway,"$"."tool('cloud_skills_list'")||
    !str_contains($gateway,"$"."tool('cloud_skill_load'")||
