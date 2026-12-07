@@ -76,12 +76,37 @@ final class WordPress {
     }
     public static function statusPage(): void { Admin::page(); }
     public static function enable(): void {
-        if (class_exists('WPAICloud\\WordPress',false)) throw new Fault('separate_prototype_must_be_deactivated',503);
+        if (class_exists('WPAICloud\\\\WordPress',false)) throw new Fault('separate_prototype_must_be_deactivated',503);
         foreach (['sodium','curl','pdo_mysql'] as $extension) if (!extension_loaded($extension)) throw new Fault($extension.'_required',503);
         Settings::prepareKeys(); self::migrate(); Settings::policy();
         update_option('wpai_gateway_enabled',true,false);
-        try { self::core(); }
-        catch (\Throwable $e) { update_option('wpai_gateway_enabled',false,false); throw $e; }
+        update_option('wpai_gateway_manual_state_v1','enabled',false);
+        delete_option('wpai_gateway_auto_enable_retry_at');
+        try {
+            self::core();
+            Diagnostics::record('notice','gateway','gateway_enabled','');
+        } catch (\\Throwable $e) {
+            update_option('wpai_gateway_enabled',false,false);
+            throw $e;
+        }
+    }
+    public static function disable(): void {
+        update_option('wpai_gateway_enabled',false,false);
+        update_option('wpai_gateway_manual_state_v1','disabled',false);
+        Diagnostics::record('warning','gateway','gateway_disabled','manual');
+    }
+    private static function autoEnable(): void {
+        if (get_option('wpai_gateway_manual_state_v1','')==='disabled' || Settings::enabled()) return;
+        $retryAt=(int)get_option('wpai_gateway_auto_enable_retry_at',0);
+        if ($retryAt>time()) return;
+        try {
+            self::enable();
+            Diagnostics::record('notice','gateway','gateway_auto_enabled','');
+        } catch (\\Throwable $e) {
+            update_option('wpai_gateway_auto_enable_retry_at',time()+300,false);
+            $code=$e instanceof Fault?$e->reason:'bootstrap_failed';
+            Diagnostics::record('error','gateway','gateway_auto_enable_failed',$code);
+        }
     }
     public static function oauth(): OAuth { return new OAuth(self::database(),self::core(),Settings::endpoint()); }
     /**
