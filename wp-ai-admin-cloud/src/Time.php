@@ -11,6 +11,7 @@ final class Time {
 
     public static function format(int|string $value,string $format='Y-m-d H:i:s'): string {
         try {
+            if (is_string($value) && trim($value)==='') return '';
             $utc=new \DateTimeZone('UTC');
             if (is_int($value) || (is_string($value) && preg_match('/^-?[0-9]{1,12}$/D',$value))) {
                 $date=new \DateTimeImmutable('@'.(string)$value);
