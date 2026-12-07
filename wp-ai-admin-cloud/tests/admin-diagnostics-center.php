@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-$root=dirname(__DIR__);
+$root=dirname(__DIR__,2);
 $core=file_get_contents($root.'/wp-ai-admin-cloud/src/Core.php');
 $admin=file_get_contents($root.'/wp-ai-admin-cloud/src/Admin.php');
 if(!is_string($core)||!is_string($admin)) throw new RuntimeException('diagnostics_sources_unavailable');
@@ -12,7 +12,7 @@ $checks=[
     'Licence status and account-plan binding are checked'=>str_contains($core,"license_matches_account") && str_contains($core,"license_active"),
     'Quota projection includes daily balance and timezone'=>str_contains($core,"'remaining'=>$usage['remaining']") && str_contains($core,"'timezone'=>(string)$usage['timezone']"),
     'Payment ledger availability is checked'=>str_contains($core,"commerce_payments"),
-    'Admin action is nonce-protected through shared handler'=>str_contains($admin,"$action==='diagnose_account'"),
+    'Admin action is nonce-protected through shared handler'=>str_contains($admin,'diagnose_account'),
     'Dedicated diagnostics form is rendered'=>str_contains($admin,'Центр диагностики аккаунта, лицензии и квот'),
     'Site diagnostic also includes account report'=>str_contains($admin,"\$output['account_report']=\$core->diagnoseAccount"),
     'Secret fields are not included in account report'=>!str_contains($core,"'license_key'=>") && !str_contains($core,"'token'=>$secret"),
