@@ -115,29 +115,38 @@ class OAI_Cloud_Usage {
   if(!in_array($claims['quota_scheme']??null,array('tariffs_v2','tariffs_v3','legacy_monthly_v1'),true))return $bad('claims');
   $hasQuotaPeriod=array_key_exists('quota_period_kind',$claims);
   $hasQuotaTimezone=array_key_exists('quota_timezone',$claims);
-  if($hasQuotaPeriod!==$hasQuotaTimezone)return $bad('claims');
-  if($hasQuotaPeriod){
-   $effectivePeriodKind=$claims['quota_period_kind'];
-   $effectiveTimezone=$claims['quota_timezone'];
-   $legacyPeriodKind=str_ends_with((string)$effectivePeriodKind,'_moscow')
-       ? substr((string)$effectivePeriodKind,0,-7).'_utc'
-       : '';
-   if($rawTimezone!=='UTC'||$rawPeriodKind!==$legacyPeriodKind||$effectiveTimezone!=='Europe/Moscow'
-       ||!in_array($effectivePeriodKind,array('calendar_day_moscow','calendar_month_moscow'),true))return $bad('timezone_period_mismatch');
-  }else{
-   $effectivePeriodKind=$rawPeriodKind;
-   $effectiveTimezone=$rawTimezone;
-  }
+  // Current Cloud Core signs both explicit fields. Never silently accept the
+  // old UTC-only projection: it would make Native display a different quota day.
+  if(!$hasQuotaPeriod||!$hasQuotaTimezone)return $bad('timezone_period_mismatch');
+  $effectivePeriodKind=$claims['quota_period_kind'];
+  $effectiveTimezone=$claims['quota_timezone'];
+  $legacyPeriodKind=str_ends_with((string)$effectivePeriodKind,'_moscow')
+      ? substr((string)$effectivePeriodKind,0,-7).'_utc'
+      : '';
+  if($rawTimezone!=='UTC'||$rawPeriodKind!==$legacyPeriodKind||$effectiveTimezone!=='Europe/Moscow'
+      ||$effectivePeriodKind!=='calendar_day_moscow')return $bad('timezone_period_mismatch');
   // tariffs_v3 is the currently approved daily catalogue. Keep legacy monthly
   // projections readable, but never let a signed current projection revive
   // obsolete monthly limits or disagree with the canonical plan identity.
   if(($claims['quota_scheme']??null)==='tariffs_v3'){
    $plan=$claims['plan'];
    if(!preg_match('/^[a-z0-9_]{1,32}$/D',$plan))return $bad('tariff_plan');
-   if(!in_array($effectivePeriodKind,array('calendar_day_utc','calendar_day_moscow'),true)||!preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/D',$claims['period']))return $bad('tariff_period');
+   if($effectivePeriodKind!=='calendar_day_moscow'||!preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/D',$claims['period']))return $bad('tariff_period');
   }
   if(!is_string($claims['period_start_utc']??null)||!preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$/D',$claims['period_start_utc']))return $bad('claims');
   if(!is_string($claims['period_end_utc']??null)||!preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$/D',$claims['period_end_utc']))return $bad('claims');
+  // Verify that the UTC timestamps are the exact UTC instants for the signed
+  // Moscow civil-day boundaries, not merely syntactically valid timestamps.
+  try{
+   $moscow=new DateTimeZone('Europe/Moscow');
+   $utc=new DateTimeZone('UTC');
+   $localStart=DateTimeImmutable::createFromFormat('!Y-m-d',$claims['period'],$moscow);
+   $dateErrors=DateTimeImmutable::getLastErrors();
+   if(!$localStart||($dateErrors!==false&&($dateErrors['warning_count']>0||$dateErrors['error_count']>0)))return $bad('quota_period');
+   $expectedStart=$localStart->setTimezone($utc)->format('Y-m-d\\TH:i:s\\Z');
+   $expectedEnd=$localStart->modify('+1 day')->setTimezone($utc)->format('Y-m-d\\TH:i:s\\Z');
+   if(!hash_equals($expectedStart,$claims['period_start_utc'])||!hash_equals($expectedEnd,$claims['period_end_utc']))return $bad('quota_boundary');
+  }catch(Throwable $e){return $bad('quota_period');}
   if(!is_string($claims['policy_version']??null)||$claims['policy_version']===''||strlen($claims['policy_version'])>80)return $bad('claims');
   if(!in_array($effectiveTimezone,array('UTC','Europe/Moscow'),true))return $bad('claims');
   if($effectiveTimezone==='Europe/Moscow'&&str_ends_with((string)$effectivePeriodKind,'_utc'))return $bad('timezone_period_mismatch');
