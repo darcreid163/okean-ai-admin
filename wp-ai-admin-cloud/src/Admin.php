@@ -177,7 +177,7 @@ final class Admin {
                 $output=['error'=>'gateway_service_unavailable','incident'=>$incident];
             }
         }
-        echo '<hr><h2>Gateway — тестовый режим</h2><p>Сервер '.(WordPress::configured()?'настроен':'выключен или требует настройки').'. MCP: <code>'.esc_html(Settings::endpoint()).'</code></p>';
+        echo '<hr><h2>Cloud Gateway — рабочий режим</h2><p>Состояние: <strong>'.(WordPress::configured()?'ВКЛЮЧЁН':'НЕ РАБОТАЕТ / ТРЕБУЕТ НАСТРОЙКИ').'</strong> · MCP: <code>'.esc_html(Settings::endpoint()).'</code></p>';
         echo '<p>Каждый зарегистрированный пользователь WordPress сразу получает серверную лицензию FREE и полный доступ к Gateway без бета-допуска: 50 действий в сутки UTC, без оплаты и ручного подтверждения. Платные тарифы активируются только после подтверждённой оплаты Robokassa либо ручной выдачи лицензии администратором Cloud Core. Дневные квоты: Daily — 500, Pro — 2 000, PRO+ — 5 000, PRO++ — 10 000 действий в сутки UTC. Native-плагин не может самостоятельно менять тариф, лицензию или квоту. Исторические аккаунты legacy_monthly_v1 сохраняют прежние месячные условия до отдельно авторизованного перевода. Cloud Core — единственный источник плана, лицензии и квоты. Ручной сброс дневной квоты доступен только администратору на стороне сервера; публичного REST/MCP-инструмента для сброса нет.</p>';
         if ($output!==null) {
             if(isset($output['credential'],$output['upstream'])) self::diagnosticPanel($output);
@@ -193,10 +193,11 @@ final class Admin {
             }
         }
         echo '<p>Кабинет подключения сайтов: <a href="'.esc_url(home_url('/wpai-cloud/connect')).'">Открыть</a></p>';
-        if (!WordPress::configured()) {
-            self::form('enable','Включить тестовый gateway');
-            echo '<p>Ключи создаются автоматически и шифруются ключами AUTH_KEY / AUTH_SALT из wp-config.php. Сохраните резервную копию wp-config.php и базы вместе; изменение этих ключей требует предварительного переноса ключей gateway.</p>';
-            echo '<p>Публичный Gateway остаётся выключенным. Серверные операции с лицензиями и сброс дневной квоты доступны администратору отдельно; подключение сайтов и выдача Gateway-токенов активируются после включения Gateway.</p>';
+        if (WordPress::configured()) {
+            self::form('disable','Отключить публичный Gateway вручную');
+        } else {
+            self::form('enable','Включить рабочий Gateway');
+            echo '<p>При корректной конфигурации Gateway запускается автоматически и повторно проверяет запуск после временных ошибок. Ручное отключение сохраняется до следующего ручного включения. Ключи создаются и хранятся зашифрованно; резервную копию wp-config.php и базы необходимо хранить вместе.</p>';
         }
         try {
             $core=WordPress::operatorCore(); $owner=WordPress::operatorOwner(); $sites=$core->sites($owner);
@@ -221,7 +222,7 @@ final class Admin {
                 $id='<input type="hidden" name="site_id" value="'.esc_attr($site['id']).'">';
                 echo '<h3>'.esc_html($site['home']).'</h3><p>site_id: <code>'.esc_html($site['id']).'</code></p>';
                 self::form('issue','Получить токен gateway на 1 час',$id);
-                self::form('test','Проверить gateway через HTTPS',$id.'<p><label>Токен gateway<br><input type="password" name="gateway_token" autocomplete="new-password" size="70" required></label></p>');
+                self::form('test','Проверить рабочий Gateway через HTTPS',$id.'<p><label>Токен gateway<br><input type="password" name="gateway_token" autocomplete="new-password" size="70" required></label></p>');
                 self::form('diagnose_site','Диагностика подключения и MCP',$id.'<p>Read-only: проверка Vault, связи с сайтом и семи обязательных инструментов. Не расходует квоту и не изменяет сайт.</p>');
             }
             echo '<h3>Лицензии</h3>';
