@@ -15,8 +15,11 @@ $header = strpos($auth, "$"."auth='';");
 $paired = strpos($auth, "OAI_Gateway_Pairing::authenticate");
 $refresh = strpos($auth, "OAI_Cloud_Usage::status(true,false)");
 $entitlement = strpos($auth, "OAI_License::can('mcp')");
-if ($header === false || $paired === false || $refresh === false || $entitlement === false || !($header < $paired && $paired < $refresh && $refresh < $entitlement)) {
-    throw new RuntimeException('Paired Gateway credentials must be identified and refreshed before entitlement is enforced');
+if ($header === false || $paired === false || $refresh === false || $entitlement === false || !($header < $paired && $paired < $entitlement && $entitlement < $refresh)) {
+    throw new RuntimeException('Paired Gateway credentials must be identified before entitlement; missing entitlement must trigger a bounded refresh');
+}
+if (substr_count($auth, "OAI_License::can('mcp')") < 2) {
+    throw new RuntimeException('Cloud entitlement must be rechecked after the one-time refresh');
 }
 if (!str_contains($auth, "self::$"."auth_context['bootstrap_only']=true")) {
     throw new RuntimeException('Missing fail-closed bootstrap-only state');
