@@ -232,7 +232,7 @@ try {
     $claims=json_decode(v3B64($projection['envelope']['payload']),true,16,JSON_THROW_ON_ERROR);
     v3Check($claims['quota_status']===QuotaPolicy::QUOTA_PENDING,'Site projection hid the pending quota');
     v3Check($claims['limit']===null&&$claims['remaining']===null,'Site projection invented a zero balance');
-    v3Check($claims['quota_scheme']===QuotaPolicy::TARGET&&$claims['period_kind']===QuotaPolicy::DAY,'Site projection scheme is wrong');
+    v3Check($claims['quota_scheme']===QuotaPolicy::TARGET&&$claims['quota_period_kind']===QuotaPolicy::DAY&&$claims['quota_timezone']==='Europe/Moscow','Site projection scheme is wrong');
 
     $rollback=$core->call($actor,$site['id'],'operation_rollback',['id'=>1],'pending-rollback',$now);
     v3Check($rollback['charged_units']===0&&$transport->executions===2,'Pending quota blocked rollback');
