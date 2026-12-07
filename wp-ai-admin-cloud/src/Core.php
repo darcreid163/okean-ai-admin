@@ -469,7 +469,7 @@ final class Core {
         $a=$account??$this->account($owner,false,$now); $terms=QuotaPolicy::terms($this->policy,$a); $window=QuotaPolicy::window($terms,$now); $period=$window['period'];
         $b=$this->store->row('SELECT used,reserved FROM '.$this->store->table('balances').' WHERE owner=? AND period=?',[$owner,$period]) ?? ['used'=>0,'reserved'=>0];
         $limit=$terms['limit'];
-        $out=$window+$terms+['plan'=>$a['plan'],'timezone'=>'UTC','limit'=>$limit,'used'=>(int)$b['used'],'reserved'=>(int)$b['reserved'],'remaining'=>$limit===null?null:max(0,$limit-(int)$b['used']-(int)$b['reserved']),'policy_version'=>$this->policy['version'],'batch_available'=>$this->batchAvailable()];
+        $out=$window+$terms+['plan'=>$a['plan'],'timezone'=>Time::ZONE,'limit'=>$limit,'used'=>(int)$b['used'],'reserved'=>(int)$b['reserved'],'remaining'=>$limit===null?null:max(0,$limit-(int)$b['used']-(int)$b['reserved']),'policy_version'=>$this->policy['version'],'batch_available'=>$this->batchAvailable()];
         // Keep the pre-v3 response byte-identical for approved quotas. The
         // fail-closed marker is additive and only matters when a quota is not
         // approved; absence continues to mean "approved" for older clients.
@@ -477,7 +477,7 @@ final class Core {
         return $out;
     }
     /**
-     * Owner-only administrative reset of one account's current UTC daily usage.
+     * Owner-only administrative reset of one account's current Moscow daily usage.
      * Pending reservations remain charged against the limit and settle normally.
      * Monthly legacy accounts and unapproved quotas are deliberately rejected.
      */
@@ -499,7 +499,7 @@ final class Core {
             $reserved=(int)$balance['reserved'];
             $this->store->execute('UPDATE '.$this->store->table('balances').' SET used=0 WHERE owner=? AND period=?',[$owner,$period]);
             // The existing audit schema stores the acting server administrator
-            // in site_id and the affected UTC day in request_key.
+            // in site_id and the affected Moscow day in request_key.
             $this->store->audit($owner,'admin:'.$operator,'manual_daily_quota_reset',$period,$now);
             $remaining=max(0,(int)$terms['limit']-$reserved);
             return [
@@ -508,7 +508,7 @@ final class Core {
                 'plan'=>(string)$account['plan'],
                 'quota_scheme'=>(string)$terms['quota_scheme'],
                 'period'=>$period,
-                'timezone'=>'UTC',
+                'timezone'=>Time::ZONE,
                 'limit'=>(int)$terms['limit'],
                 'previous_used'=>$previousUsed,
                 'used'=>0,
@@ -566,7 +566,7 @@ final class Core {
             'period_start_utc'=>(string)$u['period_start_utc'],
             'period_end_utc'=>(string)$u['period_end_utc'],
             'policy_version'=>(string)$u['policy_version'],
-            'timezone'=>'UTC',
+            'timezone'=>Time::ZONE,
             'license_id'=>$license['id']??null,
             'license_key_prefix'=>$license['key_prefix']??null,
             'license_status'=>$license['status']??null,
