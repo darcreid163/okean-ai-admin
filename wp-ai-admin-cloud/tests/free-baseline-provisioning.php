@@ -12,6 +12,7 @@ namespace {
     $gatewayAccess = null;
     $gatewayAccessRevoked = null;
     $auditEvidence = null;
+    $hasLicenseLinkColumn = true;
     function user_can($user, $capability) { global $canManageOptions; return $capability === 'read' || ($capability === 'manage_options' && $canManageOptions); }
     function get_user_meta($id,$key,$single=false) { global $gatewayAccess,$gatewayAccessRevoked; return $key==='wpai_gateway_access'?$gatewayAccess:($key==='wpai_gateway_access_revoked'?$gatewayAccessRevoked:''); }
     function update_user_meta($id,$key,$value) { global $gatewayAccess,$gatewayAccessRevoked; if($key==='wpai_gateway_access')$gatewayAccess=(string)$value; if($key==='wpai_gateway_access_revoked')$gatewayAccessRevoked=(string)$value; return true; }
@@ -22,7 +23,7 @@ namespace {
         public ?array $row = null;
         public function prepare($sql, $owner) { return $sql; }
         public function get_row($sql, $format) { return $this->row; }
-        public function get_var($sql) { global $auditEvidence; return $auditEvidence; }
+        public function get_var($sql) { global $auditEvidence,$hasLicenseLinkColumn; return str_contains($sql,'SHOW COLUMNS')?($hasLicenseLinkColumn?'license_id':null):$auditEvidence; }
     }
     global $wpdb;
     $wpdb = new FreeBaselineWpdb();
@@ -57,6 +58,9 @@ namespace {
 
     $wpdb->row = ['account_plan'=>'pro','account_scheme'=>'tariffs_v3'];
     $auditEvidence = hash('sha256','42|tariffs_v3|pro');
+    $hasLicenseLinkColumn = false;
+    $check(\WPAICloudGateway\Settings::eligible('42'), 'A pre-registry account without license_id must retain exact approved migration fallback');
+    $hasLicenseLinkColumn = true;
     $check(\WPAICloudGateway\Settings::eligible('42'), 'Owner-approved migration evidence bound to the exact plan must preserve a legacy entitlement');
     // Migration evidence is a fallback only for accounts with no linked licence.
     // It must never bypass the authoritative status/expiry check of a linked key.
