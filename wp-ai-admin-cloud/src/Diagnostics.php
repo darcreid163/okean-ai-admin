@@ -145,6 +145,7 @@ final class Diagnostics {
         $sql="SELECT id,incident_id,correlation_id,level,component,event,error_code,location,actor_id,duration_ms,created_at FROM {$table} {$where} ORDER BY id DESC LIMIT 200";
         $rows=$params?$wpdb->get_results($wpdb->prepare($sql,...$params),ARRAY_A):$wpdb->get_results($sql,ARRAY_A);
         echo '<div class="wrap"><h1>WP AI Admin — Диагностика Cloud Core</h1>';
+        echo '<p><a class="button button-primary" href="'.esc_url(admin_url('admin.php?page=wpai-cloud')).'">Открыть центр диагностики подключений, лицензий и квот</a></p>';
         echo '<p>Журнал хранит только технические метаданные. Содержимое запросов, токены, пароли, ключи и тексты исключений не записываются.</p>';
         echo '<form method="get"><input type="hidden" name="page" value="wpai-cloud-diagnostics"><label>Incident ID <input name="incident" value="'.esc_attr($incident).'" class="regular-text"></label> <label>Уровень <select name="level"><option value="">Все</option>';
         foreach(['warning','error','critical'] as $v) echo '<option value="'.esc_attr($v).'" '.selected($level,$v,false).'>'.esc_html($v).'</option>';
