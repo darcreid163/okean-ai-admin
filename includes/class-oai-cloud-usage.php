@@ -108,26 +108,47 @@ class OAI_Cloud_Usage {
    if($claims['license_expires_at']!==null&&(!is_int($claims['license_expires_at'])||$claims['license_expires_at']<=$claims['license_issued_at']))return $bad('license');
   }
   if(!is_string($claims['period']??null)||!preg_match('/^[0-9]{4}-[0-9]{2}(-[0-9]{2})?$/D',$claims['period']))return $bad('claims');
-  if(!in_array($claims['period_kind']??null,array('calendar_day_utc','calendar_month_utc','calendar_day_moscow','calendar_month_moscow'),true))return $bad('claims');
+  $rawPeriodKind=$claims['period_kind']??null;
+  $rawTimezone=$claims['timezone']??null;
+  if(!in_array($rawPeriodKind,array('calendar_day_utc','calendar_month_utc','calendar_day_moscow','calendar_month_moscow'),true))return $bad('claims');
   if(!in_array($claims['quota_scheme']??null,array('tariffs_v2','tariffs_v3','legacy_monthly_v1'),true))return $bad('claims');
+  $hasQuotaPeriod=array_key_exists('quota_period_kind',$claims);
+  $hasQuotaTimezone=array_key_exists('quota_timezone',$claims);
+  if($hasQuotaPeriod!==$hasQuotaTimezone)return $bad('claims');
+  if($hasQuotaPeriod){
+   $effectivePeriodKind=$claims['quota_period_kind'];
+   $effectiveTimezone=$claims['quota_timezone'];
+   $legacyPeriodKind=str_ends_with((string)$effectivePeriodKind,'_moscow')
+       ? substr((string)$effectivePeriodKind,0,-7).'_utc'
+       : '';
+   if($rawTimezone!=='UTC'||$rawPeriodKind!==$legacyPeriodKind||$effectiveTimezone!=='Europe/Moscow'
+       ||!in_array($effectivePeriodKind,array('calendar_day_moscow','calendar_month_moscow'),true))return $bad('timezone_period_mismatch');
+  }else{
+   $effectivePeriodKind=$rawPeriodKind;
+   $effectiveTimezone=$rawTimezone;
+  }
   // tariffs_v3 is the currently approved daily catalogue. Keep legacy monthly
   // projections readable, but never let a signed current projection revive
   // obsolete monthly limits or disagree with the canonical plan identity.
   if(($claims['quota_scheme']??null)==='tariffs_v3'){
    $plan=$claims['plan'];
    if(!preg_match('/^[a-z0-9_]{1,32}$/D',$plan))return $bad('tariff_plan');
-   if(!in_array($claims['period_kind']??null,array('calendar_day_utc','calendar_day_moscow'),true)||!preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/D',$claims['period']))return $bad('tariff_period');
+   if(!in_array($effectivePeriodKind,array('calendar_day_utc','calendar_day_moscow'),true)||!preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/D',$claims['period']))return $bad('tariff_period');
   }
   if(!is_string($claims['period_start_utc']??null)||!preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$/D',$claims['period_start_utc']))return $bad('claims');
   if(!is_string($claims['period_end_utc']??null)||!preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$/D',$claims['period_end_utc']))return $bad('claims');
   if(!is_string($claims['policy_version']??null)||$claims['policy_version']===''||strlen($claims['policy_version'])>80)return $bad('claims');
-  if(!in_array($claims['timezone']??null,array('UTC','Europe/Moscow'),true))return $bad('claims');
-  if(($claims['timezone']??'')==='Europe/Moscow'&&str_ends_with((string)$claims['period_kind'],'_utc'))return $bad('timezone_period_mismatch');
-  if(($claims['timezone']??'')==='UTC'&&str_ends_with((string)$claims['period_kind'],'_moscow'))return $bad('timezone_period_mismatch');
+  if(!in_array($effectiveTimezone,array('UTC','Europe/Moscow'),true))return $bad('claims');
+  if($effectiveTimezone==='Europe/Moscow'&&str_ends_with((string)$effectivePeriodKind,'_utc'))return $bad('timezone_period_mismatch');
+  if($effectiveTimezone==='UTC'&&str_ends_with((string)$effectivePeriodKind,'_moscow'))return $bad('timezone_period_mismatch');
   $now=(int)$now;
   if($now<$claims['issued_at']-self::SKEW)return $bad('not_yet_valid');
   if($now>$claims['expires_at']+self::SKEW)return $bad('expired');
   if($now-$claims['issued_at']>self::TTL+self::SKEW)return $bad('stale');
+  // Normalize the public projection to the effective calendar while preserving
+  // the signed legacy fields above for older Native plugin versions.
+  $claims['period_kind']=$effectivePeriodKind;
+  $claims['timezone']=$effectiveTimezone;
   return array('valid'=>true,'reason'=>'','claims'=>$claims);
  }
 
