@@ -42,6 +42,7 @@ final class WordPress {
         add_action('template_redirect',[self::class,'serveLicenseReveal'],1);
         WooCommercePayments::boot();
         ReconciliationAdmin::boot();
+        self::autoEnable();
     }
     private static function migrate(): void {
         $store=self::database();
@@ -75,7 +76,6 @@ final class WordPress {
     }
     public static function statusPage(): void { Admin::page(); }
     public static function enable(): void {
-        if (defined('WP_AI_CLOUD_ENABLED') && WP_AI_CLOUD_ENABLED!==true) throw new Fault('gateway_disabled_in_wp_config',503);
         if (class_exists('WPAICloud\\WordPress',false)) throw new Fault('separate_prototype_must_be_deactivated',503);
         foreach (['sodium','curl','pdo_mysql'] as $extension) if (!extension_loaded($extension)) throw new Fault($extension.'_required',503);
         Settings::prepareKeys(); self::migrate(); Settings::policy();
