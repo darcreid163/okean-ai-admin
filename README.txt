@@ -10,10 +10,6 @@ License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
 Connect AI assistants to WordPress with a controlled workflow for planning, reviewing, applying and verifying site changes.
 
-= 2.1.20 =
-* Quota accounting and paid calendar terms use Europe/Moscow.
-* Native operation, licence, pairing and diagnostics timestamps display in Moscow time.
-
 == Description ==
 
 WP AI Admin connects WordPress to compatible AI assistants and Model Context Protocol (MCP) clients. It helps administrators inspect a site, prepare proposed changes, review a before-and-after diff, authorize an operation, apply it and verify the result.
@@ -127,6 +123,10 @@ For usage questions, use the plugin's WordPress.org support forum when available
 For security issues, follow the private reporting instructions in the project's SECURITY.md file: https://github.com/darcreid163/okean-ai-admin/blob/main/SECURITY.md
 
 == Changelog ==
+
+= 2.1.20 =
+* Quota accounting and paid calendar terms use Europe/Moscow.
+* Native operation, licence, pairing and diagnostics timestamps display in Moscow time.
 
 = 2.1.19 =
 * Security: make WP AI Admin Cloud the sole source of licence, tariff and quota authority; remove standalone Native Local Owner and local quota fallback.
