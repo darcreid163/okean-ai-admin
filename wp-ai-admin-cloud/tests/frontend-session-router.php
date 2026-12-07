@@ -5,6 +5,7 @@ declare(strict_types=1);
 // selection is performed by the real HTTP client. Never load this in WordPress.
 namespace WPAICloudGateway {
     function wp_generate_uuid4(): string { $b=bin2hex(random_bytes(16)); return substr($b,0,8).'-'.substr($b,8,4).'-4'.substr($b,13,3).'-8'.substr($b,17,3).'-'.substr($b,20,12); }
+    require_once dirname(__DIR__).'/src/Time.php';
     require_once dirname(__DIR__).'/src/QuotaPolicy.php';
     final class Fault extends \RuntimeException { public function __construct(public string $reason,public int $status=400){parent::__construct($reason);} }
     final class Settings {
