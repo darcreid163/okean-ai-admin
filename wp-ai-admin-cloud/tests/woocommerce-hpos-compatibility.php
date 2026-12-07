@@ -3,12 +3,12 @@ declare(strict_types=1);
 
 require_once dirname(__DIR__).'/src/Time.php';
 require_once dirname(__DIR__).'/src/WooCommercePayments.php';
-$calendarTerm = new \ReflectionMethod(\WPAICloudGateway\\WooCommercePayments::class, 'addCalendarTerm');
+$calendarTerm = new \ReflectionMethod(\WPAICloudGateway\WooCommercePayments::class, 'addCalendarTerm');
 $calendarTerm->setAccessible(true);
 $moscowZone = new \DateTimeZone('Europe/Moscow');
 $monthStart = (new \DateTimeImmutable('2026-01-31 12:34:56', $moscowZone))->getTimestamp();
 $monthEnd = $calendarTerm->invoke(null, $monthStart, 1);
-if (\WPAICloudGateway\\Time::format($monthEnd) !== '2026-02-28 12:34:56') {
+if (\WPAICloudGateway\Time::format($monthEnd) !== '2026-02-28 12:34:56') {
     throw new RuntimeException('Paid license month was not calculated in Moscow local time');
 }
 
