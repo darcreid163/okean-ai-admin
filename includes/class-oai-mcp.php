@@ -92,11 +92,14 @@ class OAI_MCP {
   if($paired){
    self::$auth_context=array('user_id'=>(int)$paired['user']->ID,'client_id'=>$paired['client_id'],'scope'=>$paired['scope'],'quota_authority'=>'central_gateway');
    wp_set_current_user((int)$paired['user']->ID);
-   // Pairing is deliberately completed before Cloud entitlement exists. Refresh
-   // the signed projection first; if it is still unavailable, permit exactly
-   // one bootstrap proof tool and nothing else.
-   if(class_exists('OAI_Cloud_Usage'))OAI_Cloud_Usage::status(true,false);
+   // Pairing is deliberately completed before Cloud entitlement exists. Use
+   // the cached signed projection first; force one refresh only when missing,
+   // then permit exactly one bootstrap proof tool if it remains unavailable.
    $license=OAI_License::can('mcp');
+   if(is_wp_error($license)&&class_exists('OAI_Cloud_Usage')){
+    OAI_Cloud_Usage::status(true,false);
+    $license=OAI_License::can('mcp');
+   }
    if(is_wp_error($license))self::$auth_context['bootstrap_only']=true;
    return OAI_Rate_Limit::check('mcp',120,60);
   }
