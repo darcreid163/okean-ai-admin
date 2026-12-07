@@ -47,15 +47,15 @@ try {
     // the stored row itself is only rewritten by the explicit audited cutover.
     $legacy=QuotaPolicy::terms($policy,$account);
     migrationCheck($legacy['limit']===50&&$legacy['period_kind']===QuotaPolicy::DAY&&$legacy['quota_scheme']===QuotaPolicy::TARGET,'Retired legacy terms were not transferred to the daily catalogue');
-    $before=QuotaPolicy::window($legacy,strtotime('2026-10-31T23:59:59Z'));
-    $after=QuotaPolicy::window($legacy,strtotime('2026-11-01T00:00:00Z'));
-    migrationCheck($before['period']==='2026-10-31'&&$before['next_period_at']===strtotime('2026-11-01T00:00:00Z')&&$after['period']==='2026-11-01','UTC daily rollover failed');
+    $before=QuotaPolicy::window($legacy,strtotime('2026-10-31T20:59:59Z'));
+    $after=QuotaPolicy::window($legacy,strtotime('2026-10-31T21:00:00Z'));
+    migrationCheck($before['period']==='2026-10-31'&&$before['next_period_at']===strtotime('2026-10-31T21:00:00Z')&&$after['period']==='2026-11-01','Moscow midnight daily rollover failed');
     foreach(['free'=>[50,QuotaPolicy::DAY],'daily'=>[500,QuotaPolicy::DAY],'pro'=>[2000,QuotaPolicy::DAY],'business'=>[5000,QuotaPolicy::DAY],'businesspro'=>[10000,QuotaPolicy::DAY]] as $plan=>[$limit,$kind]){
         $terms=QuotaPolicy::terms($policy,['plan'=>$plan,'quota_scheme'=>QuotaPolicy::CURRENT]);
         migrationCheck($terms['limit']===$limit&&$terms['period_kind']===$kind,'Bad approved limit for '.$plan);
         if($kind===QuotaPolicy::DAY){
-            $day=QuotaPolicy::window($terms,strtotime('2026-03-29T23:59:59Z'));
-            migrationCheck($day['period']==='2026-03-29'&&$day['next_period_at']===strtotime('2026-03-30T00:00:00Z'),'UTC/DST boundary failure for '.$plan);
+            $day=QuotaPolicy::window($terms,strtotime('2026-03-29T20:59:59Z'));
+            migrationCheck($day['period']==='2026-03-29'&&$day['next_period_at']===strtotime('2026-03-29T21:00:00Z'),'Moscow local-day boundary failure for '.$plan);
         }
     }
     $store->execute('UPDATE '.$store->table('accounts').' SET plan=?,quota_scheme=? WHERE owner=?',['pro',QuotaPolicy::CURRENT,'owner1']);
@@ -123,7 +123,7 @@ try {
     $bad=$policy; $bad['plans']['pro']='500';
     try{QuotaPolicy::validate($bad);throw new RuntimeException('String limit incorrectly accepted');}
     catch(Fault $e){migrationCheck($e->reason==='invalid_plan_limit','Wrong quota validation fault');}
-    echo 'PASS '.$checks.' v4 migration/UTC/identity assertions; driver='.($mysql?'mysql':'sqlite')."\n";
+    echo 'PASS '.$checks.' v4 migration/Moscow-time/identity assertions; driver='.($mysql?'mysql':'sqlite')."\n";
 } finally {
     foreach($tables as $name) $store->execute('DROP TABLE IF EXISTS '.$store->table($name));
     if(!$mysql) { unset($store); $pdo=null; foreach([$database,$database.'-wal',$database.'-shm'] as $file) if(is_file($file)) @unlink($file); }
