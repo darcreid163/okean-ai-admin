@@ -88,7 +88,7 @@ $reconciledRetry=$core->call($actor,$site['id'],'wp_get_site',['uncertain'=>true
 check($reconciledRetry['reconciled']===true && $transport->executions===$before,'Reconciled action redispatched');
 $core->setPlan('operator','1','pro',$now);
 $proUsage=$core->usage('1',$now);
-check($proUsage['limit']===2000 && $proUsage['used']===1 && $proUsage['period_kind']===WPAICloudGateway\QuotaPolicy::DAY,'Upgraded Pro must share the same Moscow daily quota window');
+check($proUsage['limit']===2000 && $proUsage['used']===1 && $proUsage['period_kind']===WPAICloudGateway\QuotaPolicy::DAY && $proUsage['timezone']==='Europe/Moscow','Upgraded Pro must share the same Moscow daily quota window');
 $oldBalance=$store->row('SELECT used,reserved FROM '.$store->table('balances').' WHERE owner=? AND period=?',['1',$proUsage['period']]);
 check($oldBalance !== null && (int)$oldBalance['used']===1 && (int)$oldBalance['reserved']===0,'Upgrade modified the current Free daily balance');
 $core->setPlan('operator','1','free',$now);
