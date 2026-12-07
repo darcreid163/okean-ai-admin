@@ -35,7 +35,7 @@ foreach (["'initialize'","'notifications/initialized'","'ping'","'tools/list'"] 
 if (!str_contains($handle, '$bootstrapProtocolAllowed') || !str_contains($handle, '$bootstrapToolAllowed')) {
     throw new RuntimeException('Bootstrap protocol and proof-tool permissions must be checked separately');
 }
-if (!str_contains($handle, "'name']??''))==='system_manifest'") || !str_contains($handle, '$bootstrapArgs===array()')) {
+if (!str_contains($handle, "\$bootstrapTool==='system_manifest'") || !str_contains($handle, '$bootstrapArgs===array()')) {
     throw new RuntimeException('Bootstrap proof must be exactly system_manifest with no arguments');
 }
 if (!str_contains($handle, "strtolower((string)(\$tool['name']??''))==='system_manifest'")) {
