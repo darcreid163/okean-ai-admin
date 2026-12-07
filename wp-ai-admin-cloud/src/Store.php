@@ -477,5 +477,8 @@ final class Store {
     }
     public function audit(string $owner,string $site,string $event,string $key,int $now): void {
         $this->execute('INSERT INTO '.$this->table('audit').' (id,owner,site_id,event,request_key,created_at) VALUES (?,?,?,?,?,?)',[bin2hex(random_bytes(16)),$owner,$site,$event,$key,$now]);
+        // Mirror the existing canonical audit event into the searchable diagnostics stream.
+        // Never mirror owner/site IDs, idempotency keys or request payloads.
+        Diagnostics::record('info','audit',$event,'');
     }
 }
