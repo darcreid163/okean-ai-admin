@@ -38,7 +38,7 @@ if (!str_contains($handle, '$bootstrapProtocolAllowed') || !str_contains($handle
 if (!str_contains($handle, "'name']??''))==='system_manifest'") || !str_contains($handle, '$bootstrapArgs===array()')) {
     throw new RuntimeException('Bootstrap proof must be exactly system_manifest with no arguments');
 }
-if (!str_contains($handle, "strtolower((string)($tool['name']??''))==='system_manifest'")) {
+if (!str_contains($handle, "strtolower((string)(\$tool['name']??''))==='system_manifest'")) {
     throw new RuntimeException('Bootstrap tools/list must expose only system_manifest');
 }
 if (!str_contains($handle, 'Cloud entitlement must be verified before MCP access')) {
