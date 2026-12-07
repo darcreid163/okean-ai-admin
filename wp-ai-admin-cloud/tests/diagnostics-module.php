@@ -4,7 +4,8 @@ declare(strict_types=1);
 $diagnostics=file_get_contents(__DIR__.'/../src/Diagnostics.php');
 $wordpress=file_get_contents(__DIR__.'/../src/WordPress.php');
 $bootstrap=file_get_contents(__DIR__.'/../wp-ai-admin-cloud.php');
-if(!is_string($diagnostics)||!is_string($wordpress)||!is_string($bootstrap))throw new RuntimeException('Diagnostics source unavailable');
+$admin=file_get_contents(__DIR__.'/../src/Admin.php');
+if(!is_string($diagnostics)||!is_string($wordpress)||!is_string($bootstrap)||!is_string($admin))throw new RuntimeException('Diagnostics source unavailable');
 $checks=[
     str_contains($diagnostics,'incident_id'),
     str_contains($diagnostics,'correlation_id'),
@@ -17,9 +18,13 @@ $checks=[
     str_contains($wordpress,"'gateway_service_unavailable'"),
     str_contains($wordpress,'Diagnostics::record'),
     str_contains($bootstrap,"'Diagnostics','Security'"),
+    str_contains($admin,"Diagnostics::record('info','admin','admin_action_started'"),
+    str_contains($admin,"Diagnostics::record('notice','admin','admin_action_succeeded'"),
+    str_contains($admin,"'admin_action_rejected'"),
+    str_contains($admin,"'admin_action_failed'"),
 ];
 foreach($checks as $i=>$ok)if(!$ok)throw new RuntimeException('Cloud diagnostics contract failed at check '.($i+1));
 foreach(['getMessage()','getTraceAsString()','REQUEST_BODY','Authorization: Bearer','DB_PASSWORD'] as $forbidden){
-    if(str_contains($diagnostics,$forbidden))throw new RuntimeException('Diagnostics must not persist sensitive runtime data: '.$forbidden);
+    if(str_contains($diagnostics,$forbidden)||str_contains($admin,$forbidden))throw new RuntimeException('Diagnostics must not persist sensitive runtime data: '.$forbidden);
 }
 echo "Cloud diagnostics module contract: PASS\\n";
