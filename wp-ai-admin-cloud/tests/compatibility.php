@@ -52,9 +52,10 @@ class TestWpdb {
     public function query($sql) { return $this->pdo->exec($sql); }
     public function get_var($sql) {
         if ($this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME)==='sqlite'
-            && preg_match('/^SHOW COLUMNS FROM \x60([A-Za-z0-9_]+)\x60 LIKE \\'([A-Za-z0-9_]+)\\'$/',$sql,$m)) {
-            foreach ($this->pdo->query('PRAGMA table_info(\x60'.$m[1].'\x60)')->fetchAll(PDO::FETCH_ASSOC) as $column) {
-                if ($column['name']===$m[2]) return $column['name'];
+            && preg_match('/SHOW COLUMNS FROM \x60([A-Za-z0-9_]+)\x60 LIKE/',$sql,$table)
+            && preg_match("/LIKE '([A-Za-z0-9_]+)'$/",$sql,$column)) {
+            foreach ($this->pdo->query('PRAGMA table_info(\x60'.$table[1].'\x60)')->fetchAll(PDO::FETCH_ASSOC) as $row) {
+                if ($row['name']===$column[1]) return $row['name'];
             }
             return false;
         }
