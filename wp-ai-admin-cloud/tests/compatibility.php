@@ -112,6 +112,10 @@ foreach([false,0,'0','','false','true',2,[],null] as $value) {
 }
 WordPress::enable();
 check(Settings::keys()===$keys && $snapshot()===$before,'Reload check changed existing keys or Core data');
+update_option('wpai_gateway_enabled',true,false); update_option('wpai_gateway_manual_state_v1','disabled',false);
+check(!Settings::enabled(),'Manual off switch did not override persisted enabled state');
+update_option('wpai_gateway_manual_state_v1','enabled',false);
+check(Settings::enabled(),'Manual on switch did not restore enabled state');
 check(get_option('wpai_gateway_db_version')==='4','Gateway migration not recorded');
 check($snapshot()===$before,'Gateway migration modified legacy data');
 WordPress::enable(); check($snapshot()===$before && Settings::keys()===$keys,'Repeated update changed core data or keys');
