@@ -27,8 +27,8 @@ final class WordPress {
         return self::$core=new Core(self::database(),new Vault($keys['vault']),new HttpsTransport(),Settings::policy(),new Signer($keys['signing']));
     }
     public static function boot(string $file): void {
-        Diagnostics::boot();
         if ((string)get_option('wpai_cloud_diagnostics_schema','')!=='1') Diagnostics::install();
+        Diagnostics::boot();
         add_action('user_register',[self::class,'provisionRegisteredUser'],20,1);
         add_action('rest_api_init',[self::class,'routes']);
         add_action('template_redirect',[Surface::class,'serve'],-10);
