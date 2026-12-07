@@ -21,6 +21,7 @@ class OAI_Cloud_Usage {
  /** Format a UTC epoch/SQL/ISO timestamp for the fixed Moscow display zone. */
  public static function format_moscow($value,$format='d.m.Y H:i'){
   try{
+   if(is_string($value)&&trim($value)==='')return '';
    $utc=new \DateTimeZone('UTC');
    if(is_int($value)||(is_string($value)&&preg_match('/^-?[0-9]{1,12}$/D',$value)))$date=new \DateTimeImmutable('@'.(string)$value);
    elseif(is_string($value)&&preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}$/D',$value))$date=\DateTimeImmutable::createFromFormat('!Y-m-d H:i:s',$value,$utc);
