@@ -33,7 +33,7 @@ class WPAI_Cloud_REST {
             'environment' => wp_get_environment_type(),
             'site_url' => home_url('/'),
             'time_utc' => gmdate('c'),
-            'time_moscow' => \WPAICloudGateway\\Time::format(time(),'c'),
+            'time_moscow' => \WPAICloudGateway\Time::format(time(),'c'),
             'timezone' => 'Europe/Moscow',
         ));
     }
