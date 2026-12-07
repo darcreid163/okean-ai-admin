@@ -33,7 +33,7 @@ class OAI_REST {public static function site(){return ['url'=>home_url('/')];}}
 function at($host,$user,callable $fn){global $origin,$uid;$old=[$origin,$uid];$origin=$host;$uid=$user;try{return $fn();}finally{[$origin,$uid]=$old;}}
 function check($ok,$message){global $checks;$checks++;if(!$ok)throw new RuntimeException($message);}
 function rejects(callable $fn,$reason){try{$fn();}catch(Fault $e){check($e->reason===$reason,'Wrong fault: '.$e->reason);return;}throw new RuntimeException('Expected '.$reason);}
-foreach(['Diagnostics','Security','Transport','Store','QuotaPolicy','BatchAccounting','AbilitiesPolicy','Core','Skills','Unsplash','MediaPolicy','Gateway','Pairing'] as $file)require dirname(__DIR__).'/wp-ai-admin-cloud/src/'.$file.'.php';
+foreach(['Time','Diagnostics','Security','Transport','Store','QuotaPolicy','BatchAccounting','AbilitiesPolicy','Core','Skills','Unsplash','MediaPolicy','Gateway','Pairing'] as $file)require dirname(__DIR__).'/wp-ai-admin-cloud/src/'.$file.'.php';
 require dirname(__DIR__).'/includes/class-oai-gateway-pairing.php';require dirname(__DIR__).'/includes/class-oai-mcp.php';
 class BrowserTransport implements Transport,PairingTransport {
  public $wrongSite=false;public $lastToken='';
