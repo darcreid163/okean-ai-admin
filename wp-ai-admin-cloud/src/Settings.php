@@ -89,7 +89,7 @@ final class Settings {
         update_user_meta((int)$owner,self::ACCESS_META,'1');
     }
     public static function enabled(): bool {
-        if(defined('WP_AI_CLOUD_ENABLED'))return WP_AI_CLOUD_ENABLED===true;
+        if (get_option('wpai_gateway_manual_state_v1','')==='disabled') return false;
         // WordPress may return a cached boolean immediately after update_option,
         // but a scalar read back from the database is a string on later requests.
         return in_array(get_option('wpai_gateway_enabled',false),[true,1,'1'],true);
