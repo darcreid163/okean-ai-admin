@@ -388,6 +388,155 @@ final class Core {
      * binding first, then performs exactly one upstream tools/list request.
      * It never invokes a site tool, changes storage, or consumes user quota.
      */
+    public function diagnoseAccount(string $owner,int $now,?string $siteId=null): array {
+        Security::identifier($owner,64);
+        $account=$this->store->row('SELECT * FROM '.$this->store->table('accounts').' WHERE owner=?',[$owner]);
+        $user=function_exists('get_user_by')?get_user_by('id',(int)$owner):false;
+        $canRead=$user && function_exists('user_can')?user_can($user,'read'):null;
+        $revoked=function_exists('get_user_meta')?get_user_meta((int)$owner,'wpai_gateway_access_revoked',true)==='1':null;
+        $requiredExtensions=[];
+        foreach(['sodium','curl','pdo_mysql'] as $extension)$requiredExtensions[$extension]=extension_loaded($extension);
+        $tables=[];
+        foreach(['accounts','sites','balances','licenses','commerce_payments'] as $table)$tables[$table]=$this->store->hasTable($table);
+        $report=[
+            'owner'=>$owner,
+            'generated_at_moscow'=>Time::format($now),
+            'read_only'=>true,
+            'runtime'=>['gateway_enabled'=>Settings::enabled(),'php_version'=>PHP_VERSION,'extensions'=>$requiredExtensions,'tables'=>$tables,'policy_version'=>(string)($this->policy['version']??'unknown'),'quota_scheme'=>QuotaPolicy::scheme($this->policy)],
+            'permissions'=>['wordpress_user_exists'=>(bool)$user,'roles'=>$user&&is_array($user->roles)?array_values($user->roles):[],'can_read'=>$canRead,'service_access_revoked'=>$revoked],
+            'checks'=>[],
+            'account'=>null,
+            'license'=>null,
+            'quota'=>null,
+            'site'=>null,
+            'payments'=>['available'=>$tables['commerce_payments'],'records'=>null],
+        ];
+        $runtimePassed=!in_array(false,$requiredExtensions,true) && !in_array(false,array_diff_key($tables,['commerce_payments'=>true]),true);
+        $report['checks']['server_runtime']=['passed'=>$runtimePassed,'code'=>$runtimePassed?'ok':'server_dependency_missing'];
+        $report['checks']['wordpress_permissions']=['passed'=>$user!==false && $canRead===true && $revoked===false,'code'=>$user===false?'wordpress_user_missing':($canRead!==true?'wordpress_read_capability_missing':($revoked?'service_access_revoked':'ok'))];
+        if(!$account) {
+            $report['checks']['account_exists']=['passed'=>false,'code'=>'account_missing'];
+            return $report;
+        }
+        $report['account']=[
+            'exists'=>true,'disabled'=>(int)($account['disabled']??0)===1,
+            'plan'=>(string)($account['plan']??''),'quota_scheme'=>(string)($account['quota_scheme']??''),
+            'license_linked'=>!empty($account['license_id']),
+            'sequence'=>(int)($account['sequence']??0),
+        ];
+        $report['checks']['account_exists']=['passed'=>true,'code'=>'ok'];
+        $report['checks']['account_enabled']=['passed'=>(int)($account['disabled']??0)===0,'code'=>(int)($account['disabled']??0)===0?'ok':'account_disabled'];
+        $license=null;
+        if(!empty($account['license_id']) && $this->store->hasTable('licenses')) {
+            $license=$this->store->row('SELECT id,owner,plan,quota_scheme,status,starts_at,expires_at,activation_limit,activation_count,issued_at FROM '.$this->store->table('licenses').' WHERE id=? AND owner=?',[(string)$account['license_id'],$owner]);
+        }
+        if($license) {
+            $active=(string)$license['status']===Licenses::ACTIVE && (int)$license['starts_at']<=$now && ($license['expires_at']===null || (int)$license['expires_at']>$now);
+            $matches=(string)$license['plan']===(string)$account['plan'] && (string)$license['quota_scheme']===(string)$account['quota_scheme'];
+            $report['license']=[
+                'found'=>true,'id'=>(string)$license['id'],'status'=>(string)$license['status'],
+                'plan'=>(string)$license['plan'],'quota_scheme'=>(string)$license['quota_scheme'],
+                'starts_at_moscow'=>Time::format((int)$license['starts_at']),
+                'expires_at_moscow'=>$license['expires_at']===null?null:Time::format((int)$license['expires_at']),
+                'activation_limit'=>(int)$license['activation_limit'],'activation_count'=>(int)$license['activation_count'],
+                'active_by_dates'=>$active,'matches_account'=>$matches,
+            ];
+            $report['checks']['license_exists']=['passed'=>true,'code'=>'ok'];
+            $report['checks']['license_active']=['passed'=>$active,'code'=>$active?'ok':'license_not_active'];
+            $report['checks']['license_matches_account']=['passed'=>$matches,'code'=>$matches?'ok':'license_account_mismatch'];
+        } elseif(!empty($account['license_id'])) {
+            $report['license']=['found'=>false,'linked_id_present'=>true];
+            $report['checks']['license_exists']=['passed'=>false,'code'=>'linked_license_missing'];
+        } else {
+            $report['license']=['found'=>false,'linked_id_present'=>false];
+            $report['checks']['license_exists']=['passed'=>(string)$account['plan']==='free','code'=>(string)$account['plan']==='free'?'free_without_explicit_link':'paid_plan_without_license'];
+        }
+        try {
+            $terms=QuotaPolicy::terms($this->policy,$account);
+            $usage=$this->usage($owner,$now,$account);
+            $report['quota']=[
+                'plan'=>(string)$usage['plan'],'limit'=>$usage['limit'],'used'=>(int)$usage['used'],
+                'reserved'=>(int)$usage['reserved'],'remaining'=>$usage['remaining'],
+                'period'=>(string)$usage['period'],'period_kind'=>(string)$usage['period_kind'],
+                'timezone'=>(string)$usage['timezone'],'quota_status'=>(string)($usage['quota_status']??QuotaPolicy::QUOTA_APPROVED),
+                'policy_version'=>(string)$usage['policy_version'],
+            ];
+            $approved=($terms['quota_status']??QuotaPolicy::QUOTA_APPROVED)===QuotaPolicy::QUOTA_APPROVED;
+            $report['checks']['quota_policy']=['passed'=>true,'code'=>$approved?'ok':'quota_requires_owner_approval'];
+            $report['checks']['quota_balance']=['passed'=>$usage['remaining']===null || (int)$usage['remaining']>=0,'code'=>'ok'];
+        } catch(Fault $e) {
+            $report['checks']['quota_policy']=['passed'=>false,'code'=>$e->reason];
+        }
+        if($this->store->hasTable('commerce_payments')) {
+            $paymentCount=$this->store->row('SELECT COUNT(*) AS n FROM '.$this->store->table('commerce_payments').' WHERE owner=?',[$owner]);
+            $report['payments']=['available'=>true,'records'=>(int)($paymentCount['n']??0)];
+        }
+        if($siteId!==null && $siteId!=='') {
+            $site=$this->store->row('SELECT id,home,status,created_at,plugin_site_id,installation_id FROM '.$this->store->table('sites').' WHERE id=? AND owner=?',[$siteId,$owner]);
+            if($site) {
+                $report['site']=['found'=>true,'id'=>(string)$site['id'],'home'=>(string)$site['home'],'status'=>(string)$site['status'],'created_at'=>(string)$site['created_at'],'plugin_site_id_present'=>(string)$site['plugin_site_id']!=='','installation_id_present'=>(string)$site['installation_id']!=='' ];
+                $report['checks']['site_registration']=['passed'=>true,'code'=>'ok'];
+                $report['checks']['site_active']=['passed'=>(string)$site['status']==='active','code'=>(string)$site['status']==='active'?'ok':'site_not_active'];
+            } else {
+                $report['site']=['found'=>false];
+                $report['checks']['site_registration']=['passed'=>false,'code'=>'site_not_owned_or_missing'];
+            }
+        }
+        $report['passed']=!in_array(false,array_column($report['checks'],'passed'),true);
+        return $report;
+    }
+
+    /**
+     * Read-only operator diagnostic. It never returns the decrypted site token,
+     * status key, ciphertext, URL or any credential material.
+     */
+    public function diagnoseSiteCredential(string $owner,string $siteId): array {
+        $site=$this->ownedSite($owner,$siteId);
+        $sealed=(string)($site['token_sealed']??'');
+        $bytes=base64_decode($sealed,true);
+        $payloadValid=$bytes!==false && strlen($bytes)>=40;
+        if(!$payloadValid) return [
+            'site_id'=>$siteId,'owner'=>$owner,'status'=>$site['status'],
+            'sealed_payload_format_valid'=>false,'vault_key_loaded'=>true,'decryption_attempted'=>false,'credential_readable'=>false,'vault_binding_valid'=>false,
+            'binding_context'=>'site:'.$owner.':'.$siteId,'binding_failure_class'=>'invalid_sealed_payload',
+            'credential_format'=>'unreadable','site_token_format_valid'=>null,
+            'status_key_present'=>null,'failure'=>'invalid_sealed_secret',
+        ];
+        try {
+            $credential=$this->siteCredential($site);
+        } catch(Fault $e) {
+            return [
+                'site_id'=>$siteId,'owner'=>$owner,'status'=>$site['status'],
+                'sealed_payload_format_valid'=>true,'vault_key_loaded'=>true,'decryption_attempted'=>true,'credential_readable'=>false,'vault_binding_valid'=>$e->reason!=='secret_binding_failed',
+                'binding_context'=>'site:'.$owner.':'.$siteId,
+                'binding_failure_class'=>$e->reason==='secret_binding_failed'?'authentication_failed_unknown_cause':'credential_decode_failed',
+                'credential_format'=>'unreadable','site_token_format_valid'=>null,
+                'status_key_present'=>null,'failure'=>$e->reason,
+            ];
+        } catch(\Throwable $e) {
+            return [
+                'site_id'=>$siteId,'owner'=>$owner,'status'=>$site['status'],
+                'sealed_payload_format_valid'=>true,'vault_key_loaded'=>true,'decryption_attempted'=>true,'credential_readable'=>false,'vault_binding_valid'=>false,
+                'binding_context'=>'site:'.$owner.':'.$siteId,'binding_failure_class'=>'diagnostic_exception',
+                'credential_format'=>'unreadable','site_token_format_valid'=>null,
+                'status_key_present'=>null,'failure'=>'credential_diagnostic_failed',
+            ];
+        }
+        return [
+            'site_id'=>$siteId,'owner'=>$owner,'status'=>$site['status'],
+            'sealed_payload_format_valid'=>true,'vault_key_loaded'=>true,'decryption_attempted'=>true,'credential_readable'=>true,'vault_binding_valid'=>true,
+            'binding_context'=>'site:'.$owner.':'.$siteId,'binding_failure_class'=>null,
+            'credential_format'=>$credential['status_hash']===null?'legacy_token':'paired_token',
+            'site_token_format_valid'=>is_string($credential['token']) && preg_match('/^[A-Za-z0-9._~-]{20,512}$/D',$credential['token'])===1,
+            'status_key_present'=>is_string($credential['status_hash']) && preg_match('/^[a-f0-9]{64}$/D',$credential['status_hash'])===1,
+            'failure'=>null,
+        ];
+    }
+    /**
+     * Read-only admin diagnostic for one owned site. Checks the local Vault
+     * binding first, then performs exactly one upstream tools/list request.
+     * It never invokes a site tool, changes storage, or consumes user quota.
+     */
     public function diagnoseSiteConnection(string $owner,string $siteId): array {
         $credential=$this->diagnoseSiteCredential($owner,$siteId);
         $report=[
