@@ -72,7 +72,7 @@ $executions=$transport->executions;
 rejects(fn()=>$core->call($actor,$site['id'],'wp_get_site',['uncertain'=>true],'timeout-1',$now),'request_outcome_pending_reconciliation');
 check($transport->executions===$executions && $core->usage('1',$now)['reserved']===1,'Uncertain action retried or released');
 check($core->usage('2',$now)['used']===0,'Cross-account balance leak');
-check($core->usage('1',strtotime('2026-11-01T00:00:00Z'))['used']===0,'Day did not reset');
+check($core->usage('1',strtotime('2026-10-02T21:00:00Z'))['used']===0,'Moscow midnight did not reset the daily quota');
 check($core->usage('1',$now)['used']===1,'Earlier balance changed');
 $core->throttle('1','test_rate',$now,2); $core->throttle('1','test_rate',$now,2);
 rejects(fn()=>$core->throttle('1','test_rate',$now,2),'rate_limit_exceeded');
