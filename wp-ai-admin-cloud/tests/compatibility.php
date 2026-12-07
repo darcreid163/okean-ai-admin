@@ -15,6 +15,7 @@ function get_option($name,$default=false) {
 }
 function update_option($name,$value,$load=null) { global $options,$autoload; $options[$name]=$value; $autoload[$name]=$load; return true; }
 function add_option($name,$value,$deprecated='',$load=true) { global $options,$autoload; if(array_key_exists($name,$options))return false; $options[$name]=$value; $autoload[$name]=$load; return true; }
+function delete_option($name) { global $options,$autoload; $exists=array_key_exists($name,$options); unset($options[$name],$autoload[$name]); return $exists; }
 function current_time($type,$gmt=false) { return gmdate('Y-m-d H:i:s'); }
 function home_url($path='') { return 'https://wpaiadmin.ru'.$path; }
 function rest_url($path='') { return home_url('/wp-json/'.$path); }
