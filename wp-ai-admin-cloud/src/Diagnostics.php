@@ -59,6 +59,7 @@ final class Diagnostics {
 
     private static function token(string $value,int $max): string {
         $value=strtolower(trim($value));
+        if ($value==='') return '';
         return preg_match('/^[a-z0-9_.:-]{1,'.$max.'}$/D',$value)?$value:'invalid';
     }
     private static function location(): string {
