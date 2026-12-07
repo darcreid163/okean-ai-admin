@@ -16,6 +16,7 @@ $checks=[
     str_contains($diagnostics,'add_submenu_page'),
     str_contains($diagnostics,'function shutdown'),
     str_contains($diagnostics,'fatal_error'),
+    str_contains($diagnostics,'Time::format(time())'),
     str_contains($diagnostics,'if ($value===\'\') return \'\''),
     str_contains($diagnostics,"defined('WPAI_CLOUD_DIR')"),
     str_contains($diagnostics,'basename($normalized)===\'Diagnostics.php\''),
