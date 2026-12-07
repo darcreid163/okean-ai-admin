@@ -138,6 +138,41 @@ final class Licenses {
     }
 
     /**
+     * Move a licence from a retired quota scheme to the active daily catalogue.
+     * The licence remains authoritative; when it is currently linked to an
+     * account, the account projection is updated in the same transaction.
+     * Unknown or unapproved legacy plan mappings are left untouched (fail closed).
+     */
+    public static function migrateRetiredScheme(Store $store,array $policy,array $license,int $now): array {
+        $before=(string)($license['quota_scheme']??'');
+        if (!in_array($before,[QuotaPolicy::LEGACY,QuotaPolicy::CURRENT],true)) return $license;
+        $plan=QuotaPolicy::normalizePlan($before,(string)($license['plan']??''));
+        $scheme=QuotaPolicy::scheme($policy);
+        if ($plan===null || !QuotaPolicy::offers($policy,$scheme,$plan)) return $license;
+        $id=(string)($license['id']??'');
+        $owner=$license['owner']===null?null:(string)$license['owner'];
+        $changed=$store->transaction(function() use($store,$license,$id,$owner,$before,$plan,$scheme,$now): bool {
+            $updated=$store->execute(
+                'UPDATE '.$store->table('licenses').' SET plan=?,quota_scheme=?,sequence=sequence+1 WHERE id=? AND plan=? AND quota_scheme=?',
+                [$plan,$scheme,$id,(string)$license['plan'],$before]
+            )->rowCount();
+            if ($updated!==1) return false;
+            if ($owner!==null && $owner!=='') {
+                $store->execute(
+                    'UPDATE '.$store->table('accounts').' SET plan=?,quota_scheme=?,sequence=sequence+1 WHERE owner=? AND license_id=?',
+                    [$plan,$scheme,$owner,$id]
+                );
+            }
+            self::event($store,$id,$owner??'','quota_scheme_retired','system',[
+                'from_scheme'=>$before,'to_scheme'=>$scheme,
+                'from_plan'=>(string)$license['plan'],'to_plan'=>$plan
+            ],$now);
+            return true;
+        });
+        return $changed?self::row($store,$id):($store->row('SELECT * FROM '.$store->table('licenses').' WHERE id=?',[$id])??$license);
+    }
+
+    /**
      * Activate a key for a site owned by the authenticated account. The plan is
      * always derived from the licence row, never from the caller payload.
      */
