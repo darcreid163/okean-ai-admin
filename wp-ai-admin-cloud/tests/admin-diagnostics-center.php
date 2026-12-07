@@ -12,6 +12,7 @@ $checks=[
     'Licence status and account-plan binding are checked'=>str_contains($core,"license_matches_account") && str_contains($core,"license_active"),
     'Quota projection includes daily balance and timezone'=>str_contains($core,"'remaining'=>$usage['remaining']") && str_contains($core,"'timezone'=>(string)$usage['timezone']"),
     'Payment ledger availability is checked'=>str_contains($core,"commerce_payments"),
+    'Runtime dependencies and WordPress permissions are checked'=>str_contains($core,"server_runtime") && str_contains($core,"wordpress_permissions"),
     'Admin action is nonce-protected through shared handler'=>str_contains($admin,'diagnose_account'),
     'Dedicated diagnostics form is rendered'=>str_contains($admin,'Центр диагностики аккаунта, лицензии и квот'),
     'Site diagnostic also includes account report'=>str_contains($admin,"\$output['account_report']=\$core->diagnoseAccount"),
