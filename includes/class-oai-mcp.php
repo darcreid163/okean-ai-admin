@@ -69,12 +69,12 @@ class OAI_MCP {
  }
  private static function auth(){
   if(!get_option('oai_mcp_enabled',false))return new WP_Error('oai_mcp_disabled','MCP is disabled',array('status'=>403));
-  $license=OAI_License::can('mcp'); if(is_wp_error($license))return $license;
   $auth='';
   if(isset($_SERVER['HTTP_AUTHORIZATION'])) $auth=trim((string)wp_unslash($_SERVER['HTTP_AUTHORIZATION']));
   if(!$auth && isset($_SERVER['REDIRECT_HTTP_AUTHORIZATION'])) $auth=trim((string)wp_unslash($_SERVER['REDIRECT_HTTP_AUTHORIZATION']));
   if(!$auth)return new WP_Error('oai_mcp_auth_required','Bearer token or WordPress Application Password required',array('status'=>401));
   if(stripos($auth,'basic ')===0 && function_exists('wp_authenticate_application_password')){
+   $license=OAI_License::can('mcp');if(is_wp_error($license))return $license;
    $raw=base64_decode(trim(substr($auth,6)),true);
    if($raw!==false && strpos($raw,':')!==false){
     list($username,$password)=explode(':',$raw,2);
@@ -89,10 +89,21 @@ class OAI_MCP {
   }
   $parts=preg_split('/\s+/',trim($auth)); if(count($parts)!==2||strtolower($parts[0])!=='bearer')return new WP_Error('oai_mcp_auth','Bearer token or WordPress Application Password required',array('status'=>401));
   $paired=class_exists('OAI_Gateway_Pairing')?OAI_Gateway_Pairing::authenticate($parts[1]):false;
-  if($paired){self::$auth_context=array('user_id'=>(int)$paired['user']->ID,'client_id'=>$paired['client_id'],'scope'=>$paired['scope'],'quota_authority'=>'central_gateway');wp_set_current_user((int)$paired['user']->ID);return OAI_Rate_Limit::check('mcp',120,60);}
+  if($paired){
+   self::$auth_context=array('user_id'=>(int)$paired['user']->ID,'client_id'=>$paired['client_id'],'scope'=>$paired['scope'],'quota_authority'=>'central_gateway');
+   wp_set_current_user((int)$paired['user']->ID);
+   // Pairing is deliberately completed before Cloud entitlement exists. Refresh
+   // the signed projection first; if it is still unavailable, permit exactly
+   // one bootstrap proof tool and nothing else.
+   if(class_exists('OAI_Cloud_Usage'))OAI_Cloud_Usage::status(true,false);
+   $license=OAI_License::can('mcp');
+   if(is_wp_error($license))self::$auth_context['bootstrap_only']=true;
+   return OAI_Rate_Limit::check('mcp',120,60);
+  }
   $oauth=class_exists('OAI_MCP_OAuth')?OAI_MCP_OAuth::authenticate_access_token($parts[1]):false;
-  if($oauth){ self::$auth_context=array('user_id'=>(int)$oauth['user']->ID,'client_id'=>(string)$oauth['client_id'],'scope'=>(string)$oauth['scope']); wp_set_current_user((int)$oauth['user']->ID); return OAI_Rate_Limit::check('mcp',120,60); }
+  if($oauth){ $license=OAI_License::can('mcp');if(is_wp_error($license))return $license; self::$auth_context=array('user_id'=>(int)$oauth['user']->ID,'client_id'=>(string)$oauth['client_id'],'scope'=>(string)$oauth['scope']); wp_set_current_user((int)$oauth['user']->ID); return OAI_Rate_Limit::check('mcp',120,60); }
   if(!self::token_hash()||!hash_equals(self::token_hash(),hash('sha256',$parts[1])))return new WP_Error('oai_mcp_auth','Invalid MCP token',array('status'=>401));
+  $license=OAI_License::can('mcp');if(is_wp_error($license))return $license;
   $uid=absint(get_option('oai_mcp_token_user_id',0));
   $user=$uid?get_user_by('id',$uid):false;
   if(!$user || !user_can($user,'manage_options')) return new WP_Error('oai_mcp_auth','MCP token owner is not a valid administrator',array('status'=>403));
@@ -131,6 +142,12 @@ class OAI_MCP {
   $auth=self::auth();if(is_wp_error($auth))return self::unauthorized(($req->get_json_params()['id']??null),$auth);
   $body=$req->get_json_params();if(!is_array($body))return self::response(null,null,array('code'=>-32600,'message'=>'Invalid Request'));
   $id=$body['id']??null;$method=(string)($body['method']??'');$params=is_array($body['params']??null)?$body['params']:array();
+  if(!empty(self::$auth_context['bootstrap_only'])){
+   $bootstrapTool=strtolower((string)($params['name']??''));
+   $bootstrapArgs=is_array($params['arguments']??null)?$params['arguments']:array();
+   if($method!=='tools/call'||$bootstrapTool!=='system_manifest'||$bootstrapArgs!==array())
+    return self::response($id,null,array('code'=>-32031,'message'=>'Cloud entitlement must be verified before any MCP access; only the initial system_manifest proof is permitted'));
+  }
   if($method==='initialize'){self::refresh_paired_cloud_entitlements();return self::response($id,array('protocolVersion'=>OAI_MCP_VERSION,'capabilities'=>array('tools'=>array('listChanged'=>false),'resources'=>array('subscribe'=>false,'listChanged'=>false),'prompts'=>array('listChanged'=>false)),'serverInfo'=>array('name'=>'okean-ai-admin','version'=>OAI_VERSION,'vendor'=>'Андриянов Н.Г.')));}
   if($method==='notifications/initialized'||$method==='ping')return self::response($id,array());
   if($method==='tools/list'){self::refresh_paired_cloud_entitlements();return self::response($id,array('tools'=>self::tools()));}
