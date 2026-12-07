@@ -332,7 +332,7 @@ class OAI_Admin {
     <?php if($server_ready&&!$quota_pending):?>
      <div class="oai-kpi"><?php echo (int)$projection['remaining'];?><small> / <?php echo (int)$projection['limit'];?></small></div>
      <div class="oai-progress"><span style="width:<?php echo esc_attr($used_pct);?>%"></span></div>
-     <p class="oai-kpi-note">Осталось вызовов в текущем периоде. Использовано <?php echo (int)$projection['used'];?>, зарезервировано <?php echo (int)$projection['reserved'];?>. Период: <?php echo esc_html((string)$projection['period_start_utc']);?> — <?php echo esc_html((string)$projection['period_end_utc']);?> UTC.</p>
+     <p class="oai-kpi-note">Осталось вызовов в текущем периоде. Использовано <?php echo (int)$projection['used'];?>, зарезервировано <?php echo (int)$projection['reserved'];?>. Период: <?php echo esc_html(OAI_Cloud_Usage::format_moscow((string)$projection['period_start_utc']));?> — <?php echo esc_html(OAI_Cloud_Usage::format_moscow((string)$projection['period_end_utc']));?> МСК.</p>
     <?php elseif($quota_pending):?>
      <div class="oai-kpi">—</div>
      <p class="oai-kpi-note">Квота тарифа <?php echo esc_html($plan_label);?> ожидает утверждения владельцем. Использовано <?php echo (int)$projection['used'];?>. Платные вызовы приостановлены; чтение, проверки, квитанции и откат доступны.</p>
@@ -358,7 +358,7 @@ class OAI_Admin {
       <?php else:?>
        <div class="oai-quota-line"><strong><?php echo (int)$projection['remaining'];?></strong><span class="oai-muted">из <?php echo (int)$projection['limit'];?> вызовов осталось</span></div>
        <div class="oai-progress"><span style="width:<?php echo esc_attr($used_pct);?>%"></span></div>
-       <p class="oai-kpi-note">Использовано <?php echo (int)$projection['used'];?>, зарезервировано <?php echo (int)$projection['reserved'];?>. Период: <?php echo esc_html((string)$projection['period_start_utc']);?> — <?php echo esc_html((string)$projection['period_end_utc']);?> UTC.</p>
+       <p class="oai-kpi-note">Использовано <?php echo (int)$projection['used'];?>, зарезервировано <?php echo (int)$projection['reserved'];?>. Период: <?php echo esc_html(OAI_Cloud_Usage::format_moscow((string)$projection['period_start_utc']));?> — <?php echo esc_html(OAI_Cloud_Usage::format_moscow((string)$projection['period_end_utc']));?> МСК.</p>
       <?php endif;?>
       <p class="oai-kpi-note">Схема: <code><?php echo esc_html((string)$projection['quota_scheme']);?></code> · версия политики: <code><?php echo esc_html((string)$projection['policy_version']);?></code></p>
      </div>
@@ -369,8 +369,8 @@ class OAI_Admin {
         <dt>Ключ</dt><dd><code><?php echo esc_html($license_prefix);?>…</code></dd>
         <dt>Статус</dt><dd><?php echo esc_html(self::license_status_label($license_status));?></dd>
         <dt>Активации</dt><dd><?php echo (int)$license_activations;?> из <?php echo (int)$license_limit;?></dd>
-        <dt>Выдана</dt><dd><?php echo $license_issued?esc_html(gmdate('d.m.Y H:i',$license_issued).' UTC'):'—';?></dd>
-        <dt>Действует до</dt><dd><?php echo $license_expires?esc_html(gmdate('d.m.Y H:i',$license_expires).' UTC'):'бессрочно';?></dd>
+        <dt>Выдана</dt><dd><?php echo $license_issued?esc_html(OAI_Cloud_Usage::format_moscow($license_issued).' МСК'):'—';?></dd>
+        <dt>Действует до</dt><dd><?php echo $license_expires?esc_html(OAI_Cloud_Usage::format_moscow($license_expires).' МСК'):'бессрочно';?></dd>
        </dl>
        <p class="oai-kpi-note">Полный ключ показывается один раз при выдаче и не хранится на сервере; здесь отображается только безопасный префикс.</p>
       <?php else:?>
