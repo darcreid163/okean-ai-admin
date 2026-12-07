@@ -90,8 +90,7 @@ final class Admin {
                 check_admin_referer('wpai_gateway_'.$action,'wpai_gateway_nonce');
                 if ($action==='enable') { WordPress::enable(); $output=['gateway'=>'enabled']; }
                 elseif ($action==='disable') {
-                    if (defined('WP_AI_CLOUD_ENABLED')) throw new Fault('gateway_mode_managed_in_wp_config',409);
-                    update_option('wpai_gateway_enabled',false,false); $output=['gateway'=>'disabled'];
+                    WordPress::disable(); $output=['gateway'=>'disabled'];
                 } else {
                     // Licence issuance/activation and daily quota reset are server-side
                     // operator tasks and remain available while public Gateway is off.
