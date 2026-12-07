@@ -64,11 +64,11 @@ final class Diagnostics {
     }
     private static function location(): string {
         $trace=debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS,8);
-        $root=defined('WPAI_CLOUD_DIR')?rtrim(str_replace('\\\\','/',WPAI_CLOUD_DIR),'/').'/':'';
+        $root=defined('WPAI_CLOUD_DIR')?rtrim(str_replace(chr(92),'/',WPAI_CLOUD_DIR),'/').'/':'';
         foreach($trace as $frame) {
             $file=$frame['file']??'';
             if (!is_string($file) || $file==='' || $root==='') continue;
-            $normalized=str_replace('\\\\','/',$file);
+            $normalized=str_replace(chr(92),'/',$file);
             if (strpos($normalized,$root)!==0 || basename($normalized)==='Diagnostics.php') continue;
             return basename($normalized).':'.max(0,(int)($frame['line']??0));
         }
