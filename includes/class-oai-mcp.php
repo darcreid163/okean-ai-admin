@@ -146,14 +146,31 @@ class OAI_MCP {
   $body=$req->get_json_params();if(!is_array($body))return self::response(null,null,array('code'=>-32600,'message'=>'Invalid Request'));
   $id=$body['id']??null;$method=(string)($body['method']??'');$params=is_array($body['params']??null)?$body['params']:array();
   if(!empty(self::$auth_context['bootstrap_only'])){
-   $bootstrapTool=strtolower((string)($params['name']??''));
-   $bootstrapArgs=is_array($params['arguments']??null)?$params['arguments']:array();
-   if($method!=='tools/call'||$bootstrapTool!=='system_manifest'||$bootstrapArgs!==array())
-    return self::response($id,null,array('code'=>-32031,'message'=>'Cloud entitlement must be verified before any MCP access; only the initial system_manifest proof is permitted'));
+   // MCP clients must complete protocol negotiation before calling a tool.
+   // Keep the bootstrap surface deliberately narrow: protocol handshake,
+   // discovery of one proof tool, and that proof call with no arguments.
+   $bootstrapProtocolAllowed=in_array($method,array('initialize','notifications/initialized','ping','tools/list'),true);
+   $bootstrapToolAllowed=false;
+   if($method==='tools/call'){
+    $bootstrapTool=strtolower((string)($params['name']??''));
+    $bootstrapArgs=is_array($params['arguments']??null)?$params['arguments']:array();
+    $bootstrapToolAllowed=$bootstrapTool==='system_manifest'&&$bootstrapArgs===array();
+   }
+   if(!$bootstrapProtocolAllowed&&!$bootstrapToolAllowed)
+    return self::response($id,null,array('code'=>-32031,'message'=>'Cloud entitlement must be verified before MCP access; bootstrap permits protocol negotiation and only the argument-free system_manifest proof'));
   }
   if($method==='initialize'){self::refresh_paired_cloud_entitlements();return self::response($id,array('protocolVersion'=>OAI_MCP_VERSION,'capabilities'=>array('tools'=>array('listChanged'=>false),'resources'=>array('subscribe'=>false,'listChanged'=>false),'prompts'=>array('listChanged'=>false)),'serverInfo'=>array('name'=>'okean-ai-admin','version'=>OAI_VERSION,'vendor'=>'Андриянов Н.Г.')));}
   if($method==='notifications/initialized'||$method==='ping')return self::response($id,array());
-  if($method==='tools/list'){self::refresh_paired_cloud_entitlements();return self::response($id,array('tools'=>self::tools()));}
+  if($method==='tools/list'){
+   self::refresh_paired_cloud_entitlements();
+   $availableTools=self::tools();
+   if(!empty(self::$auth_context['bootstrap_only'])){
+    $availableTools=array_values(array_filter($availableTools,static function($tool){
+     return is_array($tool)&&strtolower((string)($tool['name']??''))==='system_manifest';
+    }));
+   }
+   return self::response($id,array('tools'=>$availableTools));
+  }
   if($method==='resources/list')return self::response($id,array('resources'=>self::resources()));
   if($method==='resources/read'){ if(!self::has_scope('mcp:read')) return self::scope_error($id,'mcp:read'); return self::resource_read($id,$params); }
   if($method==='prompts/list')return self::response($id,array('prompts'=>self::prompts()));
