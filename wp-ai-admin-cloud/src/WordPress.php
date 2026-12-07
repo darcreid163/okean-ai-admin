@@ -291,7 +291,7 @@ final class WordPress {
     private static function response(mixed $value,int $status=200): \WP_REST_Response {
         return new \WP_REST_Response($value,$status,['Cache-Control'=>'no-store','Content-Type'=>'application/json; charset=utf-8','X-Content-Type-Options'=>'nosniff']);
     }
-    private static function safe(callable $fn): \\WP_REST_Response {
+    private static function safe(callable $fn): \WP_REST_Response {
         $started=microtime(true);
         try {
             $response=$fn();
@@ -302,7 +302,7 @@ final class WordPress {
             $r=self::response(['error'=>$e->reason,'incident'=>Diagnostics::incident()],$e->status);
             if ($e->status===401) $r->header('WWW-Authenticate',Surface::challenge());
             return $r;
-        } catch (\\Throwable $e) {
+        } catch (\Throwable $e) {
             Diagnostics::record('critical','rest','uncaught_exception','exception_'.(int)$e->getCode(),(int)round((microtime(true)-$started)*1000));
             error_log('[WP AI Admin Cloud] rest_failure incident='.Diagnostics::incident().' type='.get_class($e).' location='.basename($e->getFile()).':'.$e->getLine());
             return self::response(['error'=>'gateway_service_unavailable','incident'=>Diagnostics::incident()],503);
