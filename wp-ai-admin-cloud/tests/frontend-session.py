@@ -156,7 +156,7 @@ class FrontendSession(unittest.TestCase):
         status, _, body = self.request('/wpai-cloud/connect', 'wordpress_logged_in_fixture=validated-session')
         self.assertEqual(status, 200)
         self.assertIn('Период учёта: сутки (МСК)', body)
-        self.assertIn('2026-10-23T00:00:00Z', body)
+        self.assertIn('23.10.2026 00:00 МСК', body)
         self.assertIn('https://wpaiadmin.ru/mcp', body)
         self.assertIn('Подключить автоматически', body)
         self.assertNotIn('Сохранены прежние месячные условия', body)
@@ -167,7 +167,7 @@ class FrontendSession(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn('<strong>FREE</strong>', body)
         self.assertIn('Период учёта: сутки (МСК)', body)
-        self.assertIn('2026-10-23T00:00:00Z', body)
+        self.assertIn('23.10.2026 00:00 МСК', body)
         self.assertIn('Подключить автоматически', body)
 
     def test_legacy_pro_migrates_to_daily_terms(self):
@@ -175,7 +175,7 @@ class FrontendSession(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn('<strong>PRO</strong>', body)
         self.assertIn('Период учёта: сутки (МСК)', body)
-        self.assertIn('2026-10-23T00:00:00Z', body)
+        self.assertIn('23.10.2026 00:00 МСК', body)
         self.assertNotIn('Сохранены прежние месячные условия', body)
         self.assertIn('Подключить автоматически', body)
 
