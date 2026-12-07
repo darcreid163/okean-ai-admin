@@ -30,7 +30,8 @@ class OAI_Diagnostics {
    if($name==='filesystem') $ok=!empty($data['uploads_writable']);
    $issues[]=array('component'=>$name,'status'=>$ok?'ok':'warning','details'=>$data);
   }
-  return array('ok'=>true,'generated_at'=>current_time('mysql',true),'issues'=>$issues,'checks'=>$checks);
+  $generatedUtc=current_time('mysql',true);
+  return array('ok'=>true,'generated_at'=>OAI_Cloud_Usage::format_moscow($generatedUtc,'Y-m-d H:i:s'),'generated_at_utc'=>$generatedUtc,'timezone'=>'Europe/Moscow','issues'=>$issues,'checks'=>$checks);
  }
 }
 
