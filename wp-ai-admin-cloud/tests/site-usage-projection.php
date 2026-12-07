@@ -94,8 +94,9 @@ $ledger=$core->usage('1',$now);
 usageCheck($ledger['used']===1,'Fixture usage was not recorded');
 $after=$core->siteUsage($homeA,$keyA,$now+1);
 $afterClaims=usageClaims($after);
-foreach(['limit','used','reserved','remaining','period','period_kind','quota_scheme','policy_version'] as $field)
+foreach(['limit','used','reserved','remaining','period','quota_scheme','policy_version'] as $field)
     usageCheck($afterClaims[$field]===$ledger[$field],'Projection '.$field.' differs from the ledger');
+usageCheck($afterClaims['quota_period_kind']===$ledger['period_kind']&&$afterClaims['quota_timezone']==='Europe/Moscow','Projection effective quota calendar differs from the ledger');
 usageCheck($afterClaims['remaining']===$afterClaims['limit']-$afterClaims['used']-$afterClaims['reserved'],'Projection remaining is not derived by the server');
 
 // Nothing credential-shaped leaks through the read-only projection.
