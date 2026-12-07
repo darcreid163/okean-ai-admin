@@ -79,6 +79,31 @@ final class Admin {
         echo '<details><summary>Показать полный JSON диагностики</summary><pre style="white-space:pre-wrap;max-height:420px;overflow:auto">'.esc_html(wp_json_encode($report,JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES)).'</pre></details>';
         echo '</section>';
     }
+    /** Render a privacy-safe account/licence/quota diagnostic report. */
+    private static function accountDiagnosticPanel(array $report): void {
+        $labels=[
+            'account_exists'=>'Аккаунт существует','account_enabled'=>'Аккаунт не заблокирован',
+            'license_exists'=>'Лицензия найдена / корректен Free','license_active'=>'Лицензия активна',
+            'license_matches_account'=>'Тариф аккаунта совпадает с лицензией',
+            'quota_policy'=>'Политика квоты доступна','quota_balance'=>'Баланс квоты корректен',
+            'site_registration'=>'Регистрация сайта найдена','site_active'=>'Подключение сайта активно',
+        ];
+        echo '<section class="notice" style="margin:18px 0;padding:12px 16px"><h2>Диагностика аккаунта и лицензии</h2>';
+        echo '<p>Аккаунт: <code>'.esc_html((string)($report['owner']??'')).'</code> · Время МСК: <code>'.esc_html((string)($report['generated_at_moscow']??'')).'</code> · Только чтение: да</p>';
+        echo '<h3>Результаты проверок</h3><table class="widefat striped" style="max-width:1000px"><thead><tr><th>Проверка</th><th>Результат</th><th>Код</th></tr></thead><tbody>';
+        foreach((array)($report['checks']??[]) as $key=>$check) {
+            $passed=($check['passed']??false)===true;
+            echo '<tr><td>'.esc_html($labels[$key]??(string)$key).'</td><td>'.($passed?'<strong style="color:#16803c">OK</strong>':'<strong style="color:#b32d2e">ПРОБЛЕМА</strong>').'</td><td><code>'.esc_html((string)($check['code']??'unknown')).'</code></td></tr>';
+        }
+        echo '</tbody></table>';
+        foreach(['account'=>'Аккаунт','license'=>'Лицензия','quota'=>'Квота','site'=>'Подключённый сайт','payments'=>'Платёжные записи'] as $key=>$label) {
+            if(!isset($report[$key])) continue;
+            echo '<h3>'.esc_html($label).'</h3><pre style="white-space:pre-wrap;max-height:240px;overflow:auto">'.esc_html(wp_json_encode($report[$key],JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES)).'</pre>';
+        }
+        echo '<p><strong>Итог:</strong> '.(!empty($report['passed'])?'Критические проверки пройдены':'Есть проверки с ошибками или предупреждениями').'. Никакие данные не изменялись, квота не расходовалась.</p>';
+        echo '</section>';
+    }
+
     public static function page(): void {
         if (!current_user_can('manage_options')) return;
         nocache_headers();
@@ -157,12 +182,18 @@ final class Admin {
                     } elseif ($action==='license_reactivate') {
                         if(self::submitted('license_confirm')!=='REACTIVATE') throw new Fault('license_reactivate_confirmation_required',409);
                         $output=$core->reactivateLicense((string)get_current_user_id(),self::submitted('license_id'),time());
+                    } elseif ($action==='diagnose_account') {
+                        $target=self::submitted('diagnostic_owner');
+                        if($target==='' || !preg_match('/^[0-9]{1,20}$/D',$target)) throw new Fault('invalid_diagnostic_owner');
+                        $site=self::submitted('diagnostic_site');
+                        $output=['account_report'=>$core->diagnoseAccount($target,time(),$site===''?null:$site)];
                     } elseif ($action==='diagnose_site') {
                         $site=self::submitted('site_id');
                         $owned=array_column($core->sites($owner),'id');
                         if(!in_array($site,$owned,true)) throw new Fault('invalid_site_selection',403);
                         $output=$core->diagnoseSiteConnection($owner,$site);
                         $output['credential']['vault_key_source']=Settings::keySource();
+                        $output['account_report']=$core->diagnoseAccount($owner,time(),$site);
                     } elseif ($action==='test') $output=self::smoke(self::submitted('gateway_token'),self::submitted('site_id'));
                     else throw new Fault('unknown_form_action');
                 }
@@ -185,9 +216,14 @@ final class Admin {
             }
         }
         echo '<hr><h2>Cloud Gateway — рабочий режим</h2><p>Состояние: <strong>'.(WordPress::configured()?'ВКЛЮЧЁН':'НЕ РАБОТАЕТ / ТРЕБУЕТ НАСТРОЙКИ').'</strong> · MCP: <code>'.esc_html(Settings::endpoint()).'</code></p>';
+        echo '<h3>Центр диагностики аккаунта, лицензии и квот</h3><p>Введите ID пользователя Cloud Core. Проверка только читает данные: аккаунт, статус лицензии, соответствие тарифа, дневной баланс по Москве, регистрацию сайта и наличие платёжных записей. Секреты и ключи не выводятся.</p>';
+        self::form('diagnose_account','Запустить диагностику аккаунта','<p><label>ID пользователя Cloud Core<br><input name="diagnostic_owner" inputmode="numeric" pattern="[0-9]{1,20}" required autocomplete="off" size="24"></label></p><p><label>Необязательный site_id<br><input name="diagnostic_site" maxlength="80" autocomplete="off" size="48"></label></p>');
         echo '<p>Каждый зарегистрированный пользователь WordPress сразу получает серверную лицензию FREE и полный доступ к Gateway без бета-допуска: 50 действий в сутки по московскому времени, без оплаты и ручного подтверждения. Платные тарифы активируются только после подтверждённой оплаты Robokassa либо ручной выдачи лицензии администратором Cloud Core. Дневные квоты: Daily — 500, Pro — 2 000, PRO+ — 5 000, PRO++ — 10 000 действий в сутки по московскому времени. Native-плагин не может самостоятельно менять тариф, лицензию или квоту. Исторические аккаунты legacy_monthly_v1 сохраняют прежние месячные лимиты до отдельно авторизованного перевода; границы периодов рассчитываются по московскому календарю. Cloud Core — единственный источник плана, лицензии и квоты. Ручной сброс дневной квоты доступен только администратору на стороне сервера; публичного REST/MCP-инструмента для сброса нет.</p>';
         if ($output!==null) {
-            if(isset($output['credential'],$output['upstream'])) self::diagnosticPanel($output);
+            if(isset($output['credential'],$output['upstream'])) {
+                self::diagnosticPanel($output);
+                if(isset($output['account_report'])) self::accountDiagnosticPanel($output['account_report']);
+            } elseif(isset($output['account_report'])) self::accountDiagnosticPanel($output['account_report']);
             else echo '<pre style="white-space:pre-wrap">'.esc_html(wp_json_encode($output,JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES)).'</pre>';
         }
         if ($secret!==null) {
