@@ -65,7 +65,7 @@ final class Diagnostics {
         $trace=debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS,5);
         foreach($trace as $frame) {
             $file=$frame['file']??'';
-            if (is_string($file) && $file!=='' && strpos($file,WP_CONTENT_DIR)!==0) {
+            if (is_string($file) && $file!=='' && strpos($file,(defined('WP_CONTENT_DIR')?WP_CONTENT_DIR:''))!==0) {
                 return basename($file).':'.max(0,(int)($frame['line']??0));
             }
         }
