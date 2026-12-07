@@ -11,16 +11,16 @@ final class Time {
 
     public static function format(int|string $value,string $format='Y-m-d H:i:s'): string {
         try {
-            $utc=new \\DateTimeZone('UTC');
+            $utc=new \DateTimeZone('UTC');
             if (is_int($value) || (is_string($value) && preg_match('/^-?[0-9]{1,12}$/D',$value))) {
-                $date=new \\DateTimeImmutable('@'.(string)$value);
+                $date=new \DateTimeImmutable('@'.(string)$value);
             } elseif (is_string($value) && preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}$/D',$value)) {
-                $date=\\DateTimeImmutable::createFromFormat('!Y-m-d H:i:s',$value,$utc);
+                $date=\DateTimeImmutable::createFromFormat('!Y-m-d H:i:s',$value,$utc);
                 if (!$date) return '';
             } else {
-                $date=new \\DateTimeImmutable((string)$value,$utc);
+                $date=new \DateTimeImmutable((string)$value,$utc);
             }
-            return $date->setTimezone(new \\DateTimeZone(self::ZONE))->format($format);
+            return $date->setTimezone(new \DateTimeZone(self::ZONE))->format($format);
         } catch (\\Throwable $e) {
             return '';
         }
