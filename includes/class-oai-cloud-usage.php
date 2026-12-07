@@ -18,6 +18,18 @@ class OAI_Cloud_Usage {
  const RETRY=60;
  const CACHE_PREFIX='oai_cloud_usage_';
 
+ /** Format a UTC epoch/SQL/ISO timestamp for the fixed Moscow display zone. */
+ public static function format_moscow($value,$format='d.m.Y H:i'){
+  try{
+   $utc=new \\DateTimeZone('UTC');
+   if(is_int($value)||(is_string($value)&&preg_match('/^-?[0-9]{1,12}$/D',$value)))$date=new \\DateTimeImmutable('@'.(string)$value);
+   elseif(is_string($value)&&preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}$/D',$value))$date=\\DateTimeImmutable::createFromFormat('!Y-m-d H:i:s',$value,$utc);
+   else $date=new \\DateTimeImmutable((string)$value,$utc);
+   if(!$date)return '';
+   return $date->setTimezone(new \\DateTimeZone('Europe/Moscow'))->format($format);
+  }catch(Throwable $e){return '';}
+ }
+
  private static function unb64($value){
   if(!is_string($value)||$value===''||!preg_match('/^[A-Za-z0-9_-]+$/D',$value))return null;
   $padding=(4-strlen($value)%4)%4;
@@ -96,7 +108,7 @@ class OAI_Cloud_Usage {
    if($claims['license_expires_at']!==null&&(!is_int($claims['license_expires_at'])||$claims['license_expires_at']<=$claims['license_issued_at']))return $bad('license');
   }
   if(!is_string($claims['period']??null)||!preg_match('/^[0-9]{4}-[0-9]{2}(-[0-9]{2})?$/D',$claims['period']))return $bad('claims');
-  if(!in_array($claims['period_kind']??null,array('calendar_day_utc','calendar_month_utc'),true))return $bad('claims');
+  if(!in_array($claims['period_kind']??null,array('calendar_day_utc','calendar_month_utc','calendar_day_moscow','calendar_month_moscow'),true))return $bad('claims');
   if(!in_array($claims['quota_scheme']??null,array('tariffs_v2','tariffs_v3','legacy_monthly_v1'),true))return $bad('claims');
   // tariffs_v3 is the currently approved daily catalogue. Keep legacy monthly
   // projections readable, but never let a signed current projection revive
@@ -104,12 +116,14 @@ class OAI_Cloud_Usage {
   if(($claims['quota_scheme']??null)==='tariffs_v3'){
    $plan=$claims['plan'];
    if(!preg_match('/^[a-z0-9_]{1,32}$/D',$plan))return $bad('tariff_plan');
-   if(($claims['period_kind']??null)!=='calendar_day_utc'||!preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/D',$claims['period']))return $bad('tariff_period');
+   if(!in_array($claims['period_kind']??null,array('calendar_day_utc','calendar_day_moscow'),true)||!preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/D',$claims['period']))return $bad('tariff_period');
   }
   if(!is_string($claims['period_start_utc']??null)||!preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$/D',$claims['period_start_utc']))return $bad('claims');
   if(!is_string($claims['period_end_utc']??null)||!preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$/D',$claims['period_end_utc']))return $bad('claims');
   if(!is_string($claims['policy_version']??null)||$claims['policy_version']===''||strlen($claims['policy_version'])>80)return $bad('claims');
-  if(($claims['timezone']??null)!=='UTC')return $bad('claims');
+  if(!in_array($claims['timezone']??null,array('UTC','Europe/Moscow'),true))return $bad('claims');
+  if(($claims['timezone']??'')==='Europe/Moscow'&&str_ends_with((string)$claims['period_kind'],'_utc'))return $bad('timezone_period_mismatch');
+  if(($claims['timezone']??'')==='UTC'&&str_ends_with((string)$claims['period_kind'],'_moscow'))return $bad('timezone_period_mismatch');
   $now=(int)$now;
   if($now<$claims['issued_at']-self::SKEW)return $bad('not_yet_valid');
   if($now>$claims['expires_at']+self::SKEW)return $bad('expired');
