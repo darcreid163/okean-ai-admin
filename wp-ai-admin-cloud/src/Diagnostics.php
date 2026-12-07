@@ -150,9 +150,9 @@ final class Diagnostics {
         foreach(['warning','error','critical'] as $v) echo '<option value="'.esc_attr($v).'" '.selected($level,$v,false).'>'.esc_html($v).'</option>';
         echo '</select></label> <button class="button">Фильтровать</button> <a class="button" href="'.esc_url(admin_url('tools.php?page=wpai-cloud-diagnostics')).'">Сбросить</a></form>';
         echo '<p>Последние 200 событий · хранение до '.self::RETENTION_DAYS.' дней · максимум '.number_format_i18n(self::MAX_ROWS).' записей.</p>';
-        echo '<table class="widefat striped"><thead><tr><th>Время UTC</th><th>Уровень</th><th>Событие</th><th>Компонент</th><th>Код</th><th>Incident</th><th>Correlation</th><th>Место</th><th>Пользователь</th><th>мс</th></tr></thead><tbody>';
+        echo '<table class="widefat striped"><thead><tr><th>Время МСК</th><th>Уровень</th><th>Событие</th><th>Компонент</th><th>Код</th><th>Incident</th><th>Correlation</th><th>Место</th><th>Пользователь</th><th>мс</th></tr></thead><tbody>';
         foreach((array)$rows as $row) {
-            echo '<tr><td>'.esc_html((string)$row['created_at']).'</td><td>'.esc_html((string)$row['level']).'</td><td>'.esc_html((string)$row['event']).'</td><td>'.esc_html((string)$row['component']).'</td><td><code>'.esc_html((string)$row['error_code']).'</code></td><td><code>'.esc_html((string)$row['incident_id']).'</code></td><td><code>'.esc_html((string)$row['correlation_id']).'</code></td><td>'.esc_html((string)$row['location']).'</td><td>'.esc_html((string)$row['actor_id']).'</td><td>'.(int)$row['duration_ms'].'</td></tr>';
+            echo '<tr><td>'.esc_html(Time::format((string)$row['created_at'])).'</td><td>'.esc_html((string)$row['level']).'</td><td>'.esc_html((string)$row['event']).'</td><td>'.esc_html((string)$row['component']).'</td><td><code>'.esc_html((string)$row['error_code']).'</code></td><td><code>'.esc_html((string)$row['incident_id']).'</code></td><td><code>'.esc_html((string)$row['correlation_id']).'</code></td><td>'.esc_html((string)$row['location']).'</td><td>'.esc_html((string)$row['actor_id']).'</td><td>'.(int)$row['duration_ms'].'</td></tr>';
         }
         if (!$rows) echo '<tr><td colspan="10">Событий пока нет.</td></tr>';
         echo '</tbody></table></div>';
