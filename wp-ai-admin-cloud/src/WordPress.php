@@ -291,10 +291,22 @@ final class WordPress {
     private static function response(mixed $value,int $status=200): \WP_REST_Response {
         return new \WP_REST_Response($value,$status,['Cache-Control'=>'no-store','Content-Type'=>'application/json; charset=utf-8','X-Content-Type-Options'=>'nosniff']);
     }
-    private static function safe(callable $fn): \WP_REST_Response {
-        try { return $fn(); }
-        catch (Fault $e) { $r=self::response(['error'=>$e->reason],$e->status); if ($e->status===401) $r->header('WWW-Authenticate',Surface::challenge()); return $r; }
-        catch (\Throwable $e) { error_log('WP AI Admin Cloud: '.get_class($e).': '.$e->getMessage()); return self::response(['error'=>'cloud_service_unavailable'],503); }
+    private static function safe(callable $fn): \\WP_REST_Response {
+        $started=microtime(true);
+        try {
+            $response=$fn();
+            Diagnostics::record('info','rest','request_completed','',(int)round((microtime(true)-$started)*1000));
+            return $response;
+        } catch (Fault $e) {
+            Diagnostics::record($e->status>=500?'error':'warning','rest','request_rejected',$e->reason,(int)round((microtime(true)-$started)*1000));
+            $r=self::response(['error'=>$e->reason,'incident'=>Diagnostics::incident()],$e->status);
+            if ($e->status===401) $r->header('WWW-Authenticate',Surface::challenge());
+            return $r;
+        } catch (\\Throwable $e) {
+            Diagnostics::record('critical','rest','uncaught_exception','exception_'.(int)$e->getCode(),(int)round((microtime(true)-$started)*1000));
+            error_log('[WP AI Admin Cloud] rest_failure incident='.Diagnostics::incident().' type='.get_class($e).' location='.basename($e->getFile()).':'.$e->getLine());
+            return self::response(['error'=>'gateway_service_unavailable','incident'=>Diagnostics::incident()],503);
+        }
     }
     /** Provision a server-owned Free baseline immediately after WordPress registration. */
     public static function provisionRegisteredUser(int $userId): void {
