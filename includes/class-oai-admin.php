@@ -332,7 +332,7 @@ class OAI_Admin {
     <?php if($server_ready&&!$quota_pending):?>
      <div class="oai-kpi"><?php echo (int)$projection['remaining'];?><small> / <?php echo (int)$projection['limit'];?></small></div>
      <div class="oai-progress"><span style="width:<?php echo esc_attr($used_pct);?>%"></span></div>
-     <p class="oai-kpi-note">Осталось вызовов в текущем периоде. Использовано <?php echo (int)$projection['used'];?>, зарезервировано <?php echo (int)$projection['reserved'];?>. Период: <?php echo esc_html((string)$projection['period_start_utc']);?> — <?php echo esc_html((string)$projection['period_end_utc']);?> UTC.</p>
+     <p class="oai-kpi-note">Осталось вызовов в текущем периоде. Использовано <?php echo (int)$projection['used'];?>, зарезервировано <?php echo (int)$projection['reserved'];?>. Период: <?php echo esc_html((string)$projection['period']);?> (МСК, Europe/Moscow). Технические границы периода: <?php echo esc_html((string)$projection['period_start_utc']);?> — <?php echo esc_html((string)$projection['period_end_utc']);?> UTC.</p>
     <?php elseif($quota_pending):?>
      <div class="oai-kpi">—</div>
      <p class="oai-kpi-note">Квота тарифа <?php echo esc_html($plan_label);?> ожидает утверждения владельцем. Использовано <?php echo (int)$projection['used'];?>. Платные вызовы приостановлены; чтение, проверки, квитанции и откат доступны.</p>
