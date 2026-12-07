@@ -88,12 +88,12 @@ $reconciledRetry=$core->call($actor,$site['id'],'wp_get_site',['uncertain'=>true
 check($reconciledRetry['reconciled']===true && $transport->executions===$before,'Reconciled action redispatched');
 $core->setPlan('operator','1','pro',$now);
 $proUsage=$core->usage('1',$now);
-check($proUsage['limit']===2000 && $proUsage['used']===1 && $proUsage['period_kind']===WPAICloudGateway\QuotaPolicy::DAY,'Upgraded Pro must share the same UTC daily quota window');
-$oldBalance=$store->row('SELECT used,reserved FROM '.$store->table('balances').' WHERE owner=? AND period=?',['1',gmdate('Y-m-d',$now)]);
+check($proUsage['limit']===2000 && $proUsage['used']===1 && $proUsage['period_kind']===WPAICloudGateway\QuotaPolicy::DAY,'Upgraded Pro must share the same Moscow daily quota window');
+$oldBalance=$store->row('SELECT used,reserved FROM '.$store->table('balances').' WHERE owner=? AND period=?',['1',$proUsage['period']]);
 check($oldBalance !== null && (int)$oldBalance['used']===1 && (int)$oldBalance['reserved']===0,'Upgrade modified the current Free daily balance');
 $core->setPlan('operator','1','free',$now);
 check($core->usage('1',$now)['used']===1 && $core->usage('1',$now)['period_kind']===WPAICloudGateway\QuotaPolicy::DAY,'Returning to Free lost current daily consumption');
-$period=gmdate('Y-m-d',$now);
+$period=(string)$proUsage['period'];
 $store->execute('UPDATE '.$store->table('balances').' SET used=?,reserved=? WHERE owner=? AND period=?',[7,2,'1',$period]);
 $manualReset=$core->resetDailyQuota('9001','1',$now);
 check($manualReset['reset']===true && $manualReset['previous_used']===7 && $manualReset['used']===0,'Manual daily reset did not clear used units');
@@ -178,7 +178,7 @@ check(count($core->sites('capacity'))===Core::MAX_SITES,'Reactivation must consu
 $core->ensureAccount('recovery'); $recoverSite=$core->connect('recovery','https://recovery.example.com','fixture-site-admin-token-recovery',$now);
 $recoverToken=$core->mint('recovery',[$recoverSite['id']],['mcp:read','mcp:write'],$now);
 $recoverActor=$core->authenticate($recoverToken['access_token'],$now);
-$store->execute('INSERT INTO '.$store->table('balances').' (owner,period,used,reserved) VALUES (?,?,?,?)',['recovery',gmdate('Y-m-d',$now),100,0]);
+$store->execute('INSERT INTO '.$store->table('balances').' (owner,period,used,reserved) VALUES (?,?,?,?)',['recovery',$core->usage('recovery',$now)['period'],100,0]);
 rejects(fn()=>$core->call($recoverActor,$recoverSite['id'],'wp_get_site',[],'quota-denied',$now),'daily_quota_exhausted');
 foreach (['operation_verify','operation_get_receipt','operation_rollback','batch_rollback'] as $tool) {
     $result=$core->call($recoverActor,$recoverSite['id'],$tool,[],'free-'.$tool,$now);
