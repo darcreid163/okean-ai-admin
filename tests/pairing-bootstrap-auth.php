@@ -14,7 +14,7 @@ $auth = substr($source, $authStart, $authEnd - $authStart);
 $header = strpos($auth, "$"."auth='';");
 $paired = strpos($auth, "OAI_Gateway_Pairing::authenticate");
 $refresh = strpos($auth, "OAI_Cloud_Usage::status(true,false)");
-$entitlement = strpos($auth, "OAI_License::can('mcp')");
+$entitlement = $paired === false ? false : strpos($auth, "OAI_License::can('mcp')", $paired);
 if ($header === false || $paired === false || $refresh === false || $entitlement === false || !($header < $paired && $paired < $entitlement && $entitlement < $refresh)) {
     throw new RuntimeException('Paired Gateway credentials must be identified before entitlement; missing entitlement must trigger a bounded refresh');
 }
