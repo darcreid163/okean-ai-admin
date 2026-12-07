@@ -109,7 +109,24 @@ class OAI_Cloud_Usage {
   if(!is_string($claims['period_start_utc']??null)||!preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$/D',$claims['period_start_utc']))return $bad('claims');
   if(!is_string($claims['period_end_utc']??null)||!preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$/D',$claims['period_end_utc']))return $bad('claims');
   if(!is_string($claims['policy_version']??null)||$claims['policy_version']===''||strlen($claims['policy_version'])>80)return $bad('claims');
+  // UTC is retained only for absolute timestamp serialization. The signed
+  // quota calendar itself is always the Moscow civil day. Require both
+  // explicit fields and prove that the UTC instants are exactly Moscow
+  // midnight boundaries; never accept an older UTC-only projection.
   if(($claims['timezone']??null)!=='UTC')return $bad('claims');
+  if(($claims['quota_timezone']??null)!=='Europe/Moscow')return $bad('quota_timezone');
+  if(($claims['quota_period_kind']??null)!=='calendar_day_moscow')return $bad('quota_period');
+  if(!preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/D',$claims['period']))return $bad('quota_period');
+  try{
+   $moscow=new DateTimeZone('Europe/Moscow');
+   $utc=new DateTimeZone('UTC');
+   $localStart=DateTimeImmutable::createFromFormat('!Y-m-d',$claims['period'],$moscow);
+   $dateErrors=DateTimeImmutable::getLastErrors();
+   if(!$localStart||($dateErrors!==false&&($dateErrors['warning_count']>0||$dateErrors['error_count']>0)))return $bad('quota_period');
+   $expectedStart=$localStart->setTimezone($utc)->format('Y-m-d\\TH:i:s\\Z');
+   $expectedEnd=$localStart->modify('+1 day')->setTimezone($utc)->format('Y-m-d\\TH:i:s\\Z');
+   if(!hash_equals($expectedStart,$claims['period_start_utc'])||!hash_equals($expectedEnd,$claims['period_end_utc']))return $bad('quota_boundary');
+  }catch(Throwable $e){return $bad('quota_period');}
   $now=(int)$now;
   if($now<$claims['issued_at']-self::SKEW)return $bad('not_yet_valid');
   if($now>$claims['expires_at']+self::SKEW)return $bad('expired');
@@ -127,7 +144,11 @@ class OAI_Cloud_Usage {
    'reserved'=>(int)$claims['reserved'],
    'remaining'=>$pending?null:(int)$claims['remaining'],
    'period'=>(string)$claims['period'],
+   // Preserve legacy protocol metadata but expose the authoritative calendar
+   // explicitly for all dashboard and client displays.
    'period_kind'=>(string)$claims['period_kind'],
+   'quota_period_kind'=>(string)$claims['quota_period_kind'],
+   'quota_timezone'=>(string)$claims['quota_timezone'],
    'quota_scheme'=>(string)$claims['quota_scheme'],
    'quota_status'=>(string)($claims['quota_status']??'approved'),
    'period_start_utc'=>(string)$claims['period_start_utc'],
