@@ -31,7 +31,7 @@ class OAI_Diagnostics {
    $issues[]=array('component'=>$name,'status'=>$ok?'ok':'warning','details'=>$data);
   }
   $generatedUtc=current_time('mysql',true);
-  return array('ok'=>true,'generated_at'=>OAI_Cloud_Usage::format_moscow($generatedUtc,'Y-m-d H:i:s'),'generated_at_utc'=>$generatedUtc,'timezone'=>'Europe/Moscow','issues'=>$issues,'checks'=>$checks);
+  return array('ok'=>true,'generated_at'=>$generatedUtc,'generated_at_utc'=>$generatedUtc,'generated_at_moscow'=>OAI_Cloud_Usage::format_moscow($generatedUtc,'Y-m-d H:i:s'),'timezone'=>'Europe/Moscow','issues'=>$issues,'checks'=>$checks);
  }
 }
 
