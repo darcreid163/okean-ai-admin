@@ -1,7 +1,7 @@
 name: Cloud Core 0.3.13-dev validation (restored 0.3.11 baseline)
 on:
   push:
-    branches: [main, 'integration/**']
+    branches: [main, 'integration/**', 'release/**']
   pull_request:
   workflow_dispatch:
 permissions:
