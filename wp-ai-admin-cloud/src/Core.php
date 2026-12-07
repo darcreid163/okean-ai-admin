@@ -620,6 +620,7 @@ final class Core {
     }
     public function call(array $actor,string $siteId,string $name,array $args,string $nonce,int $now): array {
         $started=time();
+        Diagnostics::record('info','mcp','tool_call_started',str_replace('.','_',strtolower($name)));
         Security::identifier($name); Security::identifier($nonce);
         $scope=self::writes($name,$args)?'mcp:write':'mcp:read';
         $site=$this->authorize($actor,$siteId,$scope,$now);
@@ -654,7 +655,7 @@ final class Core {
             $this->store->audit($actor['owner'],$siteId,'request_reserved',$key,$now);
             return ['key'=>$key,'period'=>$period];
         });
-        if (isset($reservation['cached'])) return $reservation['cached'];
+        if (isset($reservation['cached'])) { Diagnostics::record('info','billing','idempotent_receipt_reused',''); return $reservation['cached']; }
         if (isset($reservation['pending'])) throw new Fault('request_outcome_pending_reconciliation',409);
         try {
             // tools/list cannot execute the requested site tool. A catalog
@@ -676,12 +677,14 @@ final class Core {
             }
             RpcReply::validate($reply,['jsonrpc'=>'2.0','id'=>$key,'method'=>'tools/call']);
             $success=RpcReply::succeeded($reply);
+            Diagnostics::record($success?'info':'warning','mcp',$success?'tool_call_succeeded':'tool_call_failed',str_replace('.','_',strtolower($name)));
             $receipt=['request_key'=>$key,'state'=>$success?'succeeded':'failed','charged_units'=>$success?$units:0,'site_id'=>$siteId,'policy_version'=>$this->policy['version'],'upstream'=>$reply];
             $this->finish($actor['owner'],$siteId,$key,$reservation['period'],$receipt,$success,$now);
             return $receipt;
         } catch (\Throwable $e) {
             // Never retry an upstream write when its outcome is unknown. Keep the slot reserved until evidence-based reconciliation.
             $this->store->execute('UPDATE '.$this->store->table('requests').' SET state=?,updated_at=? WHERE request_key=? AND state=?',['uncertain',$now,$key,'dispatching']);
+            Diagnostics::record('critical','billing','tool_outcome_uncertain','request_outcome_pending_reconciliation');
             throw new Fault('request_outcome_pending_reconciliation',502);
         }
     }
