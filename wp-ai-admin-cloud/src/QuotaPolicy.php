@@ -7,8 +7,8 @@ final class QuotaPolicy {
     public const LEGACY='legacy_monthly_v1';
     public const CURRENT='tariffs_v2';
     public const TARGET='tariffs_v3';
-    public const MONTH='calendar_month_utc';
-    public const DAY='calendar_day_utc';
+    public const MONTH='calendar_month_moscow';
+    public const DAY='calendar_day_moscow';
     public const QUOTA_APPROVED='approved';
     public const QUOTA_PENDING='requires_owner_approval';
     public static function validate(array $policy): void {
@@ -19,7 +19,7 @@ final class QuotaPolicy {
             $defined=is_array($policy['schemes']??null)?$policy['schemes']:[];
             if (!is_string($default) || ($default!==self::LEGACY && $default!==self::CURRENT && !isset($defined[$default]))) throw new Fault('invalid_quota_policy',503);
         }
-        if (($policy['period']??'')!=='per_plan_utc') throw new Fault('invalid_quota_policy',503);
+        if (($policy['period']??'')!=='per_plan_moscow') throw new Fault('invalid_quota_policy',503);
         self::limits($policy['plans']??[],['free','daily','pro','business','businesspro']);
         if (!is_array($policy['periods']??null)) throw new Fault('invalid_quota_policy',503);
         foreach (['free'=>self::DAY,'daily'=>self::DAY,'pro'=>self::DAY,'business'=>self::DAY,'businesspro'=>self::DAY] as $plan=>$period) if (($policy['periods'][$plan]??null)!==$period) throw new Fault('invalid_quota_policy',503);
@@ -133,7 +133,7 @@ final class QuotaPolicy {
         return array_key_exists($plan,(array)($policy['schemes'][$scheme]['plans']??[]));
     }
     /**
-     * Owner decision 16.11.2026: every tariff is counted per UTC day and the
+     * Owner decision 07.12.2026: every tariff is counted per Moscow civil day and the
      * retired monthly plans are no longer offered. This map transfers a stored
      * retired plan slug to the closest final daily plan without lowering the
      * entitlement (each target daily limit is >= the replaced monthly limit).
