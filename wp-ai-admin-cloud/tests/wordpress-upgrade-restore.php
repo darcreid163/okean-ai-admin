@@ -201,6 +201,8 @@ if($phase==='seed') {
         $expectedTables[]=$wpdb->prefix.'wpai_gateway_sse_sessions';
         $expectedTables[]=$wpdb->prefix.'wpai_gateway_sse_queue';
     }
+    // Candidate diagnostics creates one additive metadata-only event table.
+    if (WPAI_CLOUD_VERSION==='0.3.13-dev') $expectedTables[]=$wpdb->prefix.'wpai_cloud_diagnostics';
     // The registration fixture created by the upgraded source lazily adds
     // the three licence lifecycle tables. They remain present across repeat,
     // backup restore and re-upgrade phases.
