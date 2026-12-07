@@ -83,6 +83,8 @@ jobs:
         run: php tests/mcp-result-contract.php
       - name: Browser pairing and site usage projection contract (Issue #135)
         run: php tests/browser-pairing.php
+      - name: Cloud pairing bootstrap entitlement boundary
+        run: php tests/pairing-bootstrap-auth.php
       - name: Self-test catalog and privacy contract
         run: php tests/self-test-contract.php
       - name: Tool classification parity (Native / Cloud)
