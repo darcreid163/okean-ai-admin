@@ -48,9 +48,9 @@ class WPAI_Cloud_REST {
         foreach ($policy['plans'] as $slug=>$limit) {
             $period=$policy['periods'][$slug];
             $plans[]=array('slug'=>$slug,'name'=>\WPAICloudGateway\QuotaPolicy::planLabel($policy,$slug,\WPAICloudGateway\QuotaPolicy::CURRENT),'active'=>1,'version_key'=>$policy['version'],
-                'actions_limit'=>$limit,'quota_period'=>$period,'timezone'=>'UTC',
+                'actions_limit'=>$limit,'quota_period'=>$period,'timezone'=>'Europe/Moscow',
                 'monthly_actions'=>$period==='calendar_month_utc'?$limit:null,
-                'daily_actions'=>$period==='calendar_day_utc'?$limit:null,
+                'daily_actions'=>$period==='calendar_day_moscow'?$limit:null,
                 'batch_objects_per_action'=>$batch?1:null,
                 'batch_policy'=>$batch?'successful_object_v1':'disabled_until_receipt_accounting_contract',
                 'failed_actions_billable'=>0,'rollback_billable'=>0,'verify_billable'=>0);
@@ -65,9 +65,9 @@ class WPAI_Cloud_REST {
                     'actions_limit'=>$limit,
                     'quota_status'=>(string)($scheme['quota_status'][$slug]??''),
                     'quota_period'=>$period,
-                    'timezone'=>'UTC',
+                    'timezone'=>'Europe/Moscow',
                     'monthly_actions'=>$period==='calendar_month_utc'?$limit:null,
-                    'daily_actions'=>$period==='calendar_day_utc'?$limit:null,
+                    'daily_actions'=>$period==='calendar_day_moscow'?$limit:null,
                     'price_rub_month'=>$scheme['prices_rub_month'][$slug]??null,
                     'price_rub_year'=>$scheme['prices_rub_year'][$slug]??null,
                     'all_tools'=>true,
