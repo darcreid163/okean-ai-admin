@@ -185,7 +185,7 @@ final class QuotaPolicy {
         ];
     }
     public static function window(array $terms,int $now): array {
-        $zone=new \DateTimeZone(Time::ZONE);
+        $zone=new \DateTimeZone('Europe/Moscow');
         $utc=new \DateTimeZone('UTC');
         $local=(new \DateTimeImmutable('@'.$now))->setTimezone($zone);
         $daily=$terms['period_kind']===self::DAY;
