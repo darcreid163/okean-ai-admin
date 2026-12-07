@@ -152,21 +152,21 @@ class FrontendSession(unittest.TestCase):
         self.assertIn('owned-site', body)
         self.assertIn('second-site', body)
 
-    def test_current_pro_uses_daily_utc_window(self):
+    def test_current_pro_uses_moscow_daily_window(self):
         status, _, body = self.request('/wpai-cloud/connect', 'wordpress_logged_in_fixture=validated-session')
         self.assertEqual(status, 200)
-        self.assertIn('Период учёта: сутки (UTC)', body)
+        self.assertIn('Период учёта: сутки (МСК)', body)
         self.assertIn('2026-10-23T00:00:00Z', body)
         self.assertIn('https://wpaiadmin.ru/mcp', body)
         self.assertIn('Подключить автоматически', body)
         self.assertNotIn('Сохранены прежние месячные условия', body)
         self.assertNotIn('Сервис подключения временно недоступен', body)
 
-    def test_free_uses_daily_utc_window(self):
+    def test_free_uses_moscow_daily_window(self):
         status, _, body = self.request('/wpai-cloud/connect', 'wordpress_logged_in_fixture=validated-session; fixture_plan=free')
         self.assertEqual(status, 200)
         self.assertIn('<strong>FREE</strong>', body)
-        self.assertIn('Период учёта: сутки (UTC)', body)
+        self.assertIn('Период учёта: сутки (МСК)', body)
         self.assertIn('2026-10-23T00:00:00Z', body)
         self.assertIn('Подключить автоматически', body)
 
@@ -174,7 +174,7 @@ class FrontendSession(unittest.TestCase):
         status, _, body = self.request('/wpai-cloud/connect', 'wordpress_logged_in_fixture=validated-session; fixture_quota=legacy')
         self.assertEqual(status, 200)
         self.assertIn('<strong>PRO</strong>', body)
-        self.assertIn('Период учёта: сутки (UTC)', body)
+        self.assertIn('Период учёта: сутки (МСК)', body)
         self.assertIn('2026-10-23T00:00:00Z', body)
         self.assertNotIn('Сохранены прежние месячные условия', body)
         self.assertIn('Подключить автоматически', body)
