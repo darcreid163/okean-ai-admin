@@ -28,7 +28,7 @@ function uninstallPolicyRun(bool $with_guard): string {
         $tableName=$GLOBALS['wpdb']->prefix.'oai_operations';
         $code.='$table='.var_export($tableName,true).';'
             .'echo "uninstall-returned|optin=".rawurlencode((string)get_option("oai_delete_data_on_uninstall","<missing>"))'
-            .'."|table=".(($GLOBALS["wpdb"]->get_var("SHOW TABLES LIKE ".$GLOBALS["wpdb"]->prepare("%s",$table))===$table)?"1":"0")'
+            .'."|table=".(($GLOBALS["wpdb"]->get_var($GLOBALS["wpdb"]->prepare("SHOW TABLES LIKE %s",$GLOBALS["wpdb"]->esc_like($table)))===$table)?"1":"0")'
             .'."|db_error=".rawurlencode((string)$GLOBALS["wpdb"]->last_error);';
     } else {
         $code.='echo "uninstall-returned";';
