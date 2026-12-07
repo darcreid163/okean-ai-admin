@@ -218,13 +218,13 @@ final class WooCommercePayments {
     }
 
     private static function addCalendarTerm(int $timestamp,int $months): int {
-        $utc=new \DateTimeZone('UTC');
-        $date=(new \DateTimeImmutable('@'.$timestamp))->setTimezone($utc);
+        $zone=new \DateTimeZone(Time::ZONE);
+        $date=(new \DateTimeImmutable('@'.$timestamp))->setTimezone($zone);
         $year=(int)$date->format('Y');
         $month=(int)$date->format('n')+$months;
         $year+=intdiv($month-1,12);
         $month=(($month-1)%12)+1;
-        $first=new \DateTimeImmutable(sprintf('%04d-%02d-01 00:00:00',$year,$month),$utc);
+        $first=new \DateTimeImmutable(sprintf('%04d-%02d-01 00:00:00',$year,$month),$zone);
         $day=min((int)$date->format('j'),(int)$first->format('t'));
         return $first->setDate($year,$month,$day)
             ->setTime((int)$date->format('G'),(int)$date->format('i'),(int)$date->format('s'))
