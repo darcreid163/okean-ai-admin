@@ -181,3 +181,20 @@ jobs:
             dist/cloud-candidate/wp-ai-admin-cloud-0.3.13-dev.zip.sha256
             dist/cloud-candidate/PROVENANCE.json
           if-no-files-found: error
+      - name: Prepare directly installable WordPress plugin artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist/cloud-install
+          unzip -q dist/cloud-candidate/wp-ai-admin-cloud-0.3.13-dev.zip -d dist/cloud-install
+          test -f dist/cloud-install/wp-ai-admin-cloud/wp-ai-admin-cloud.php
+          grep -Fq "Plugin Name: WP AI Admin Cloud Core" dist/cloud-install/wp-ai-admin-cloud/wp-ai-admin-cloud.php
+          test "$(find dist/cloud-install -mindepth 1 -maxdepth 1 -type d | wc -l)" -eq 1
+          test -z "$(find dist/cloud-install -mindepth 1 -maxdepth 1 -type f -print -quit)"
+          echo "PASS: installable artifact root contains wp-ai-admin-cloud/ as its only top-level entry"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wp-ai-admin-cloud-0.3.13-dev-installable
+          path: dist/cloud-install/
+          if-no-files-found: error
+          compression-level: 0
