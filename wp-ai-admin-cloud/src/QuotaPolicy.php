@@ -185,11 +185,24 @@ final class QuotaPolicy {
         ];
     }
     public static function window(array $terms,int $now): array {
-        $year=(int)gmdate('Y',$now);$month=(int)gmdate('n',$now);$day=(int)gmdate('j',$now);
+        $zone=new \\DateTimeZone(Time::ZONE);
+        $utc=new \\DateTimeZone('UTC');
+        $local=(new \\DateTimeImmutable('@'.$now))->setTimezone($zone);
         $daily=$terms['period_kind']===self::DAY;
-        $start=gmmktime(0,0,0,$month,$daily?$day:1,$year);
-        $end=$daily?$start+86400:gmmktime(0,0,0,$month+1,1,$year);
-        return ['period'=>gmdate($daily?'Y-m-d':'Y-m',$now),'period_start_utc'=>gmdate('Y-m-d\TH:i:s\Z',$start),'period_end_utc'=>gmdate('Y-m-d\TH:i:s\Z',$end),'next_period_at'=>$end];
+        $startLocal=$daily
+            ? $local->setTime(0,0,0)
+            : $local->setDate((int)$local->format('Y'),(int)$local->format('n'),1)->setTime(0,0,0);
+        $endLocal=$daily
+            ? $startLocal->modify('+1 day')
+            : $startLocal->modify('first day of next month');
+        $start=$startLocal->setTimezone($utc);
+        $end=$endLocal->setTimezone($utc);
+        return [
+            'period'=>$local->format($daily?'Y-m-d':'Y-m'),
+            'period_start_utc'=>$start->format('Y-m-d\\TH:i:s\\Z'),
+            'period_end_utc'=>$end->format('Y-m-d\\TH:i:s\\Z'),
+            'next_period_at'=>$end->getTimestamp(),
+        ];
     }
     public static function exhausted(array $terms): string { return $terms['period_kind']===self::DAY?'daily_quota_exhausted':'monthly_quota_exhausted'; }
 }
