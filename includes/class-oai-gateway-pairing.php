@@ -159,7 +159,7 @@ class OAI_Gateway_Pairing {
   echo '<div class="wrap"><h1>Подключения к gateway</h1><p><a class="button" href="'.esc_url(OAI_Admin::dashboard_url()).'">Рабочий стол WP AI Admin</a> <a class="button button-primary" href="' . esc_url(self::portal_url()) . '">Подключить сайт</a></p><p>Здесь можно отозвать доступ к этому сайту. Автоматическое подключение выполняется в кабинете WP AI Admin.</p>';
   global $wpdb;$keys=$wpdb->get_col($wpdb->prepare("SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s LIMIT 1000",$wpdb->esc_like(self::CREDENTIAL_PREFIX).'%'));
   $count=0;foreach($keys as $key){$r=get_option($key,null);if(!is_array($r)||(int)$r['user_id']!==get_current_user_id())continue;$hash=substr($key,strlen(self::CREDENTIAL_PREFIX));$count++;
-   echo '<p>Кабинет: <strong>'.esc_html($r['account_label']).'</strong> · '.esc_html(gmdate('Y-m-d H:i',$r['created_at'])).' UTC</p><form method="post">';wp_nonce_field('oai_gateway_revoke_'.$hash,'oai_pair_nonce');echo '<input type="hidden" name="credential_hash" value="'.esc_attr($hash).'"><button class="button" type="submit">Отозвать доступ</button></form>';
+   echo '<p>Кабинет: <strong>'.esc_html($r['account_label']).'</strong> · '.esc_html(OAI_Cloud_Usage::format_moscow((int)$r['created_at'] )).' МСК</p><form method="post">';wp_nonce_field('oai_gateway_revoke_'.$hash,'oai_pair_nonce');echo '<input type="hidden" name="credential_hash" value="'.esc_attr($hash).'"><button class="button" type="submit">Отозвать доступ</button></form>';
   }if(!$count)echo '<p>Подключений пока нет.</p>';echo '</div>';
  }
 }
