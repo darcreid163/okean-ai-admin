@@ -1,0 +1,47 @@
+<?php
+declare(strict_types=1);
+
+$source = file_get_contents(__DIR__ . '/../includes/class-oai-mcp.php');
+if (!is_string($source)) {
+    throw new RuntimeException('Native MCP source unavailable');
+}
+$authStart = strpos($source, 'private static function auth()');
+$authEnd = strpos($source, 'public static function central_gateway_dispatch_authorized()', $authStart ?: 0);
+if ($authStart === false || $authEnd === false) {
+    throw new RuntimeException('MCP authentication boundary not found');
+}
+$auth = substr($source, $authStart, $authEnd - $authStart);
+$header = strpos($auth, "$"."auth='';");
+$paired = strpos($auth, "OAI_Gateway_Pairing::authenticate");
+$refresh = strpos($auth, "OAI_Cloud_Usage::status(true,false)");
+$entitlement = $paired === false ? false : strpos($auth, "OAI_License::can('mcp')", $paired);
+if ($header === false || $paired === false || $refresh === false || $entitlement === false || !($header < $paired && $paired < $entitlement && $entitlement < $refresh)) {
+    throw new RuntimeException('Paired Gateway credentials must be identified before entitlement; missing entitlement must trigger a bounded refresh');
+}
+if (substr_count($auth, "OAI_License::can('mcp')") < 2) {
+    throw new RuntimeException('Cloud entitlement must be rechecked after the one-time refresh');
+}
+if (!str_contains($auth, "self::$"."auth_context['bootstrap_only']=true")) {
+    throw new RuntimeException('Missing fail-closed bootstrap-only state');
+}
+$handleStart = strpos($source, 'public static function handle($req)');
+$handleEnd = strpos($source, 'private static function resources()', $handleStart ?: 0);
+$handle = substr($source, $handleStart, $handleEnd - $handleStart);
+foreach (["'initialize'","'notifications/initialized'","'ping'","'tools/list'"] as $method) {
+    if (!str_contains($handle, $method)) {
+        throw new RuntimeException('Bootstrap MCP handshake method is not allowed: '.$method);
+    }
+}
+if (!str_contains($handle, '$bootstrapProtocolAllowed') || !str_contains($handle, '$bootstrapToolAllowed')) {
+    throw new RuntimeException('Bootstrap protocol and proof-tool permissions must be checked separately');
+}
+if (!str_contains($handle, "\$bootstrapTool==='system_manifest'") || !str_contains($handle, '$bootstrapArgs===array()')) {
+    throw new RuntimeException('Bootstrap proof must be exactly system_manifest with no arguments');
+}
+if (!str_contains($handle, "strtolower((string)(\$tool['name']??''))==='system_manifest'")) {
+    throw new RuntimeException('Bootstrap tools/list must expose only system_manifest');
+}
+if (!str_contains($handle, 'Cloud entitlement must be verified before MCP access')) {
+    throw new RuntimeException('Bootstrap denial response is missing');
+}
+echo "Cloud pairing bootstrap MCP handshake boundary: PASS\n";
