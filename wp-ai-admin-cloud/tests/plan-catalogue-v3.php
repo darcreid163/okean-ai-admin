@@ -46,7 +46,7 @@ try {
         v3Check(($policy['periods'][$slug]??null)===QuotaPolicy::DAY,'Final v2 period mismatch: '.$slug);
     v3Check(!array_key_exists('legacy_plans',$policy),'Retired monthly catalogue must not ship');
 
-    // Target scheme: all five final quotas are owner-approved and daily UTC.
+    // Target scheme: all five final quotas are owner-approved and daily Moscow time.
     $v3=$policy['schemes'][QuotaPolicy::TARGET]??null;
     v3Check(is_array($v3),'Missing target scheme');
     v3Check(($v3['period']??null)===QuotaPolicy::DAY,'Target scheme is not daily');
@@ -100,8 +100,8 @@ try {
     $businesspro=QuotaPolicy::terms($policy,['plan'=>'businesspro','quota_scheme'=>QuotaPolicy::TARGET]);
     v3Check($businesspro['limit']===10000&&$businesspro['period_kind']===QuotaPolicy::DAY,'v3 PRO++ terms wrong');
     $dailyWindow=QuotaPolicy::window($businesspro,$now);
-    v3Check(strtotime($dailyWindow['period_start_utc'])===$dailyWindow['next_period_at']-86400,'Daily quota window is not exactly 24 hours');
-    v3Check($dailyWindow['period_end_utc']===gmdate('Y-m-d\\TH:i:s\\Z',$dailyWindow['next_period_at']),'Daily quota reset metadata is not UTC');
+    v3Check(strtotime($dailyWindow['period_start_utc'])===$dailyWindow['next_period_at']-86400,'Moscow daily quota window is not exactly 24 hours');
+    v3Check($dailyWindow['period_end_utc']===gmdate('Y-m-d\\TH:i:s\\Z',$dailyWindow['next_period_at']),'Moscow quota reset metadata must remain a UTC instant');
     v3Rejects(fn()=>QuotaPolicy::terms($policy,['plan'=>'enterprise','quota_scheme'=>QuotaPolicy::TARGET]),'plan_unavailable');
     v3Rejects(fn()=>QuotaPolicy::terms($policy,['plan'=>'free','quota_scheme'=>'tariffs_v9']),'plan_unavailable');
     v3Check(QuotaPolicy::terms($policy,['plan'=>'agency','quota_scheme'=>QuotaPolicy::LEGACY])['limit']===5000,'Retired scheme lost the PRO+ limit');
