@@ -175,7 +175,7 @@ final class Admin {
                 // Keep the admin response generic while recording a safe incident reference.
                 // Never log exception messages, stack traces, credentials, request payloads or SQL parameters.
                 $incident=Diagnostics::incident();
-                $failureCode='exception_'.strtolower((new \\ReflectionClass($e))->getShortName()).'_'.basename($e->getFile()).':'.(int)$e->getLine();
+                $failureCode='exception_'.strtolower((new \ReflectionClass($e))->getShortName()).'_'.basename($e->getFile()).':'.(int)$e->getLine();
                 Diagnostics::record('critical','admin','admin_action_failed',$failureCode);
                 $failedAction=isset($action)&&is_string($action)&&preg_match('/^[a-z_]{1,32}$/D',$action)?$action:'unknown';
                 $location=basename($e->getFile()).':'.$e->getLine();
