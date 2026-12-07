@@ -126,7 +126,7 @@ final class Diagnostics {
         if (!is_array($last) || !in_array((int)($last['type']??0),[E_ERROR,E_PARSE,E_CORE_ERROR,E_COMPILE_ERROR,E_USER_ERROR],true)) return;
         // Record only a normalized PHP error type and source basename/line.
         self::record('critical','php','fatal_error','php_fatal_'.(int)$last['type'],0);
-        error_log('[WP AI Admin Cloud] fatal_error incident='.self::incident().' type='.(int)$last['type'].' location='.basename((string)($last['file']??'')).':'.(int)($last['line']??0));
+        error_log('[WP AI Admin Cloud] time_moscow='.Time::format(time()).' fatal_error incident='.self::incident().' type='.(int)$last['type'].' location='.basename((string)($last['file']??'')).':'.(int)($last['line']??0));
     }
 
     public static function menu(): void {
