@@ -345,17 +345,29 @@ final class Core {
     public function diagnoseAccount(string $owner,int $now,?string $siteId=null): array {
         Security::identifier($owner,64);
         $account=$this->store->row('SELECT * FROM '.$this->store->table('accounts').' WHERE owner=?',[$owner]);
+        $user=function_exists('get_user_by')?get_user_by('id',(int)$owner):false;
+        $canRead=$user && function_exists('user_can')?user_can($user,'read'):null;
+        $revoked=function_exists('get_user_meta')?get_user_meta((int)$owner,'wpai_gateway_access_revoked',true)==='1':null;
+        $requiredExtensions=[];
+        foreach(['sodium','curl','pdo_mysql'] as $extension)$requiredExtensions[$extension]=extension_loaded($extension);
+        $tables=[];
+        foreach(['accounts','sites','balances','licenses','commerce_payments'] as $table)$tables[$table]=$this->store->hasTable($table);
         $report=[
             'owner'=>$owner,
             'generated_at_moscow'=>Time::format($now),
             'read_only'=>true,
+            'runtime'=>['gateway_enabled'=>Settings::enabled(),'php_version'=>PHP_VERSION,'extensions'=>$requiredExtensions,'tables'=>$tables,'policy_version'=>(string)($this->policy['version']??'unknown'),'quota_scheme'=>QuotaPolicy::scheme($this->policy)],
+            'permissions'=>['wordpress_user_exists'=>(bool)$user,'roles'=>$user&&is_array($user->roles)?array_values($user->roles):[],'can_read'=>$canRead,'service_access_revoked'=>$revoked],
             'checks'=>[],
             'account'=>null,
             'license'=>null,
             'quota'=>null,
             'site'=>null,
-            'payments'=>['available'=>false,'records'=>null],
+            'payments'=>['available'=>$tables['commerce_payments'],'records'=>null],
         ];
+        $runtimePassed=!in_array(false,$requiredExtensions,true) && !in_array(false,array_diff_key($tables,['commerce_payments'=>true]),true);
+        $report['checks']['server_runtime']=['passed'=>$runtimePassed,'code'=>$runtimePassed?'ok':'server_dependency_missing'];
+        $report['checks']['wordpress_permissions']=['passed'=>$user!==false && $canRead===true && $revoked===false,'code'=>$user===false?'wordpress_user_missing':($canRead!==true?'wordpress_read_capability_missing':($revoked?'service_access_revoked':'ok'))];
         if(!$account) {
             $report['checks']['account_exists']=['passed'=>false,'code'=>'account_missing'];
             return $report;
