@@ -88,6 +88,7 @@ final class Admin {
                 if (!is_ssl()) throw new Fault('https_required',403);
                 $action=self::submitted('wpai_gateway_action');
                 check_admin_referer('wpai_gateway_'.$action,'wpai_gateway_nonce');
+                Diagnostics::record('info','admin','admin_action_started',$action);
                 if ($action==='enable') { WordPress::enable(); $output=['gateway'=>'enabled']; }
                 elseif ($action==='disable') {
                     WordPress::disable(); $output=['gateway'=>'disabled'];
@@ -165,11 +166,16 @@ final class Admin {
                     } elseif ($action==='test') $output=self::smoke(self::submitted('gateway_token'),self::submitted('site_id'));
                     else throw new Fault('unknown_form_action');
                 }
-            } catch (Fault $e) { $output=['error'=>$e->reason]; }
+                Diagnostics::record('notice','admin','admin_action_succeeded',$action);
+            } catch (Fault $e) {
+                Diagnostics::record('warning','admin','admin_action_rejected',$e->reason);
+                $output=['error'=>$e->reason];
+            }
             catch (\Throwable $e) {
                 // Keep the admin response generic while recording a safe incident reference.
                 // Never log exception messages, stack traces, credentials, request payloads or SQL parameters.
-                $incident='wpai-'.str_replace('-','',wp_generate_uuid4());
+                $incident=Diagnostics::incident();
+                Diagnostics::record('critical','admin','admin_action_failed','exception_'.(int)$e->getCode());
                 $failedAction=isset($action)&&is_string($action)&&preg_match('/^[a-z_]{1,32}$/D',$action)?$action:'unknown';
                 $location=basename($e->getFile()).':'.$e->getLine();
                 error_log(sprintf('[WP AI Admin Cloud] admin_action_failure incident=%s action=%s type=%s code=%s location=%s',
