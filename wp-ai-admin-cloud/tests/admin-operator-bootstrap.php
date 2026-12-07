@@ -23,8 +23,7 @@ $publicGuard=strpos($wordpress,'if (!self::ready())', $public===false?0:$public)
 if($public===false||$publicGuard<$public)throw new RuntimeException('Public Gateway core must retain the readiness gate');
 $actions=strpos($admin,"$"."operatorActions=['license_issue','license_activate','license_reissue','license_revoke','license_suspend','license_reactivate','quota_reset']");
 if($actions===false||strpos($admin,"!WordPress::configured()")<$actions)throw new RuntimeException('Non-operator Gateway actions must remain gated while disabled');
-$disabled=strpos($admin,'if (!WordPress::configured())');
-$next=strpos($admin,'try {', $disabled===false?0:$disabled);
-$segment=$disabled===false||$next===false?'':substr($admin,$disabled,$next-$disabled);
-if($segment===''||str_contains($segment,'return;'))throw new RuntimeException('Disabled Gateway must not hide operator licence/quota controls');
+$operatorGate=strpos($admin,"if (!in_array($action,$operatorActions,true) && !WordPress::configured())");
+if($operatorGate===false||$actions===false||$operatorGate<$actions)throw new RuntimeException('Disabled Gateway must keep operator licence/quota actions outside the public Gateway readiness gate');
+if(!str_contains($admin,'WordPress::operatorCore()')||!str_contains($admin,'WordPress::operatorOwner()'))throw new RuntimeException('Operator controls must resolve their owner through the admin-only Core');
 echo "Cloud admin operator bootstrap contract: PASS\\n";
