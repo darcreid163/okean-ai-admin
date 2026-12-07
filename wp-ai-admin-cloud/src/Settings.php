@@ -41,10 +41,10 @@ final class Settings {
             // The licence link was added lazily to historical accounts. Detect
             // the column before selecting it so pre-registry installs remain
             // eligible only through their exact migration receipt.
-            $hasLicenseLink=$wpdb->get_var("SHOW COLUMNS FROM \`{$accounts}\` LIKE 'license_id'")==='license_id';
+            $hasLicenseLink=$wpdb->get_var("SHOW COLUMNS FROM `{$accounts}` LIKE 'license_id'")==='license_id';
             $licenseColumn=$hasLicenseLink?',a.license_id AS account_license_id':'';
             $accountSql="SELECT a.plan AS account_plan,a.quota_scheme AS account_scheme{$licenseColumn}
-                FROM \`{$accounts}\` a
+                FROM `{$accounts}` a
                 WHERE a.owner=%s AND a.disabled=0
                 LIMIT 1";
             $account=$wpdb->get_row($wpdb->prepare($accountSql,$owner),ARRAY_A);
