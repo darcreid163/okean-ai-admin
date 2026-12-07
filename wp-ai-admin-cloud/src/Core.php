@@ -560,13 +560,18 @@ final class Core {
             'reserved'=>(int)$u['reserved'],
             'remaining'=>$approved?(int)$u['remaining']:null,
             'period'=>(string)$u['period'],
-            'period_kind'=>(string)$u['period_kind'],
+            // Keep the original v1 Native claim fields UTC-compatible during
+            // staggered plugin upgrades. New Native builds prefer the explicit
+            // quota_* fields and render/validate Moscow calendar boundaries.
+            'period_kind'=>$u['period_kind']===QuotaPolicy::DAY?'calendar_day_utc':'calendar_month_utc',
+            'quota_period_kind'=>(string)$u['period_kind'],
             'quota_scheme'=>(string)$u['quota_scheme'],
             'quota_status'=>(string)($u['quota_status']??QuotaPolicy::QUOTA_APPROVED),
             'period_start_utc'=>(string)$u['period_start_utc'],
             'period_end_utc'=>(string)$u['period_end_utc'],
             'policy_version'=>(string)$u['policy_version'],
-            'timezone'=>Time::ZONE,
+            'timezone'=>'UTC',
+            'quota_timezone'=>Time::ZONE,
             'license_id'=>$license['id']??null,
             'license_key_prefix'=>$license['key_prefix']??null,
             'license_status'=>$license['status']??null,
