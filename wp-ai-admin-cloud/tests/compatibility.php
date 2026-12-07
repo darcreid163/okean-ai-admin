@@ -89,7 +89,7 @@ $wpdb->insert(WPAI_Cloud_DB::table('usage_balances'),['account_id'=>1,'license_i
 $snapshot=function()use($tables,$wpdb){$values=[];foreach($tables as $name)$values[$name]=$wpdb->get_results('SELECT * FROM '.WPAI_Cloud_DB::table($name).' ORDER BY id');return Security::canonical($values);};
 $before=$snapshot();
 check(get_option('wpai_cloud_db_version')==='2','Core schema version changed');
-check(!Settings::enabled() && !WordPress::configured(),'Pilot implicitly enabled');
+check(!Settings::enabled() && !WordPress::configured(),'Gateway must remain disabled before explicit bootstrap in isolated unit fixture');
 Settings::prepareKeys(); $keys=Settings::keys();
 check(strlen($keys['vault'])===32 && strlen($keys['signing'])===64,'Incorrect key sizes');
 check(!str_contains($options['wpai_gateway_wrapped_keys_v1'],base64_encode($keys['vault'])),'Plaintext vault key in DB');
