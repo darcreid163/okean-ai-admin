@@ -63,13 +63,16 @@ final class Diagnostics {
         return preg_match('/^[a-z0-9_.:-]{1,'.$max.'}$/D',$value)?$value:'invalid';
     }
     private static function location(): string {
-        $trace=debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS,5);
+        $trace=debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS,8);
+        $root=defined('WPAI_CLOUD_DIR')?rtrim(str_replace('\\\\','/',WPAI_CLOUD_DIR),'/').'/':'';
         foreach($trace as $frame) {
             $file=$frame['file']??'';
-            if (is_string($file) && $file!=='' && strpos($file,(defined('WP_CONTENT_DIR')?WP_CONTENT_DIR:''))!==0) {
-                return basename($file).':'.max(0,(int)($frame['line']??0));
-            }
+            if (!is_string($file) || $file==='' || $root==='') continue;
+            $normalized=str_replace('\\\\','/',$file);
+            if (strpos($normalized,$root)!==0 || basename($normalized)==='Diagnostics.php') continue;
+            return basename($normalized).':'.max(0,(int)($frame['line']??0));
         }
+        // Never attribute an application event to WordPress bootstrap files.
         return 'cloud-core';
     }
     private static function actor(): string {
