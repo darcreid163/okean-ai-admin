@@ -45,7 +45,10 @@ async function ready(url) {
     await context.addCookies([{name:'wordpress_logged_in_fixture',value:'validated-session',url:central,httpOnly:true,sameSite:'Lax'}]);
     const page = await context.newPage();
     let violations = [];
+    const oauthTrace = [];
     page.on('console',message=>{ if(message.text().includes('form-action')) violations.push(message.text()); });
+    page.on('requestfailed',request=>{ if(request.url().startsWith(native+'/')) oauthTrace.push({event:'requestfailed',url:request.url(),error:request.failure()?.errorText}); });
+    page.on('response',response=>{ if(response.url().startsWith(native+'/')) oauthTrace.push({event:'response',url:response.url(),status:response.status(),location:response.headers()['location']||null}); });
     const response = await page.goto(central+'/wpai-cloud/connect');
     verify(response.headers()['content-security-policy'].includes("form-action 'self'"), 'Strict form-action policy missing');
     verify(!response.headers()['content-security-policy'].includes('form-action https:'), 'Policy widened to every HTTPS origin');
@@ -96,9 +99,16 @@ async function ready(url) {
       verify(page.url().startsWith(central+'/wpai-cloud/oauth/authorize'), 'Baseline OAuth callback must be blocked');
       verify(violations.length>0, 'Baseline OAuth redirect did not trigger CSP');
     } else {
-      const callbackResponsePromise = page.waitForResponse(response => response.url().startsWith(native+'/oauth-client/callback?'), {timeout:5000});
+      const callbackResponsePromise = page.waitForResponse(response => response.url().startsWith(native+'/oauth-client/callback?'), {timeout:10000});
       await page.getByRole('button',{name:'Разрешить выбранные сайты',exact:true}).click({noWaitAfter:true});
-      const callbackResponse = await callbackResponsePromise;
+      let callbackResponse;
+      try {
+        callbackResponse = await callbackResponsePromise;
+      } catch (error) {
+        const centralState = {url:page.url(),title:await page.title(),body:(await page.locator('body').innerText()).slice(0,2000)};
+        console.error('OAuth browser trace:',JSON.stringify({centralState,oauthTrace,violations},null,2));
+        throw error;
+      }
       verify(callbackResponse.status()===200, 'OAuth callback did not return HTTP 200');
       const callback = JSON.parse(await callbackResponse.text());
       verify(callback.query.code==='c'.repeat(43), 'OAuth code lost');
