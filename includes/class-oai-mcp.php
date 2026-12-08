@@ -160,7 +160,13 @@ class OAI_MCP {
     return self::response($id,null,array('code'=>-32031,'message'=>'Cloud entitlement must be verified before MCP access; bootstrap permits protocol negotiation and only the argument-free system_manifest proof'));
   }
   if($method==='initialize'){self::refresh_paired_cloud_entitlements();return self::response($id,array('protocolVersion'=>OAI_MCP_VERSION,'capabilities'=>array('tools'=>array('listChanged'=>false),'resources'=>array('subscribe'=>false,'listChanged'=>false),'prompts'=>array('listChanged'=>false)),'serverInfo'=>array('name'=>'okean-ai-admin','version'=>OAI_VERSION,'vendor'=>'Андриянов Н.Г.')));}
-  if($method==='notifications/initialized'||$method==='ping')return self::response($id,array());
+  if($method==='notifications/initialized'){
+   // MCP notifications have no JSON-RPC id and must not receive a JSON-RPC
+   // response body. A request-shaped notification is rejected explicitly.
+   if(array_key_exists('id',$body))return self::response($id,null,array('code'=>-32600,'message'=>'notifications/initialized must be sent as a JSON-RPC notification without an id'));
+   return new WP_REST_Response(null,202,array('Cache-Control'=>'no-store'));
+  }
+  if($method==='ping')return self::response($id,array());
   if($method==='tools/list'){
    self::refresh_paired_cloud_entitlements();
    $availableTools=self::tools();
