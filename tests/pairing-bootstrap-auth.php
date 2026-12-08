@@ -47,4 +47,16 @@ if (!str_contains($handle, 'Cloud entitlement must be verified before MCP access
 if (!str_contains($handle, "new WP_REST_Response(null,202") || !str_contains($handle, "notifications/initialized must be sent as a JSON-RPC notification without an id")) {
     throw new RuntimeException('MCP notifications/initialized must return HTTP 202 without a JSON-RPC body');
 }
+$initializeStart=strpos($handle,"if($"."method==='initialize')");
+$toolsListStart=strpos($handle,"if($"."method==='tools/list')");
+$resourcesStart=strpos($handle,"if($"."method==='resources/list')");
+if($initializeStart===false||$toolsListStart===false||$resourcesStart===false)throw new RuntimeException('MCP handshake/discovery handlers not found');
+$initializeHandler=substr($handle,$initializeStart,$toolsListStart-$initializeStart);
+$toolsListHandler=substr($handle,$toolsListStart,$resourcesStart-$toolsListStart);
+if(str_contains($initializeHandler,'refresh_paired_cloud_entitlements')||str_contains($toolsListHandler,'refresh_paired_cloud_entitlements')) {
+    throw new RuntimeException('MCP handshake/discovery must not repeat the bounded Cloud entitlement refresh');
+}
+if(!str_contains($toolsListHandler,"OAI_License::can('mcp')")) {
+    throw new RuntimeException('Bootstrap discovery must recheck the cached signed entitlement before exposing full tools');
+}
 echo "Cloud pairing bootstrap MCP handshake boundary: PASS\n";
