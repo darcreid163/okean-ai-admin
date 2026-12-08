@@ -72,7 +72,7 @@ $executions=$transport->executions;
 rejects(fn()=>$core->call($actor,$site['id'],'wp_get_site',['uncertain'=>true],'timeout-1',$now),'request_outcome_pending_reconciliation');
 check($transport->executions===$executions && $core->usage('1',$now)['reserved']===1,'Uncertain action retried or released');
 check($core->usage('2',$now)['used']===0,'Cross-account balance leak');
-check($core->usage('1',strtotime('2026-10-02T21:00:00Z'))['used']===0,'Moscow midnight did not reset the daily quota');
+check($core->usage('1',strtotime('2026-11-01T00:00:00Z'))['used']===0,'Day did not reset');
 check($core->usage('1',$now)['used']===1,'Earlier balance changed');
 $core->throttle('1','test_rate',$now,2); $core->throttle('1','test_rate',$now,2);
 rejects(fn()=>$core->throttle('1','test_rate',$now,2),'rate_limit_exceeded');
@@ -88,12 +88,12 @@ $reconciledRetry=$core->call($actor,$site['id'],'wp_get_site',['uncertain'=>true
 check($reconciledRetry['reconciled']===true && $transport->executions===$before,'Reconciled action redispatched');
 $core->setPlan('operator','1','pro',$now);
 $proUsage=$core->usage('1',$now);
-check($proUsage['limit']===2000 && $proUsage['used']===1 && $proUsage['period_kind']===WPAICloudGateway\QuotaPolicy::DAY && $proUsage['timezone']==='Europe/Moscow','Upgraded Pro must share the same Moscow daily quota window');
-$oldBalance=$store->row('SELECT used,reserved FROM '.$store->table('balances').' WHERE owner=? AND period=?',['1',$proUsage['period']]);
+check($proUsage['limit']===2000 && $proUsage['used']===1 && $proUsage['period_kind']===WPAICloudGateway\QuotaPolicy::DAY,'Upgraded Pro must share the same UTC daily quota window');
+$oldBalance=$store->row('SELECT used,reserved FROM '.$store->table('balances').' WHERE owner=? AND period=?',['1',gmdate('Y-m-d',$now)]);
 check($oldBalance !== null && (int)$oldBalance['used']===1 && (int)$oldBalance['reserved']===0,'Upgrade modified the current Free daily balance');
 $core->setPlan('operator','1','free',$now);
 check($core->usage('1',$now)['used']===1 && $core->usage('1',$now)['period_kind']===WPAICloudGateway\QuotaPolicy::DAY,'Returning to Free lost current daily consumption');
-$period=(string)$proUsage['period'];
+$period=gmdate('Y-m-d',$now);
 $store->execute('UPDATE '.$store->table('balances').' SET used=?,reserved=? WHERE owner=? AND period=?',[7,2,'1',$period]);
 $manualReset=$core->resetDailyQuota('9001','1',$now);
 check($manualReset['reset']===true && $manualReset['previous_used']===7 && $manualReset['used']===0,'Manual daily reset did not clear used units');
@@ -178,7 +178,7 @@ check(count($core->sites('capacity'))===Core::MAX_SITES,'Reactivation must consu
 $core->ensureAccount('recovery'); $recoverSite=$core->connect('recovery','https://recovery.example.com','fixture-site-admin-token-recovery',$now);
 $recoverToken=$core->mint('recovery',[$recoverSite['id']],['mcp:read','mcp:write'],$now);
 $recoverActor=$core->authenticate($recoverToken['access_token'],$now);
-$store->execute('INSERT INTO '.$store->table('balances').' (owner,period,used,reserved) VALUES (?,?,?,?)',['recovery',$core->usage('recovery',$now)['period'],100,0]);
+$store->execute('INSERT INTO '.$store->table('balances').' (owner,period,used,reserved) VALUES (?,?,?,?)',['recovery',gmdate('Y-m-d',$now),100,0]);
 rejects(fn()=>$core->call($recoverActor,$recoverSite['id'],'wp_get_site',[],'quota-denied',$now),'daily_quota_exhausted');
 foreach (['operation_verify','operation_get_receipt','operation_rollback','batch_rollback'] as $tool) {
     $result=$core->call($recoverActor,$recoverSite['id'],$tool,[],'free-'.$tool,$now);
@@ -234,11 +234,10 @@ foreach($workers as [$handle,$pipes]) { $out=trim(stream_get_contents($pipes[1])
 check($core->usage('duplicate',$now)['used']===1 && $core->usage('duplicate',$now)['reserved']===0 && count(file($executionLog))===1,'Concurrent duplicate action executed or charged more than once');
 putenv('CLOUD_TEST_TOKEN'); putenv('CLOUD_TEST_EXECUTION_LOG'); unlink($executionLog);
 
-// OAuth tenant binding and rotating refresh-token contract.
+// OAuth tenant-binding and strict no-refresh contract.
 require_once dirname(__DIR__).'/src/OAuth.php';
 $oauth=new WPAICloudGateway\OAuth($store,$core,'https://gateway.example.com/wp-json/wpai-cloud/v1/mcp');
 $oauthClient=$oauth->register(['client_name'=>'Tenant isolation fixture','redirect_uris'=>['https://client.example.invalid/callback']],$now);
-check(in_array('refresh_token',$oauthClient['grant_types'],true),'Dynamic client registration omitted the supported refresh grant');
 $verifier=str_repeat('v',64);
 $challenge=WPAICloudGateway\Security::b64(hash('sha256',$verifier,true));
 $authorization=$oauth->authorization([
@@ -262,33 +261,15 @@ $oauthToken=$oauth->exchange([
     'code'=>$oauthCode,'redirect_uri'=>'https://client.example.invalid/callback',
     'code_verifier'=>$verifier,'resource'=>'https://gateway.example.com/wp-json/wpai-cloud/v1/mcp',
 ],$now,fn($owner)=>$owner==='1');
-check(isset($oauthToken['access_token'],$oauthToken['refresh_token']) && $oauthToken['token_type']==='Bearer' && $oauthToken['expires_in']===3600,'OAuth token response is missing refresh or access-token metadata');
+check(isset($oauthToken['access_token']) && !isset($oauthToken['refresh_token']),'OAuth issued a forbidden refresh credential');
 $oauthActor=$core->authenticate($oauthToken['access_token'],$now);
 $oauth->binding($oauthActor,$now);
 check($oauthActor['owner']==='1' && $oauthActor['site_ids']===[$site['id']],'OAuth grant owner/site binding changed');
+$legacyRefresh=['grant_type'=>'refresh_token','client_id'=>$oauthClient['client_id'],'refresh_token'=>'legacy-refresh-token','resource'=>'https://gateway.example.com/wp-json/wpai-cloud/v1/mcp'];
+rejects(fn()=>$oauth->exchange($legacyRefresh,$now+60,fn($owner)=>$owner==='1'),'unsupported_grant_type');
 $stillActive=$core->authenticate($oauthToken['access_token'],$now+60);
 $oauth->binding($stillActive,$now+60);
-rejects(fn()=>$oauth->exchange([
-    'grant_type'=>'refresh_token','client_id'=>$oauthClient['client_id'],
-    'refresh_token'=>$oauthToken['refresh_token'],
-],$now+90,fn($owner)=>false),'invalid_grant');
-$refreshedToken=$oauth->exchange([
-    'grant_type'=>'refresh_token','client_id'=>$oauthClient['client_id'],
-    'refresh_token'=>$oauthToken['refresh_token'],
-],$now+120,fn($owner)=>$owner==='1');
-check(isset($refreshedToken['access_token'],$refreshedToken['refresh_token'])
-    && $refreshedToken['refresh_token']!==$oauthToken['refresh_token']
-    && $refreshedToken['expires_in']===3600,
-    'Refresh grant did not rotate the refresh credential and issue a new access token');
-$refreshedActor=$core->authenticate($refreshedToken['access_token'],$now+120);
-$oauth->binding($refreshedActor,$now+120);
-check($refreshedActor['owner']==='1' && $refreshedActor['site_ids']===[$site['id']],
-    'Refreshed access token changed the owner/site binding');
-rejects(fn()=>$oauth->exchange([
-    'grant_type'=>'refresh_token','client_id'=>$oauthClient['client_id'],
-    'refresh_token'=>$oauthToken['refresh_token'],
-],$now+180,fn($owner)=>$owner==='1'),'invalid_grant');
-rejects(fn()=>$core->authenticate($refreshedToken['access_token'],$now+180),'invalid_or_expired_token');
+rejects(fn()=>$oauth->exchange($legacyRefresh,$now+120,fn($owner)=>$owner==='1'),'unsupported_grant_type');
 $otherOAuth=$oauth->register(['client_name'=>'Second tenant client','redirect_uris'=>['https://other-client.example.invalid/callback']],$now);
 $otherVerifier=str_repeat('w',64);
 $otherAuth=$oauth->authorization([
@@ -327,7 +308,7 @@ rejects(fn()=>$oauth->exchange([
     'grant_type'=>'refresh_token','client_id'=>$foreignClient['client_id'],
     'refresh_token'=>'foreign-client-legacy-refresh-token',
     'resource'=>'https://gateway.example.com/wp-json/wpai-cloud/v1/mcp',
-],$now+90,fn($owner)=>true),'invalid_grant');
+],$now+90,fn($owner)=>true),'unsupported_grant_type');
 rejects(fn()=>$oauth->exchange([
     'grant_type'=>'authorization_code','client_id'=>$oauthClient['client_id'],
     'code'=>$oauthCode,'redirect_uri'=>'https://client.example.invalid/callback',
@@ -377,7 +358,7 @@ rejects(fn()=>$oauth->exchange([
     'grant_type'=>'refresh_token','client_id'=>$oauthClient['client_id'],
     'refresh_token'=>'expired-legacy-refresh-token',
     'resource'=>'https://gateway.example.com/wp-json/wpai-cloud/v1/mcp',
-],$now+2592000,fn($owner)=>true),'invalid_grant');
+],$now+2592000,fn($owner)=>true),'unsupported_grant_type');
 
 
 // Account suspension must atomically invalidate outstanding OAuth codes,
