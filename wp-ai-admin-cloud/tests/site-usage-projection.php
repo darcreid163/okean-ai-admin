@@ -76,7 +76,7 @@ usageReject(fn()=>$core->siteUsage($homeA,$keyA,$now,'2.1.19'),'native_update_re
 usageReject(fn()=>$core->siteUsage($homeA,$keyA,$now,'2.1.20-rc1'),'native_update_required');
 usageCheck(is_array($core->siteUsage($homeA,$keyA,$now,'2.1.20')),'Minimum supported Native version was rejected');
 usageCheck(is_array($core->siteUsage($homeA,$keyA,$now,'2.2.0')),'Newer Native version was rejected');
-$projection=$core->siteUsage($homeA,$keyA,$now,'2.1.20');;
+$projection=$core->siteUsage($homeA,$keyA,$now,'2.1.20');
 $claims=usageClaims($projection);
 usageCheck(usageSignatureValid($projection,$core),'Projection signature invalid');
 usageCheck(($projection['envelope']['key_id']??null)===$core->signingKeyId(),'Projection signed by an unexpected key');
@@ -100,7 +100,7 @@ $actor=$core->authenticate($core->mint('1',[$siteA['id']],['mcp:read','mcp:write
 $core->call($actor,$siteA['id'],'wp_get_site',[],'usage-projection-nonce-1',$now);
 $ledger=$core->usage('1',$now);
 usageCheck($ledger['used']===1,'Fixture usage was not recorded');
-$after=$core->siteUsage($homeA,$keyA,$now+1,'2.1.20');;
+$after=$core->siteUsage($homeA,$keyA,$now+1,'2.1.20');
 $afterClaims=usageClaims($after);
 foreach(['limit','used','reserved','remaining','period','quota_scheme','policy_version'] as $field)
     usageCheck($afterClaims[$field]===$ledger[$field],'Projection '.$field.' differs from the ledger');
@@ -118,31 +118,31 @@ $tampered['envelope']['payload']=rtrim(strtr(base64_encode(json_encode($claims))
 usageCheck(!usageSignatureValid($tampered,$core),'Tampered projection still verifies');
 
 // Site/owner fencing: one site can never read another site's or account's usage.
-usageReject(fn()=>$core->siteUsage($homeA,$keyB,$now,'2.1.20');,'site_usage_denied');
-usageReject(fn()=>$core->siteUsage($homeB,$keyA,$now,'2.1.20');,'site_usage_denied');
-usageReject(fn()=>$core->siteUsage($homeA,hash('sha256','wrong-status-key'),$now,'2.1.20');,'site_usage_denied');
-usageReject(fn()=>$core->siteUsage('https://unregistered.example.com',$keyA,$now,'2.1.20');,'site_usage_denied');
-usageReject(fn()=>$core->siteUsage($homeA,'not-a-hash',$now,'2.1.20');,'site_usage_denied');
+usageReject(fn()=>$core->siteUsage($homeA,$keyB,$now,'2.1.20'),'site_usage_denied');
+usageReject(fn()=>$core->siteUsage($homeB,$keyA,$now,'2.1.20'),'site_usage_denied');
+usageReject(fn()=>$core->siteUsage($homeA,hash('sha256','wrong-status-key'),$now,'2.1.20'),'site_usage_denied');
+usageReject(fn()=>$core->siteUsage('https://unregistered.example.com',$keyA,$now,'2.1.20'),'site_usage_denied');
+usageReject(fn()=>$core->siteUsage($homeA,'not-a-hash',$now,'2.1.20'),'site_usage_denied');
 usageReject(fn()=>$core->connect('1','https://usage-c.example.com','fixture-usage-credential-owner-c',$now,false,'not-a-hash'),'invalid_site_status_hash');
 
 // A legacy registration without a negotiated read key cannot read usage.
 $homeC='https://usage-legacy.example.com';
 $core->connect('1',$homeC,'fixture-usage-legacy-credential',$now);
-usageReject(fn()=>$core->siteUsage($homeC,$keyA,$now,'2.1.20');,'site_usage_denied');
+usageReject(fn()=>$core->siteUsage($homeC,$keyA,$now,'2.1.20'),'site_usage_denied');
 
 // Revocation and credential rotation both fence the old read key.
 $homeD='https://usage-d.example.com';
 $oldKey=hash('sha256','site-d-status-old');
 $siteD=$core->connect('1',$homeD,'fixture-usage-credential-owner-d-old',$now,false,hash('sha256',$oldKey));
-usageCheck(is_array($core->siteUsage($homeD,$oldKey,$now,'2.1.20');),'Freshly paired site cannot read usage');
+usageCheck(is_array($core->siteUsage($homeD,$oldKey,$now,'2.1.20')),'Freshly paired site cannot read usage');
 $newKey=hash('sha256','site-d-status-new');
 $core->connect('1',$homeD,'fixture-usage-credential-owner-d-new',$now+1,true,hash('sha256',$newKey));
-usageReject(fn()=>$core->siteUsage($homeD,$oldKey,$now+2,'2.1.20');,'site_usage_denied');
-usageCheck(is_array($core->siteUsage($homeD,$newKey,$now+2,'2.1.20');),'Rotated read key rejected');
+usageReject(fn()=>$core->siteUsage($homeD,$oldKey,$now+2,'2.1.20'),'site_usage_denied');
+usageCheck(is_array($core->siteUsage($homeD,$newKey,$now+2,'2.1.20')),'Rotated read key rejected');
 $core->disconnect('1',$siteD['id'],$now+3);
-usageReject(fn()=>$core->siteUsage($homeD,$newKey,$now+4,'2.1.20');,'site_usage_denied');
-usageCheck(is_array($core->siteUsage($homeA,$keyA,$now,'2.1.20');),'Revoking one site broke another site');
-usageCheck(is_array($core->siteUsage($homeB,$keyB,$now,'2.1.20');),'Revoking one site broke another account');
+usageReject(fn()=>$core->siteUsage($homeD,$newKey,$now+4,'2.1.20'),'site_usage_denied');
+usageCheck(is_array($core->siteUsage($homeA,$keyA,$now,'2.1.20')),'Revoking one site broke another site');
+usageCheck(is_array($core->siteUsage($homeB,$keyB,$now,'2.1.20')),'Revoking one site broke another account');
 
 // #193 site-bound licence activation: the paired site is the only caller
 // identity, and plan/account/site are always derived from Cloud rows.
