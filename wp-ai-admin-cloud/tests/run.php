@@ -234,10 +234,11 @@ foreach($workers as [$handle,$pipes]) { $out=trim(stream_get_contents($pipes[1])
 check($core->usage('duplicate',$now)['used']===1 && $core->usage('duplicate',$now)['reserved']===0 && count(file($executionLog))===1,'Concurrent duplicate action executed or charged more than once');
 putenv('CLOUD_TEST_TOKEN'); putenv('CLOUD_TEST_EXECUTION_LOG'); unlink($executionLog);
 
-// OAuth tenant-binding and strict no-refresh contract.
+// OAuth tenant binding and rotating refresh-token contract.
 require_once dirname(__DIR__).'/src/OAuth.php';
 $oauth=new WPAICloudGateway\OAuth($store,$core,'https://gateway.example.com/wp-json/wpai-cloud/v1/mcp');
 $oauthClient=$oauth->register(['client_name'=>'Tenant isolation fixture','redirect_uris'=>['https://client.example.invalid/callback']],$now);
+check(in_array('refresh_token',$oauthClient['grant_types'],true),'Dynamic client registration omitted the supported refresh grant');
 $verifier=str_repeat('v',64);
 $challenge=WPAICloudGateway\Security::b64(hash('sha256',$verifier,true));
 $authorization=$oauth->authorization([
@@ -261,15 +262,33 @@ $oauthToken=$oauth->exchange([
     'code'=>$oauthCode,'redirect_uri'=>'https://client.example.invalid/callback',
     'code_verifier'=>$verifier,'resource'=>'https://gateway.example.com/wp-json/wpai-cloud/v1/mcp',
 ],$now,fn($owner)=>$owner==='1');
-check(isset($oauthToken['access_token']) && !isset($oauthToken['refresh_token']),'OAuth issued a forbidden refresh credential');
+check(isset($oauthToken['access_token'],$oauthToken['refresh_token']) && $oauthToken['token_type']==='Bearer' && $oauthToken['expires_in']===3600,'OAuth token response is missing refresh or access-token metadata');
 $oauthActor=$core->authenticate($oauthToken['access_token'],$now);
 $oauth->binding($oauthActor,$now);
 check($oauthActor['owner']==='1' && $oauthActor['site_ids']===[$site['id']],'OAuth grant owner/site binding changed');
-$legacyRefresh=['grant_type'=>'refresh_token','client_id'=>$oauthClient['client_id'],'refresh_token'=>'legacy-refresh-token','resource'=>'https://gateway.example.com/wp-json/wpai-cloud/v1/mcp'];
-rejects(fn()=>$oauth->exchange($legacyRefresh,$now+60,fn($owner)=>$owner==='1'),'unsupported_grant_type');
 $stillActive=$core->authenticate($oauthToken['access_token'],$now+60);
 $oauth->binding($stillActive,$now+60);
-rejects(fn()=>$oauth->exchange($legacyRefresh,$now+120,fn($owner)=>$owner==='1'),'unsupported_grant_type');
+rejects(fn()=>$oauth->exchange([
+    'grant_type'=>'refresh_token','client_id'=>$oauthClient['client_id'],
+    'refresh_token'=>$oauthToken['refresh_token'],
+],$now+90,fn($owner)=>false),'invalid_grant');
+$refreshedToken=$oauth->exchange([
+    'grant_type'=>'refresh_token','client_id'=>$oauthClient['client_id'],
+    'refresh_token'=>$oauthToken['refresh_token'],
+],$now+120,fn($owner)=>$owner==='1');
+check(isset($refreshedToken['access_token'],$refreshedToken['refresh_token'])
+    && $refreshedToken['refresh_token']!==$oauthToken['refresh_token']
+    && $refreshedToken['expires_in']===3600,
+    'Refresh grant did not rotate the refresh credential and issue a new access token');
+$refreshedActor=$core->authenticate($refreshedToken['access_token'],$now+120);
+$oauth->binding($refreshedActor,$now+120);
+check($refreshedActor['owner']==='1' && $refreshedActor['site_ids']===[$site['id']],
+    'Refreshed access token changed the owner/site binding');
+rejects(fn()=>$oauth->exchange([
+    'grant_type'=>'refresh_token','client_id'=>$oauthClient['client_id'],
+    'refresh_token'=>$oauthToken['refresh_token'],
+],$now+180,fn($owner)=>$owner==='1'),'invalid_grant');
+rejects(fn()=>$core->authenticate($refreshedToken['access_token'],$now+180),'invalid_or_expired_token');
 $otherOAuth=$oauth->register(['client_name'=>'Second tenant client','redirect_uris'=>['https://other-client.example.invalid/callback']],$now);
 $otherVerifier=str_repeat('w',64);
 $otherAuth=$oauth->authorization([
@@ -308,7 +327,7 @@ rejects(fn()=>$oauth->exchange([
     'grant_type'=>'refresh_token','client_id'=>$foreignClient['client_id'],
     'refresh_token'=>'foreign-client-legacy-refresh-token',
     'resource'=>'https://gateway.example.com/wp-json/wpai-cloud/v1/mcp',
-],$now+90,fn($owner)=>true),'unsupported_grant_type');
+],$now+90,fn($owner)=>true),'invalid_grant');
 rejects(fn()=>$oauth->exchange([
     'grant_type'=>'authorization_code','client_id'=>$oauthClient['client_id'],
     'code'=>$oauthCode,'redirect_uri'=>'https://client.example.invalid/callback',
@@ -358,7 +377,7 @@ rejects(fn()=>$oauth->exchange([
     'grant_type'=>'refresh_token','client_id'=>$oauthClient['client_id'],
     'refresh_token'=>'expired-legacy-refresh-token',
     'resource'=>'https://gateway.example.com/wp-json/wpai-cloud/v1/mcp',
-],$now+2592000,fn($owner)=>true),'unsupported_grant_type');
+],$now+2592000,fn($owner)=>true),'invalid_grant');
 
 
 // Account suspension must atomically invalidate outstanding OAuth codes,
