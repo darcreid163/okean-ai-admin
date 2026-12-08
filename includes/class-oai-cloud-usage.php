@@ -237,7 +237,7 @@ class OAI_Cloud_Usage {
  public static function fetch($record){
   if(!is_array($record)||!isset($record['hash']))return array('valid'=>false,'reason'=>'unpaired','claims'=>null);
   $site=untrailingslashit(home_url('/'));
-  $body=wp_json_encode(array('site_url'=>$site,'status_key'=>(string)$record['status_key']));
+  $body=wp_json_encode(array('site_url'=>$site,'status_key'=>(string)$record['status_key'],'native_version'=>defined('OAI_VERSION')?(string)OAI_VERSION:'0.0.0'));
   if(!is_string($body))return array('valid'=>false,'reason'=>'request','claims'=>null);
   $response=wp_remote_post(self::ENDPOINT,array(
    'timeout'=>8,'redirection'=>0,'sslverify'=>true,'limit_response_size'=>16384,
@@ -245,8 +245,12 @@ class OAI_Cloud_Usage {
    'body'=>$body,
   ));
   if(is_wp_error($response))return array('valid'=>false,'reason'=>'unavailable','claims'=>null);
-  if((int)wp_remote_retrieve_response_code($response)!==200)return array('valid'=>false,'reason'=>'rejected','claims'=>null);
+  $httpStatus=(int)wp_remote_retrieve_response_code($response);
   $decoded=json_decode(wp_remote_retrieve_body($response),true);
+  if($httpStatus!==200){
+   $reason=is_array($decoded)&&is_string($decoded['error']??null)&&preg_match('/^[a-z0-9_]{1,64}$/D',$decoded['error'])?$decoded['error']:'rejected';
+   return array('valid'=>false,'reason'=>$reason==='native_update_required'?'native_update_required':'rejected','claims'=>null);
+  }
   $result=self::verify($decoded,array(
    'public_key'=>(string)$record['signing_public_key'],
    'key_id'=>(string)$record['signing_key_id'],
