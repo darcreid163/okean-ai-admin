@@ -416,6 +416,7 @@ final class Core {
         $report['checks']['wordpress_permissions']=['passed'=>$user!==false && $canRead===true && $revoked===false,'code'=>$user===false?'wordpress_user_missing':($canRead!==true?'wordpress_read_capability_missing':($revoked?'service_access_revoked':'ok'))];
         if(!$account) {
             $report['checks']['account_exists']=['passed'=>false,'code'=>'account_missing'];
+            $report['passed']=false;
             return $report;
         }
         $report['account']=[
@@ -462,7 +463,7 @@ final class Core {
                 'policy_version'=>(string)$usage['policy_version'],
             ];
             $approved=($terms['quota_status']??QuotaPolicy::QUOTA_APPROVED)===QuotaPolicy::QUOTA_APPROVED;
-            $report['checks']['quota_policy']=['passed'=>true,'code'=>$approved?'ok':'quota_requires_owner_approval'];
+            $report['checks']['quota_policy']=['passed'=>$approved,'code'=>$approved?'ok':'quota_requires_owner_approval'];
             $report['checks']['quota_balance']=['passed'=>$usage['remaining']===null || (int)$usage['remaining']>=0,'code'=>'ok'];
         } catch(Fault $e) {
             $report['checks']['quota_policy']=['passed'=>false,'code'=>$e->reason];
