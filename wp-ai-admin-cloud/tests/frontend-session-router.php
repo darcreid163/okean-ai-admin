@@ -100,10 +100,11 @@ namespace {
     }
     if(parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH)==='/fixture-csp-form') {
         header('Content-Type: text/html; charset=utf-8');
-        header("Content-Security-Policy: default-src 'none'; form-action 'self'; base-uri 'none'");
+        header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
+        header('X-Frame-Options: DENY');
         header('Referrer-Policy: no-referrer');
         if(($_SERVER['REQUEST_METHOD']??'GET')==='POST') {header('Content-Type: application/json; charset=utf-8');echo json_encode(['method'=>'POST','origin'=>$_SERVER['HTTP_ORIGIN']??null]);exit;}
-        echo '<!doctype html><form method="post"><button type="submit">same-origin form test</button></form>';exit;
+        echo '<!doctype html><html lang="ru"><meta charset="utf-8"><title>Control</title><style>body{font:16px system-ui}</style><form method="post"><input type="hidden" name="wpai_nonce" value="fixture-nonce"><label><input type="checkbox" name="sites[]" value="second-site" checked> https://okean.market</label><button name="decision" value="allow">Разрешить выбранные сайты</button> <button name="decision" value="deny">Отказать</button></form></html>';exit;
     }
     if(parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH)==='/fixture-cookies'){header('Content-Type: application/json');echo json_encode($_COOKIE);exit;}
     if(parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH)==='/fixture-site-consent'){echo 'same-origin-consent-reached';exit;}
