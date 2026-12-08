@@ -232,7 +232,13 @@ final class Surface {
             }
             // Registered callback was validated exactly; no redirect to arbitrary request input.
             $redirect=$auth['redirect_uri'].(str_contains($auth['redirect_uri'],'?')?'&':'?').http_build_query($parameters,'','&',PHP_QUERY_RFC3986);
-            self::navigate($redirect);return;
+            // OAuth requires a real HTTP redirect to the already-registered,
+            // exactly validated client callback. A meta-refresh is not a
+            // reliable OAuth response for embedded browsers/ChatGPT and can
+            // leave the client waiting after consent has been granted.
+            ob_end_clean();
+            wp_redirect($redirect,303,'WP AI Admin');
+            exit;
         }
         echo '<h2>Разрешить подключение?</h2><p>Клиент: <strong>'.esc_html($auth['client_name']).'</strong> (название указано клиентом).</p><p>Возврат: <code>'.esc_html($auth['redirect_uri']).'</code></p><p>Права: <code>'.esc_html(implode(' ',$auth['scopes'])).'</code>. Записи проходят sandbox и подтверждение в WordPress.</p>';
         $sites=$core->sites($owner);
