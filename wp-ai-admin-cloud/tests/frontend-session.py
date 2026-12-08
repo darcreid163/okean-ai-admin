@@ -187,16 +187,25 @@ class FrontendSession(unittest.TestCase):
         self.assertNotIn('Location', headers)
         self.assertNotIn('http-equiv="refresh"', body)
 
-    def test_oauth_allow_and_deny_commit_document_before_external_callback(self):
+    def test_oauth_allow_and_deny_use_registered_http_303_callback(self):
         cookie='wordpress_logged_in_fixture=validated-session; fixture_connected=1; fixture_oauth=ready'
         for decision in ['allow','deny']:
             payload=[('decision',decision),('wpai_nonce','fixture-nonce'),('sites[]','owned-site'),('sites[]','second-site')]
             status, headers, body = self.request('/wpai-cloud/oauth/authorize',cookie,urllib.parse.urlencode(payload).encode())
-            self.assertEqual(status,200)
-            self.assertNotIn('Location',headers)
-            self.assertIn('http-equiv="refresh"',body)
-            self.assertIn('state=state%2Band%26value',body)
-            self.assertIn('code=' if decision=='allow' else 'error=access_denied',body)
+            self.assertEqual(status,303)
+            self.assertEqual(body,'')
+            self.assertIn('Location',headers)
+            callback=urllib.parse.urlparse(headers['Location'])
+            self.assertEqual(callback.scheme,'http')
+            self.assertTrue(callback.path.endswith('/oauth-client/callback'))
+            query=urllib.parse.parse_qs(callback.query)
+            self.assertEqual(query['state'],['state+and&value'])
+            if decision=='allow':
+                self.assertEqual(query['code'],['c'*43])
+                self.assertNotIn('error',query)
+            else:
+                self.assertEqual(query['error'],['access_denied'])
+                self.assertNotIn('code',query)
 
     def test_invalid_automatic_nonce_cannot_navigate(self):
         status, _, body = self.request('/wpai-cloud/connect','wordpress_logged_in_fixture=validated-session',urllib.parse.urlencode({'home':'https://okean.market','connect_mode':'automatic','wpai_nonce':'invalid'}).encode())
