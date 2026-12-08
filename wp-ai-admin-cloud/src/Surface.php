@@ -7,7 +7,7 @@ final class Surface {
         return ['resource'=>Settings::endpoint(),'resource_name'=>'WP AI Admin','authorization_servers'=>[home_url('/wpai-cloud')],'scopes_supported'=>['mcp:read','mcp:write'],'bearer_methods_supported'=>['header']];
     }
     public static function authorizationMetadata(): array {
-        return ['issuer'=>home_url('/wpai-cloud'),'authorization_endpoint'=>home_url('/wpai-cloud/oauth/authorize'),'token_endpoint'=>rest_url('wpai-cloud/v1/oauth/token'),'registration_endpoint'=>rest_url('wpai-cloud/v1/oauth/register'),'revocation_endpoint'=>rest_url('wpai-cloud/v1/oauth/revoke'),'response_types_supported'=>['code'],'grant_types_supported'=>['authorization_code','refresh_token'],'code_challenge_methods_supported'=>['S256'],'token_endpoint_auth_methods_supported'=>['none'],'scopes_supported'=>['mcp:read','mcp:write'],'client_id_metadata_document_supported'=>false];
+        return ['issuer'=>home_url('/wpai-cloud'),'authorization_endpoint'=>home_url('/wpai-cloud/oauth/authorize'),'token_endpoint'=>rest_url('wpai-cloud/v1/oauth/token'),'registration_endpoint'=>rest_url('wpai-cloud/v1/oauth/register'),'revocation_endpoint'=>rest_url('wpai-cloud/v1/oauth/revoke'),'response_types_supported'=>['code'],'grant_types_supported'=>['authorization_code'],'code_challenge_methods_supported'=>['S256'],'token_endpoint_auth_methods_supported'=>['none'],'scopes_supported'=>['mcp:read','mcp:write'],'client_id_metadata_document_supported'=>false];
     }
     public static function metadataUrl(): string { return substr(Settings::endpoint(),0,-4).'/.well-known/oauth-protected-resource/mcp'; }
     public static function challenge(): string { return 'Bearer resource_metadata="'.self::metadataUrl().'", scope="mcp:read"'; }
@@ -139,11 +139,11 @@ final class Surface {
             if(is_array($site)&&is_string($site['id']??null)&&is_string($site['home']??null)) $siteNames[$site['id']]=$site['home'];
         }
         $states=['succeeded'=>'Успешно','failed'=>'Ошибка','uncertain'=>'Требует сверки','dispatching'=>'В обработке'];
-        echo '<table style="width:100%;border-collapse:collapse"><thead><tr><th>Дата (МСК)</th><th>Сайт</th><th>Действие</th><th>Статус</th><th>Списано</th></tr></thead><tbody>';
+        echo '<table style="width:100%;border-collapse:collapse"><thead><tr><th>Дата (UTC)</th><th>Сайт</th><th>Действие</th><th>Статус</th><th>Списано</th></tr></thead><tbody>';
         foreach($history as $row) {
             if(!is_array($row)) continue;
             $created=(int)($row['created_at']??0);
-            $date=$created>0?Time::format($created).' МСК':'—';
+            $date=$created>0?gmdate('Y-m-d H:i:s',$created).' UTC':'—';
             $siteId=is_string($row['site_id']??null)?$row['site_id']:'';
             $siteName=$siteNames[$siteId]??'Отключённый сайт';
             $tool=is_string($row['tool']??null)?$row['tool']:'—';
@@ -191,7 +191,7 @@ final class Surface {
         $remainingLabel=$usage['remaining']===null?'—':(string)(int)$usage['remaining'];
         echo '<h2>Обзор аккаунта</h2><p>Один аккаунт и один тариф для всех подключённых сайтов. Действия списываются из общего лимита аккаунта.</p><p>Тариф: <strong>'.esc_html(strtoupper($usage['plan'])).'</strong> · Лимит: '.esc_html($limitLabel).' · Использовано: '.(int)$usage['used'].' · В обработке: '.(int)$usage['reserved'].' · Осталось: '.esc_html($remainingLabel).'</p><p>Подключено сайтов: <strong>'.count($sites).'</strong>. В тестовом режиме доступно до '.Core::MAX_SITES.' регистраций на аккаунт; отдельная подписка для каждого сайта не требуется.</p>';
         $periodLabel=$usage['period_kind']===QuotaPolicy::DAY?'сутки':'месяц';
-        echo '<p>Период учёта: '.esc_html($periodLabel).' (МСК). Следующий период: '.esc_html(Time::format($usage['period_end_utc'],'d.m.Y H:i').' МСК').'. Неиспользованные действия не переносятся.</p>';
+        echo '<p>Период учёта: '.esc_html($periodLabel).' (UTC). Следующий период: '.esc_html($usage['period_end_utc']).'. Неиспользованные действия не переносятся.</p>';
         if ($usage['legacy_terms']) echo '<p>Сохранены прежние месячные условия. Перевод на новый тариф выполняется отдельно.</p>';
         if($sites){
             echo '<h2>Мои сайты</h2><table style="width:100%;border-collapse:collapse"><thead><tr><th>Сайт</th><th>Подключение</th><th>Действие</th></tr></thead><tbody>';
