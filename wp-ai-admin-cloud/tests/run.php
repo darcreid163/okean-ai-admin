@@ -238,6 +238,7 @@ putenv('CLOUD_TEST_TOKEN'); putenv('CLOUD_TEST_EXECUTION_LOG'); unlink($executio
 require_once dirname(__DIR__).'/src/OAuth.php';
 $oauth=new WPAICloudGateway\OAuth($store,$core,'https://gateway.example.com/wp-json/wpai-cloud/v1/mcp');
 $oauthClient=$oauth->register(['client_name'=>'Tenant isolation fixture','redirect_uris'=>['https://client.example.invalid/callback']],$now);
+check(in_array('refresh_token',$oauthClient['grant_types'],true),'Dynamic client registration omitted the supported refresh grant');
 $verifier=str_repeat('v',64);
 $challenge=WPAICloudGateway\Security::b64(hash('sha256',$verifier,true));
 $authorization=$oauth->authorization([
@@ -267,6 +268,10 @@ $oauth->binding($oauthActor,$now);
 check($oauthActor['owner']==='1' && $oauthActor['site_ids']===[$site['id']],'OAuth grant owner/site binding changed');
 $stillActive=$core->authenticate($oauthToken['access_token'],$now+60);
 $oauth->binding($stillActive,$now+60);
+rejects(fn()=>$oauth->exchange([
+    'grant_type'=>'refresh_token','client_id'=>$oauthClient['client_id'],
+    'refresh_token'=>$oauthToken['refresh_token'],
+],$now+90,fn($owner)=>false),'invalid_grant');
 $refreshedToken=$oauth->exchange([
     'grant_type'=>'refresh_token','client_id'=>$oauthClient['client_id'],
     'refresh_token'=>$oauthToken['refresh_token'],
