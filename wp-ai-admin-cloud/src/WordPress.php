@@ -324,7 +324,9 @@ final class WordPress {
             return $response;
         } catch (Fault $e) {
             Diagnostics::record($e->status>=500?'error':'warning','rest','request_rejected',$e->reason,(int)round((microtime(true)-$started)*1000));
-            $r=self::response(['error'=>$e->reason,'incident'=>Diagnostics::incident()],$e->status);
+            $payload=['error'=>$e->reason,'incident'=>Diagnostics::incident()];
+            if ($e->reason==='native_update_required') $payload['minimum_version']=Core::MIN_NATIVE_VERSION;
+            $r=self::response($payload,$e->status);
             if ($e->status===401) $r->header('WWW-Authenticate',Surface::challenge());
             return $r;
         } catch (\Throwable $e) {
