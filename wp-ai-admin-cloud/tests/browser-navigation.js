@@ -90,8 +90,8 @@ async function ready(url) {
     violations = [];
     await page.goto(central+'/wpai-cloud/oauth/authorize');
     for (const field of await page.locator('input[name="sites[]"]').all()) await field.check();
-    await page.getByRole('button',{name:'Разрешить выбранные сайты',exact:true}).click({noWaitAfter:true});
     if (baseline) {
+      await page.getByRole('button',{name:'Разрешить выбранные сайты',exact:true}).click({noWaitAfter:true});
       await page.waitForTimeout(700);
       verify(page.url().startsWith(central+'/wpai-cloud/oauth/authorize'), 'Baseline OAuth callback must be blocked');
       verify(violations.length>0, 'Baseline OAuth redirect did not trigger CSP');
