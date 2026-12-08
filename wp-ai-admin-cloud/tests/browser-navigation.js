@@ -56,8 +56,11 @@ async function ready(url) {
       }
     });
     const response = await page.goto(central+'/wpai-cloud/connect');
-    verify(response.headers()['content-security-policy'].includes("form-action 'self'"), 'Strict form-action policy missing');
-    verify(!response.headers()['content-security-policy'].includes('form-action https:'), 'Policy widened to every HTTPS origin');
+    const connectCsp=response.headers()['content-security-policy'];
+    verify(connectCsp.includes("form-action 'self'"), 'Strict form-action policy missing');
+    verify(connectCsp.includes(central), 'Exact WordPress origin missing from form-action allowlist');
+    verify(!connectCsp.includes('form-action https:'), 'Policy widened to every HTTPS origin');
+    verify(!connectCsp.includes('*'), 'Wildcard source is forbidden in form-action policy');
     await page.locator('input[name=home]').first().fill('https://wpaiadmin.ru');
     await page.getByRole('button',{name:'Подключить автоматически',exact:true}).click({noWaitAfter:true});
     await page.waitForURL(central+'/fixture-site-consent?state=*', {timeout:5000});
