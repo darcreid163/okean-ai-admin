@@ -47,7 +47,7 @@ async function ready(url) {
     let violations = [];
     const oauthTrace = [];
     page.on('console',message=>{ if(message.text().includes('form-action')) violations.push(message.text()); });
-    await page.evaluateOnNewDocument(()=>{
+    await page.addInitScript(()=>{
       addEventListener('securitypolicyviolation',event=>{
         const item={event:'securitypolicyviolation',blockedURI:event.blockedURI,effectiveDirective:event.effectiveDirective,violatedDirective:event.violatedDirective,sourceFile:event.sourceFile,lineNumber:event.lineNumber,columnNumber:event.columnNumber,disposition:event.disposition,documentURI:event.documentURI,originalPolicy:event.originalPolicy};
         window.__wpaiCspViolations=window.__wpaiCspViolations||[];
