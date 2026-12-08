@@ -105,7 +105,14 @@ async function ready(url) {
       try {
         callbackResponse = await callbackResponsePromise;
       } catch (error) {
-        const centralState = {url:page.url(),title:await page.title(),body:(await page.locator('body').innerText()).slice(0,2000)};
+        const centralState = {
+          url:page.url(),
+          origin:await page.evaluate(()=>location.origin),
+          title:await page.title(),
+          csp:await page.evaluate(()=>document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.content||null),
+          form:await page.locator('form').first().evaluate(form=>({action:form.action,method:form.method,base:document.baseURI})),
+          body:(await page.locator('body').innerText()).slice(0,2000)
+        };
         console.error('OAuth browser trace:',JSON.stringify({centralState,oauthTrace,violations},null,2));
         throw error;
       }
