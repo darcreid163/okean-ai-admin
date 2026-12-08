@@ -416,7 +416,8 @@ final class WordPress {
         register_rest_route('wpai-cloud/v1','/site/usage',['methods'=>'POST','permission_callback'=>'__return_true','callback'=>fn($r)=>self::safe(function() use($r) {
             $p=self::body($r);
             if(!is_string($p['site_url']??null)||!is_string($p['status_key']??null)) throw new Fault('site_usage_credentials_required');
-            return self::response(self::core()->siteUsage($p['site_url'],$p['status_key'],time()));
+            $nativeVersion=is_string($p['native_version']??null)?trim($p['native_version']):'';
+            return self::response(self::core()->siteUsage($p['site_url'],$p['status_key'],time(),$nativeVersion));
         })]);
         // Purchased-key activation from the paired site. Authenticated by the
         // same site read key as /site/usage; no WordPress cookie or bearer
