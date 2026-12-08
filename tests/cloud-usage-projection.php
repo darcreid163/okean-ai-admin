@@ -106,14 +106,15 @@ usageAssert(OAI_Cloud_Usage::verify(usageSigned($badScheme,$secret,$now,$site,$s
 $badLimit=$claims;$badLimit['limit']=0;$badLimit['remaining']=0;
 usageAssert(OAI_Cloud_Usage::verify(usageSigned($badLimit,$secret,$now,$site,$siteId),$context,$now)['reason']==='claims','Zero-limit projection accepted');
 
-// Retired monthly account slugs are accepted only after Cloud has migrated
-// them onto the current Moscow daily calendar. Native never grants a monthly
-// period based on an old signed projection.
+// Retired monthly account slugs remain on their historical monthly quota,
+// but the calendar and boundaries must be Moscow-local, never UTC-local.
 $legacy=$claims;
 $legacy['plan']='free';$legacy['limit']=100;$legacy['used']=0;$legacy['reserved']=0;$legacy['remaining']=100;
-$legacy['period']='2026-11-06';$legacy['period_kind']='calendar_day_utc';$legacy['quota_period_kind']='calendar_day_moscow';$legacy['quota_scheme']='legacy_monthly_v1';$legacy['quota_status']='approved';$legacy['timezone']='UTC';$legacy['quota_timezone']='Europe/Moscow';
-$legacy['period_start_utc']='2026-11-05T21:00:00Z';$legacy['period_end_utc']='2026-11-06T21:00:00Z';
-usageAssert(OAI_Cloud_Usage::verify(usageSigned($legacy,$secret,$now,$site,$siteId),$context,$now)['valid']===true,'Legacy account migrated to Moscow daily projection rejected');
+$legacy['period']='2026-11';$legacy['period_kind']='calendar_month_utc';$legacy['quota_period_kind']='calendar_month_moscow';$legacy['quota_scheme']='legacy_monthly_v1';$legacy['quota_status']='approved';$legacy['timezone']='UTC';$legacy['quota_timezone']='Europe/Moscow';
+$legacy['period_start_utc']='2026-10-31T21:00:00Z';$legacy['period_end_utc']='2026-11-30T21:00:00Z';
+usageAssert(OAI_Cloud_Usage::verify(usageSigned($legacy,$secret,$now,$site,$siteId),$context,$now)['valid']===true,'Legacy Moscow monthly projection rejected');
+$legacyWrongBoundary=$legacy;$legacyWrongBoundary['period_start_utc']='2026-11-01T00:00:00Z';
+usageAssert(OAI_Cloud_Usage::verify(usageSigned($legacyWrongBoundary,$secret,$now,$site,$siteId),$context,$now)['reason']==='quota_boundary','Legacy monthly UTC-midnight boundary accepted');
 $pending=$legacy;$pending['limit']=null;$pending['remaining']=null;$pending['quota_status']='requires_owner_approval';
 $pendingResult=OAI_Cloud_Usage::verify(usageSigned($pending,$secret,$now,$site,$siteId),$context,$now);
 usageAssert($pendingResult['valid']===true,'Unapproved legacy quota was rejected instead of shown as pending');
@@ -133,7 +134,9 @@ usageAssert($currentResult['valid']===true,'Current PRO++ tariffs_v3 projection 
 usageAssert($currentResult['claims']['period_kind']==='calendar_day_moscow'&&$currentResult['claims']['timezone']==='Europe/Moscow','Native did not normalize the signed compatibility fields to Moscow time');
 $projectionMethod=new ReflectionMethod(OAI_Cloud_Usage::class,'public_projection');
 $projectionMethod->setAccessible(true);
-usageAssert($projectionMethod->invoke(null,$currentResult['claims'])['plan_label']==='PRO++','Current PRO++ label not canonicalized');
+$currentProjection=$projectionMethod->invoke(null,$currentResult['claims']);
+usageAssert($currentProjection['plan_label']==='PRO++','Current PRO++ label not canonicalized');
+usageAssert($currentProjection['quota_timezone']==='Europe/Moscow'&&$currentProjection['quota_period_kind']==='calendar_day_moscow','Public projection omitted the Moscow quota calendar');
 $wrongV3Limit=$currentV3;$wrongV3Limit['limit']=50;$wrongV3Limit['remaining']=0;
 usageAssert(OAI_Cloud_Usage::verify(usageSigned($wrongV3Limit,$secret,$now,$site,$siteId),$context,$now)['valid']===true,'Native duplicated the Cloud plan-to-limit catalogue');
 $wrongV3Period=$currentV3;$wrongV3Period['period_kind']='calendar_month_utc';$wrongV3Period['quota_period_kind']='calendar_month_moscow';$wrongV3Period['period']='2026-11';
