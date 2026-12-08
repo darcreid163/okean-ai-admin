@@ -95,7 +95,7 @@ final class OAuth {
             // RFC 8707 resource is optional on refresh. If supplied, it must
             // match the resource bound to the original authorization grant.
             if(isset($p['resource'])&&(!is_string($p['resource'])||$p['resource']!==$this->resource))throw new Fault('invalid_grant',401);
-            $result=$this->store->transaction(function()use($p,$now) {
+            $result=$this->store->transaction(function()use($p,$now,$eligible) {
                 $hash=hash('sha256',$p['refresh_token']);
                 // Discover owner before locking, then preserve account-first
                 // lock order used by consent, suspension and access issuance.
@@ -110,6 +110,7 @@ final class OAuth {
                 if(!$refresh)return null;
                 $grant=$this->store->row('SELECT * FROM '.$this->store->table('oauth_grants').' WHERE id=?'.$this->store->lock(),[$refresh['grant_id']]);
                 if(!$grant||$grant['owner']!==$probe['owner']||$grant['client']!==$p['client_id']||$grant['resource']!==$this->resource)return null;
+                if(!$eligible((string)$grant['owner']))return null;
                 if((int)$refresh['used']!==0) {
                     // Reuse of a rotated token is replay: revoke the grant and
                     // commit that revocation before returning invalid_grant.
