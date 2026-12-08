@@ -28,6 +28,11 @@ namespace {
 
     $resource = \WPAICloudGateway\Surface::resourceMetadata();
     $authorization = \WPAICloudGateway\Surface::authorizationMetadata();
+    $surfaceSource = file_get_contents(dirname(__DIR__) . '/src/Surface.php');
+    $assert(is_string($surfaceSource)
+        && str_contains($surfaceSource, "wp_redirect(\$redirect,303,'WP AI Admin')")
+        && !str_contains($surfaceSource, 'self::navigate($redirect)'),
+        'OAuth consent must return to the registered client with an HTTP 303 redirect, not meta refresh');
 
     $assert(($resource['scopes_supported'] ?? null) === ['mcp:read', 'mcp:write'],
         'Protected-resource metadata must advertise only supported MCP scopes');
