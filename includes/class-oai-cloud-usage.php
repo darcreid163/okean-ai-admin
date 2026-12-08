@@ -123,8 +123,14 @@ class OAI_Cloud_Usage {
   $legacyPeriodKind=str_ends_with((string)$effectivePeriodKind,'_moscow')
       ? substr((string)$effectivePeriodKind,0,-7).'_utc'
       : '';
-  if($rawTimezone!=='UTC'||$rawPeriodKind!==$legacyPeriodKind||$effectiveTimezone!=='Europe/Moscow'
-      ||$effectivePeriodKind!=='calendar_day_moscow')return $bad('timezone_period_mismatch');
+  if($rawTimezone!=='UTC'||$rawPeriodKind!==$legacyPeriodKind||$effectiveTimezone!=='Europe/Moscow')
+   return $bad('timezone_period_mismatch');
+  $isMoscowDay=$effectivePeriodKind==='calendar_day_moscow'
+      && preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/D',$claims['period']);
+  $isLegacyMoscowMonth=$effectivePeriodKind==='calendar_month_moscow'
+      && ($claims['quota_scheme']??null)==='legacy_monthly_v1'
+      && preg_match('/^[0-9]{4}-[0-9]{2}$/D',$claims['period']);
+  if(!$isMoscowDay&&!$isLegacyMoscowMonth)return $bad('timezone_period_mismatch');
   // tariffs_v3 is the currently approved daily catalogue. Keep legacy monthly
   // projections readable, but never let a signed current projection revive
   // obsolete monthly limits or disagree with the canonical plan identity.
@@ -135,16 +141,17 @@ class OAI_Cloud_Usage {
   }
   if(!is_string($claims['period_start_utc']??null)||!preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$/D',$claims['period_start_utc']))return $bad('claims');
   if(!is_string($claims['period_end_utc']??null)||!preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$/D',$claims['period_end_utc']))return $bad('claims');
-  // Verify that the UTC timestamps are the exact UTC instants for the signed
-  // Moscow civil-day boundaries, not merely syntactically valid timestamps.
+  // Verify UTC wire timestamps against the exact Moscow civil-day or
+  // grandfathered civil-month boundaries, never against UTC midnight.
   try{
    $moscow=new DateTimeZone('Europe/Moscow');
    $utc=new DateTimeZone('UTC');
-   $localStart=DateTimeImmutable::createFromFormat('!Y-m-d',$claims['period'],$moscow);
+   $monthly=$effectivePeriodKind==='calendar_month_moscow';
+   $localStart=DateTimeImmutable::createFromFormat($monthly?'!Y-m':'!Y-m-d',$claims['period'],$moscow);
    $dateErrors=DateTimeImmutable::getLastErrors();
    if(!$localStart||($dateErrors!==false&&($dateErrors['warning_count']>0||$dateErrors['error_count']>0)))return $bad('quota_period');
    $expectedStart=$localStart->setTimezone($utc)->format('Y-m-d\\TH:i:s\\Z');
-   $expectedEnd=$localStart->modify('+1 day')->setTimezone($utc)->format('Y-m-d\\TH:i:s\\Z');
+   $expectedEnd=$localStart->modify($monthly?'+1 month':'+1 day')->setTimezone($utc)->format('Y-m-d\\TH:i:s\\Z');
    if(!hash_equals($expectedStart,$claims['period_start_utc'])||!hash_equals($expectedEnd,$claims['period_end_utc']))return $bad('quota_boundary');
   }catch(Throwable $e){return $bad('quota_period');}
   if(!is_string($claims['policy_version']??null)||$claims['policy_version']===''||strlen($claims['policy_version'])>80)return $bad('claims');
@@ -173,6 +180,8 @@ class OAI_Cloud_Usage {
    'remaining'=>$pending?null:(int)$claims['remaining'],
    'period'=>(string)$claims['period'],
    'period_kind'=>(string)$claims['period_kind'],
+   'quota_period_kind'=>(string)$claims['quota_period_kind'],
+   'quota_timezone'=>(string)$claims['quota_timezone'],
    'quota_scheme'=>(string)$claims['quota_scheme'],
    'quota_status'=>(string)($claims['quota_status']??'approved'),
    'period_start_utc'=>(string)$claims['period_start_utc'],
