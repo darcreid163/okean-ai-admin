@@ -66,7 +66,8 @@ class OAI_Admin {
   *  exact button path; a missing "$" here is invisible to php -l and green CI. */
  public static function cloud_usage_refresh_notice($fresh_usage){
   $confirmed=in_array($fresh_usage['state'],array('verified','stale'),true);
-  $message=$confirmed?($fresh_usage['state']==='verified'?'Серверные данные квоты обновлены и подтверждены подписью.':'Серверные данные получены, но подтверждение уже устарело.'):('Нет подтверждённых серверных данных о квоте ('.$fresh_usage['reason'].').');
+  $reason=(string)($fresh_usage['reason']??'unknown');
+  $message=$reason==='native_update_required'?'Требуется обновить WP AI Admin до версии 2.1.20 или новее. Сервер временно блокирует выдачу квоты старым версиям, чтобы исключить неверный расчёт московских суток.':($confirmed?($fresh_usage['state']==='verified'?'Серверные данные квоты обновлены и подтверждены подписью.':'Серверные данные получены, но подтверждение уже устарело.'):('Нет подтверждённых серверных данных о квоте ('.$reason.').'));
   return '<div class="notice '.($confirmed?'notice-success':'notice-error').'"><p>'.esc_html($message).'</p></div>';
  }
  private static function sandbox_admin_action($id,$action){
@@ -382,7 +383,11 @@ class OAI_Admin {
     <?php if(!empty($cloud_usage['hash'])):?><form method="post"><?php wp_nonce_field('oai_cloud_usage_refresh');?><input type="hidden" name="oai_cloud_usage_refresh" value="1"><button class="button" type="submit">Обновить данные с сервера</button></form><?php endif;?>
    <?php else:?>
     <?php if($connected):?>
-     <p>Сайт подключён к Cloud, но подтверждённые серверные данные тарифа и квоты сейчас недоступны. Локальный счётчик не подменяет серверный баланс.</p>
+     <?php if(($cloud_usage['reason']??'')==='native_update_required'):?>
+      <p class="oai-note oai-note-warn">Требуется обновить WP AI Admin до версии 2.1.20 или новее. Сервер блокирует старую версию, чтобы квоты всегда рассчитывались по московскому календарю. После обновления нажмите «Обновить данные с сервера».</p>
+     <?php else:?>
+      <p>Сайт подключён к Cloud, но подтверждённые серверные данные тарифа и квоты сейчас недоступны. Локальный счётчик не подменяет серверный баланс.</p>
+     <?php endif;?>
     <?php else:?>
      <p>Тариф и лицензия появятся после подключения сайта.</p>
       <p class="oai-kpi-note">Локальные тарифы отключены. Тариф, квота и остаток появятся после подключения и проверки данных сервера.</p>
