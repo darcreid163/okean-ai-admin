@@ -47,8 +47,14 @@ async function ready(url) {
     let violations = [];
     const oauthTrace = [];
     page.on('console',message=>{ if(message.text().includes('form-action')) violations.push(message.text()); });
-    page.on('requestfailed',request=>{ if(request.url().startsWith(native+'/')) oauthTrace.push({event:'requestfailed',url:request.url(),error:request.failure()?.errorText}); });
-    page.on('response',response=>{ if(response.url().startsWith(native+'/')) oauthTrace.push({event:'response',url:response.url(),status:response.status(),location:response.headers()['location']||null}); });
+    page.on('requestfailed',request=>{ if(request.url().startsWith(native+'/') || request.url().startsWith(central+'/wpai-cloud/oauth/')) oauthTrace.push({event:'requestfailed',url:request.url(),method:request.method(),error:request.failure()?.errorText}); });
+    page.on('request',request=>{ if(request.url()===central+'/wpai-cloud/oauth/authorize' && request.method()==='POST') oauthTrace.push({event:'oauth-post-request',url:request.url(),method:request.method(),headers:request.headers()}); });
+    page.on('response',response=>{
+      if(response.url().startsWith(native+'/') || response.url()===central+'/wpai-cloud/oauth/authorize') {
+        const headers=response.headers();
+        oauthTrace.push({event:'response',url:response.url(),status:response.status(),location:headers['location']||null,csp:headers['content-security-policy']||null,origin:headers['access-control-allow-origin']||null});
+      }
+    });
     const response = await page.goto(central+'/wpai-cloud/connect');
     verify(response.headers()['content-security-policy'].includes("form-action 'self'"), 'Strict form-action policy missing');
     verify(!response.headers()['content-security-policy'].includes('form-action https:'), 'Policy widened to every HTTPS origin');
