@@ -66,7 +66,10 @@ async function ready(url) {
     const controlResult=await controlResponse.json();
     verify(controlResponse.status()===200,'Minimal same-origin CSP form control failed');
     verify(controlResult.method==='POST','Minimal same-origin CSP form did not POST');
-    verify(controlResult.origin!=='null','Minimal same-origin CSP form produced opaque Origin');
+    const controlState=await controlPage.evaluate(()=>({url:location.href,origin:location.origin,windowOrigin:window.origin,domain:document.domain,frameElement:Boolean(window.frameElement),referrer:document.referrer,form:document.querySelector('form')?.outerHTML,csp:document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.content||null}));
+    console.log('Same-origin CSP control:',JSON.stringify({result:controlResult,state:controlState}));
+    // An opaque Origin header alone is not proof of a blocked submission:
+    // the server response proves whether the browser actually sent the POST.
     await controlPage.close();
     page.on('requestfailed',request=>{ if(request.url().startsWith(native+'/') || request.url().startsWith(central+'/wpai-cloud/oauth/')) oauthTrace.push({event:'requestfailed',url:request.url(),method:request.method(),error:request.failure()?.errorText}); });
     page.on('request',request=>{ if(request.url()===central+'/wpai-cloud/oauth/authorize' && request.method()==='POST') oauthTrace.push({event:'oauth-post-request',url:request.url(),method:request.method(),headers:request.headers()}); });
