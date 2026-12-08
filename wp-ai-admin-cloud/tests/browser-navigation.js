@@ -96,7 +96,7 @@ async function ready(url) {
       verify(page.url().startsWith(central+'/wpai-cloud/oauth/authorize'), 'Baseline OAuth callback must be blocked');
       verify(violations.length>0, 'Baseline OAuth redirect did not trigger CSP');
     } else {
-      await page.waitForURL(native+'/oauth-client/callback?*',{timeout:5000});
+      await page.waitForURL(native+'/oauth-client/callback?*',{timeout:5000,waitUntil:'commit'});
       const callback = JSON.parse(await page.locator('body').innerText());
       verify(callback.query.code==='c'.repeat(43), 'OAuth code lost');
       verify(callback.query.state==='state+and&value', 'OAuth state encoding changed');
