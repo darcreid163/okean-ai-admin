@@ -27,7 +27,7 @@ async function ready(url) {
 (async () => {
   const centralPort = await freePort(), nativePort = await freePort();
   const central = 'http://127.0.0.1:' + centralPort;
-  const native = 'http://localhost:' + nativePort;
+  const native = 'http://127.0.0.1:' + nativePort;
   const env = { ...process.env, WPAI_BROWSER_NATIVE_ORIGIN:native, WPAI_BROWSER_CENTRAL_ORIGIN:central };
   if (baseline) {
     assert(process.env.WPAI_BASELINE_SURFACE, 'Provide exact previous release Surface.php');
