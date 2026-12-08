@@ -159,7 +159,7 @@ class OAI_MCP {
    if(!$bootstrapProtocolAllowed&&!$bootstrapToolAllowed)
     return self::response($id,null,array('code'=>-32031,'message'=>'Cloud entitlement must be verified before MCP access; bootstrap permits protocol negotiation and only the argument-free system_manifest proof'));
   }
-  if($method==='initialize'){self::refresh_paired_cloud_entitlements();return self::response($id,array('protocolVersion'=>OAI_MCP_VERSION,'capabilities'=>array('tools'=>array('listChanged'=>false),'resources'=>array('subscribe'=>false,'listChanged'=>false),'prompts'=>array('listChanged'=>false)),'serverInfo'=>array('name'=>'okean-ai-admin','version'=>OAI_VERSION,'vendor'=>'Андриянов Н.Г.')));}
+  if($method==='initialize'){return self::response($id,array('protocolVersion'=>OAI_MCP_VERSION,'capabilities'=>array('tools'=>array('listChanged'=>false),'resources'=>array('subscribe'=>false,'listChanged'=>false),'prompts'=>array('listChanged'=>false)),'serverInfo'=>array('name'=>'okean-ai-admin','version'=>OAI_VERSION,'vendor'=>'Андриянов Н.Г.')));}
   if($method==='notifications/initialized'){
    // MCP notifications have no JSON-RPC id and must not receive a JSON-RPC
    // response body. A request-shaped notification is rejected explicitly.
@@ -168,7 +168,13 @@ class OAI_MCP {
   }
   if($method==='ping')return self::response($id,array());
   if($method==='tools/list'){
-   self::refresh_paired_cloud_entitlements();
+   if(!empty(self::$auth_context['bootstrap_only'])){
+    // Recheck the cached signed projection only. Authentication already made
+    // the single bounded Cloud refresh for this connection; do not repeat it
+    // for every MCP handshake/discovery request.
+    $license=OAI_License::can('mcp');
+    if(!is_wp_error($license))unset(self::$auth_context['bootstrap_only']);
+   }
    $availableTools=self::tools();
    if(!empty(self::$auth_context['bootstrap_only'])){
     $availableTools=array_values(array_filter($availableTools,static function($tool){
