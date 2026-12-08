@@ -96,8 +96,11 @@ async function ready(url) {
       verify(page.url().startsWith(central+'/wpai-cloud/oauth/authorize'), 'Baseline OAuth callback must be blocked');
       verify(violations.length>0, 'Baseline OAuth redirect did not trigger CSP');
     } else {
-      await page.waitForURL(native+'/oauth-client/callback?*',{timeout:5000,waitUntil:'commit'});
-      const callback = JSON.parse(await page.locator('body').innerText());
+      const callbackResponsePromise = page.waitForResponse(response => response.url().startsWith(native+'/oauth-client/callback?'), {timeout:5000});
+      await page.getByRole('button',{name:'Разрешить выбранные сайты',exact:true}).click({noWaitAfter:true});
+      const callbackResponse = await callbackResponsePromise;
+      verify(callbackResponse.status()===200, 'OAuth callback did not return HTTP 200');
+      const callback = JSON.parse(await callbackResponse.text());
       verify(callback.query.code==='c'.repeat(43), 'OAuth code lost');
       verify(callback.query.state==='state+and&value', 'OAuth state encoding changed');
       verify(callback.query.existing==='one', 'Registered callback query lost');
@@ -105,9 +108,11 @@ async function ready(url) {
       verify(callback.referer===null, 'Referrer exposed callback data');
       verify(violations.length===0, 'OAuth still blocked by CSP');
       await page.goto(central+'/wpai-cloud/oauth/authorize');
+      const deniedResponsePromise = page.waitForResponse(response => response.url().startsWith(native+'/oauth-client/callback?'), {timeout:5000});
       await page.getByRole('button',{name:'Отказать',exact:true}).click({noWaitAfter:true});
-      await page.waitForURL(native+'/oauth-client/callback?*',{timeout:5000});
-      const denied = JSON.parse(await page.locator('body').innerText());
+      const deniedResponse = await deniedResponsePromise;
+      verify(deniedResponse.status()===200, 'OAuth denial callback did not return HTTP 200');
+      const denied = JSON.parse(await deniedResponse.text());
       verify(denied.query.error==='access_denied'&&!denied.query.code, 'Deny flow widened consent');
       const rejected = await context.request.post(central+'/wpai-cloud/connect',{form:{home:'https://okean.market',connect_mode:'automatic',wpai_nonce:'invalid'}});
       verify(rejected.status()===403&&!(await rejected.text()).includes('http-equiv="refresh"'), 'Invalid nonce reached navigation');
