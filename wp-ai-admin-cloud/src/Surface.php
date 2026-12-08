@@ -139,11 +139,11 @@ final class Surface {
             if(is_array($site)&&is_string($site['id']??null)&&is_string($site['home']??null)) $siteNames[$site['id']]=$site['home'];
         }
         $states=['succeeded'=>'Успешно','failed'=>'Ошибка','uncertain'=>'Требует сверки','dispatching'=>'В обработке'];
-        echo '<table style="width:100%;border-collapse:collapse"><thead><tr><th>Дата (UTC)</th><th>Сайт</th><th>Действие</th><th>Статус</th><th>Списано</th></tr></thead><tbody>';
+        echo '<table style="width:100%;border-collapse:collapse"><thead><tr><th>Дата (МСК)</th><th>Сайт</th><th>Действие</th><th>Статус</th><th>Списано</th></tr></thead><tbody>';
         foreach($history as $row) {
             if(!is_array($row)) continue;
             $created=(int)($row['created_at']??0);
-            $date=$created>0?gmdate('Y-m-d H:i:s',$created).' UTC':'—';
+            $date=$created>0?(new \\DateTimeImmutable('@'.$created))->setTimezone(new \\DateTimeZone('Europe/Moscow'))->format('d.m.Y H:i').' МСК':'—';
             $siteId=is_string($row['site_id']??null)?$row['site_id']:'';
             $siteName=$siteNames[$siteId]??'Отключённый сайт';
             $tool=is_string($row['tool']??null)?$row['tool']:'—';
@@ -191,7 +191,8 @@ final class Surface {
         $remainingLabel=$usage['remaining']===null?'—':(string)(int)$usage['remaining'];
         echo '<h2>Обзор аккаунта</h2><p>Один аккаунт и один тариф для всех подключённых сайтов. Действия списываются из общего лимита аккаунта.</p><p>Тариф: <strong>'.esc_html(strtoupper($usage['plan'])).'</strong> · Лимит: '.esc_html($limitLabel).' · Использовано: '.(int)$usage['used'].' · В обработке: '.(int)$usage['reserved'].' · Осталось: '.esc_html($remainingLabel).'</p><p>Подключено сайтов: <strong>'.count($sites).'</strong>. В тестовом режиме доступно до '.Core::MAX_SITES.' регистраций на аккаунт; отдельная подписка для каждого сайта не требуется.</p>';
         $periodLabel=$usage['period_kind']===QuotaPolicy::DAY?'сутки':'месяц';
-        echo '<p>Период учёта: '.esc_html($periodLabel).' (UTC). Следующий период: '.esc_html($usage['period_end_utc']).'. Неиспользованные действия не переносятся.</p>';
+        $periodEnd=(new \\DateTimeImmutable((string)$usage['period_end_utc']))->setTimezone(new \\DateTimeZone('Europe/Moscow'))->format('d.m.Y H:i').' МСК';
+        echo '<p>Период учёта: '.esc_html($periodLabel).' (МСК). Следующий период: '.esc_html($periodEnd).'. Неиспользованные действия не переносятся.</p>';
         if ($usage['legacy_terms']) echo '<p>Сохранены прежние месячные условия. Перевод на новый тариф выполняется отдельно.</p>';
         if($sites){
             echo '<h2>Мои сайты</h2><table style="width:100%;border-collapse:collapse"><thead><tr><th>Сайт</th><th>Подключение</th><th>Действие</th></tr></thead><tbody>';
