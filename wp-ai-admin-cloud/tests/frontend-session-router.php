@@ -98,6 +98,13 @@ namespace {
         setcookie('wordpress_admin_fixture','validated-session',['path'=>'/wp-admin','httponly'=>true,'samesite'=>'Lax']);
         wp_safe_redirect(home_url('/wpai-cloud/connect'));exit;
     }
+    if(parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH)==='/fixture-csp-form') {
+        header('Content-Type: text/html; charset=utf-8');
+        header("Content-Security-Policy: default-src 'none'; form-action 'self'; base-uri 'none'");
+        header('Referrer-Policy: no-referrer');
+        if(($_SERVER['REQUEST_METHOD']??'GET')==='POST') {header('Content-Type: application/json; charset=utf-8');echo json_encode(['method'=>'POST','origin'=>$_SERVER['HTTP_ORIGIN']??null]);exit;}
+        echo '<!doctype html><form method="post"><button type="submit">same-origin form test</button></form>';exit;
+    }
     if(parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH)==='/fixture-cookies'){header('Content-Type: application/json');echo json_encode($_COOKIE);exit;}
     if(parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH)==='/fixture-site-consent'){echo 'same-origin-consent-reached';exit;}
     require getenv('WPAI_SURFACE_SOURCE')?:dirname(__DIR__).'/src/Surface.php';
