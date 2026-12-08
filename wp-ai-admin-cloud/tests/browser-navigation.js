@@ -47,6 +47,13 @@ async function ready(url) {
     let violations = [];
     const oauthTrace = [];
     page.on('console',message=>{ if(message.text().includes('form-action')) violations.push(message.text()); });
+    await page.evaluateOnNewDocument(()=>{
+      addEventListener('securitypolicyviolation',event=>{
+        const item={event:'securitypolicyviolation',blockedURI:event.blockedURI,effectiveDirective:event.effectiveDirective,violatedDirective:event.violatedDirective,sourceFile:event.sourceFile,lineNumber:event.lineNumber,columnNumber:event.columnNumber,disposition:event.disposition,documentURI:event.documentURI,originalPolicy:event.originalPolicy};
+        window.__wpaiCspViolations=window.__wpaiCspViolations||[];
+        window.__wpaiCspViolations.push(item);
+      });
+    });
     page.on('requestfailed',request=>{ if(request.url().startsWith(native+'/') || request.url().startsWith(central+'/wpai-cloud/oauth/')) oauthTrace.push({event:'requestfailed',url:request.url(),method:request.method(),error:request.failure()?.errorText}); });
     page.on('request',request=>{ if(request.url()===central+'/wpai-cloud/oauth/authorize' && request.method()==='POST') oauthTrace.push({event:'oauth-post-request',url:request.url(),method:request.method(),headers:request.headers()}); });
     page.on('response',response=>{
@@ -125,7 +132,8 @@ async function ready(url) {
           title:await page.title(),
           csp:await page.evaluate(()=>document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.content||null),
           form:await page.locator('form').first().evaluate(form=>({action:form.action,method:form.method,base:document.baseURI})),
-          body:(await page.locator('body').innerText()).slice(0,2000)
+          body:(await page.locator('body').innerText()).slice(0,2000),
+          cspViolations:await page.evaluate(()=>window.__wpaiCspViolations||[])
         };
         console.error('OAuth browser trace:',JSON.stringify({centralState,oauthTrace,violations},null,2));
         throw error;
