@@ -57,19 +57,25 @@ async function ready(url) {
     // Control experiment: determine whether Chromium itself rejects a minimal
     // same-origin POST under form-action 'self' in this exact local HTTP setup.
     const controlPage=await context.newPage();
-    let controlPostOrigin=null;
-    controlPage.on('request',request=>{if(request.url()===central+'/fixture-csp-form'&&request.method()==='POST')controlPostOrigin=request.headers().origin||null;});
+    const controlTrace=[];
+    controlPage.on('request',request=>{if(request.url()===central+'/fixture-csp-form')controlTrace.push({event:'request',method:request.method(),headers:request.headers()});});
+    controlPage.on('requestfailed',request=>{if(request.url().startsWith(central+'/fixture-csp-form'))controlTrace.push({event:'requestfailed',method:request.method(),failure:request.failure()?.errorText});});
+    controlPage.on('console',message=>controlTrace.push({event:'console',type:message.type(),text:message.text()}));
+    controlPage.on('pageerror',error=>controlTrace.push({event:'pageerror',message:error.message}));
+    await controlPage.addInitScript(()=>addEventListener('securitypolicyviolation',event=>{window.__controlCsp=window.__controlCsp||[];window.__controlCsp.push({blockedURI:event.blockedURI,effectiveDirective:event.effectiveDirective,originalPolicy:event.originalPolicy});}));
     await controlPage.goto(central+'/fixture-csp-form');
-    const controlResponsePromise=controlPage.waitForResponse(response=>response.url()===central+'/fixture-csp-form'&&response.request().method()==='POST');
-    await controlPage.getByRole('button',{name:'same-origin form test'}).click({noWaitAfter:true});
-    const controlResponse=await controlResponsePromise;
-    const controlResult=await controlResponse.json();
-    verify(controlResponse.status()===200,'Minimal same-origin CSP form control failed');
-    verify(controlResult.method==='POST','Minimal same-origin CSP form did not POST');
-    const controlState=await controlPage.evaluate(()=>({url:location.href,origin:location.origin,windowOrigin:window.origin,domain:document.domain,frameElement:Boolean(window.frameElement),referrer:document.referrer,form:document.querySelector('form')?.outerHTML,csp:document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.content||null}));
-    console.log('Same-origin CSP control:',JSON.stringify({result:controlResult,state:controlState}));
-    // An opaque Origin header alone is not proof of a blocked submission:
-    // the server response proves whether the browser actually sent the POST.
+    const controlResponsePromise=controlPage.waitForResponse(response=>response.url()===central+'/fixture-csp-form'&&response.request().method()==='POST',{timeout:5000});
+    await controlPage.getByRole('button',{name:'Разрешить выбранные сайты',exact:true}).click({noWaitAfter:true});
+    let controlResponse=null,controlResult=null;
+    try {controlResponse=await controlResponsePromise;controlResult=await controlResponse.json();}
+    catch(error) {
+      const controlState=await controlPage.evaluate(()=>({url:location.href,origin:location.origin,windowOrigin:window.origin,domain:document.domain,frameElement:Boolean(window.frameElement),referrer:document.referrer,form:document.querySelector('form')?.outerHTML,csp:document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.content||null,cspViolations:window.__controlCsp||[]}));
+      console.error('Same-origin CSP control failure:',JSON.stringify({message:error.message,state:controlState,trace:controlTrace},null,2));
+      throw error;
+    }
+    verify(controlResponse.status()===200,'Same-origin CSP form control failed');
+    verify(controlResult.method==='POST','Same-origin CSP form did not POST');
+    console.log('Same-origin CSP control:',JSON.stringify({result:controlResult,trace:controlTrace}));
     await controlPage.close();
     page.on('requestfailed',request=>{ if(request.url().startsWith(native+'/') || request.url().startsWith(central+'/wpai-cloud/oauth/')) oauthTrace.push({event:'requestfailed',url:request.url(),method:request.method(),error:request.failure()?.errorText}); });
     page.on('request',request=>{ if(request.url()===central+'/wpai-cloud/oauth/authorize' && request.method()==='POST') oauthTrace.push({event:'oauth-post-request',url:request.url(),method:request.method(),headers:request.headers()}); });
