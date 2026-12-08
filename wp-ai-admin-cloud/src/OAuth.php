@@ -11,7 +11,7 @@ final class OAuth {
         if (!is_array($redirects)||!array_is_list($redirects)||!$redirects||count($redirects)>5||!is_string($name)||strlen($name)>100||trim($name)==='') throw new Fault('invalid_client_metadata');
         if (($input['token_endpoint_auth_method']??'none')!=='none') throw new Fault('unsupported_client_auth_method');
         if (!is_array($input['grant_types']??[]) || !is_array($input['response_types']??[])) throw new Fault('invalid_client_metadata');
-        if (array_diff($input['grant_types']??['authorization_code'],['authorization_code']) || array_diff($input['response_types']??['code'],['code'])) throw new Fault('unsupported_client_grant');
+        if (array_diff($input['grant_types']??['authorization_code'],['authorization_code','refresh_token']) || array_diff($input['response_types']??['code'],['code'])) throw new Fault('unsupported_client_grant');
         foreach($redirects as $uri) {
             if(!is_string($uri)||strlen($uri)>2048||preg_match('/[\x00-\x20]/',$uri)) throw new Fault('invalid_redirect_uri');
             $p=parse_url($uri);$loopback=($p['scheme']??'')==='http'&&in_array($p['host']??'',['127.0.0.1','[::1]'],true);
@@ -20,7 +20,7 @@ final class OAuth {
         if((int)$this->store->row('SELECT COUNT(*) AS n FROM '.$this->store->table('oauth_clients'))['n']>=10000) throw new Fault('client_registration_limit',429);
         $id='client_'.bin2hex(random_bytes(16));
         $this->store->execute('INSERT INTO '.$this->store->table('oauth_clients').' (id,name,redirects,created_at) VALUES (?,?,?,?)',[$id,$name,Security::canonical(array_values(array_unique($redirects))),$now]);
-        return ['client_id'=>$id,'client_id_issued_at'=>$now,'client_name'=>$name,'redirect_uris'=>$redirects,'token_endpoint_auth_method'=>'none','grant_types'=>['authorization_code'],'response_types'=>['code']];
+        return ['client_id'=>$id,'client_id_issued_at'=>$now,'client_name'=>$name,'redirect_uris'=>$redirects,'token_endpoint_auth_method'=>'none','grant_types'=>['authorization_code','refresh_token'],'response_types'=>['code']];
     }
     private function client(string $id): array {
         $row=$this->store->row('SELECT * FROM '.$this->store->table('oauth_clients').' WHERE id=?',[$id]);
@@ -59,6 +59,11 @@ final class OAuth {
         $scopes=json_decode($grant['scopes'],true);$sites=json_decode($grant['sites'],true);
         $token=$this->core->mint($grant['owner'],$sites,array_values(array_intersect($scopes,['mcp:read','mcp:write'])),$now);
         $this->store->execute('INSERT INTO '.$this->store->table('oauth_access').' (hash,grant_id,resource) VALUES (?,?,?)',[hash('sha256',$token['access_token']),$grant['id'],$grant['resource']]);
+        // Opaque, rotating refresh credential; persist only its hash and cap
+        // its lifetime at the original 30-day OAuth grant expiry.
+        $refreshToken=Security::b64(random_bytes(32));
+        $this->store->execute('INSERT INTO '.$this->store->table('oauth_refresh').' (hash,grant_id,used,expires) VALUES (?,?,0,?)',[hash('sha256',$refreshToken),$grant['id'],(int)$grant['expires']]);
+        $token['refresh_token']=$refreshToken;
         $token['scope']=implode(' ',$scopes);$token['resource']=$grant['resource'];unset($token['site_ids']);
         return $token;
     }
@@ -85,11 +90,46 @@ final class OAuth {
                 return $this->issue($grant,$now);
             });
         }
+        if(($p['grant_type']??'')==='refresh_token') {
+            if(!is_string($p['refresh_token']??null)||!preg_match('/^[A-Za-z0-9_-]{43}$/D',$p['refresh_token']))throw new Fault('invalid_grant',401);
+            // RFC 8707 resource is optional on refresh. If supplied, it must
+            // match the resource bound to the original authorization grant.
+            if(isset($p['resource'])&&(!is_string($p['resource'])||$p['resource']!==$this->resource))throw new Fault('invalid_grant',401);
+            $result=$this->store->transaction(function()use($p,$now,$eligible) {
+                $hash=hash('sha256',$p['refresh_token']);
+                // Discover owner before locking, then preserve account-first
+                // lock order used by consent, suspension and access issuance.
+                $probe=$this->store->row(
+                    'SELECT g.owner FROM '.$this->store->table('oauth_refresh').' r INNER JOIN '.$this->store->table('oauth_grants').' g ON g.id=r.grant_id WHERE r.hash=?',
+                    [$hash]
+                );
+                if(!$probe)return null;
+                try { $this->core->assertActiveAccount((string)$probe['owner'],true,$now); }
+                catch(Fault $e) { if($e->reason==='account_unavailable')return null; throw $e; }
+                $refresh=$this->store->row('SELECT * FROM '.$this->store->table('oauth_refresh').' WHERE hash=?'.$this->store->lock(),[$hash]);
+                if(!$refresh)return null;
+                $grant=$this->store->row('SELECT * FROM '.$this->store->table('oauth_grants').' WHERE id=?'.$this->store->lock(),[$refresh['grant_id']]);
+                if(!$grant||$grant['owner']!==$probe['owner']||$grant['client']!==$p['client_id']||$grant['resource']!==$this->resource)return null;
+                if(!$eligible((string)$grant['owner']))return null;
+                if((int)$refresh['used']!==0) {
+                    // Reuse of a rotated token is replay: revoke the grant and
+                    // commit that revocation before returning invalid_grant.
+                    $this->revokeGrant((string)$grant['id']);
+                    return null;
+                }
+                if((int)$refresh['expires']<=$now||(int)$grant['revoked']!==0||(int)$grant['expires']<=$now)return null;
+                $this->store->execute('UPDATE '.$this->store->table('oauth_refresh').' SET used=1 WHERE hash=? AND used=0',[$hash]);
+                return $this->issue($grant,$now);
+            });
+            if($result===null)throw new Fault('invalid_grant',401);
+            return $result;
+        }
         throw new Fault('unsupported_grant_type');
     }
     private function revokeGrant(string $id): void {
         $this->store->execute('UPDATE '.$this->store->table('oauth_grants').' SET revoked=1 WHERE id=?',[$id]);
         $this->store->execute('UPDATE '.$this->store->table('tokens').' SET revoked=1 WHERE hash IN (SELECT hash FROM '.$this->store->table('oauth_access').' WHERE grant_id=?)',[$id]);
+        $this->store->execute('UPDATE '.$this->store->table('oauth_refresh').' SET used=1 WHERE grant_id=?',[$id]);
     }
     public function revoke(string $token,string $client): void {
         $this->store->transaction(function()use($token,$client){
