@@ -17,8 +17,7 @@ check($chat['client_id']!==$qwen['client_id'] && !isset($chat['client_secret']),
 foreach(['http://evil.example.com/cb','https://u:p@example.com/cb','https://example.com/cb#x',"https://example.com/cb\n"] as $bad)rejects(fn()=>$oauth->register(['redirect_uris'=>[$bad]],$now),'invalid_redirect_uri');
 rejects(fn()=>$oauth->register(['redirect_uris'=>['https://example.com/cb'],'token_endpoint_auth_method'=>'client_secret_basic'],$now),'unsupported_client_auth_method');
 rejects(fn()=>$oauth->register(['redirect_uris'=>['https://example.com/cb'],'grant_types'=>'bad'],$now),'invalid_client_metadata');
-$refreshClient=$oauth->register(['client_name'=>'Refresh grant fixture','redirect_uris'=>['https://refresh-client.example.invalid/callback'],'grant_types'=>['authorization_code','refresh_token']],$now);
-check(in_array('refresh_token',$refreshClient['grant_types'],true),'Dynamic registration did not preserve the refresh-token grant');
+rejects(fn()=>$oauth->register(['redirect_uris'=>['https://example.com/cb'],'grant_types'=>['authorization_code','refresh_token']],$now),'unsupported_client_grant');
 $verifier=str_repeat('v',64);$challenge=Security::b64(hash('sha256',$verifier,true));
 $query=['client_id'=>$chat['client_id'],'redirect_uri'=>$chat['redirect_uris'][0],'response_type'=>'code','resource'=>$url,'scope'=>'mcp:read mcp:write','code_challenge'=>$challenge,'code_challenge_method'=>'S256','state'=>'bound-state'];
 $auth=$oauth->authorization($query);
@@ -33,7 +32,7 @@ foreach([['code_verifier',str_repeat('w',64)],['resource','https://evil.example.
 rejects(fn()=>$oauth->exchange($exchange,$now,fn($id)=>false),'access_denied');
 $token=$oauth->exchange($exchange,$now,$eligible);$actor=$core->authenticate($token['access_token'],$now);$oauth->binding($actor,$now);
 check($actor['site_ids']===[$site['id']] && $actor['scopes']===['mcp:read','mcp:write'],'Consent scope/site widened');
-check($token['resource']===$url && isset($token['refresh_token']) && $token['token_type']==='Bearer' && $token['expires_in']===3600,'Access token response omitted refresh or expiry metadata');
+check($token['resource']===$url && !isset($token['refresh_token']),'Access token response exposed a refresh token');
 rejects(fn()=>$oauth->exchange($exchange,$now,$eligible),'invalid_grant');
 rejects(fn()=>$core->catalog($actor,$other['id'],$now),'scope_or_site_denied');
 // Authenticate the second owner independently and prove isolation in both directions.
@@ -57,28 +56,20 @@ $exchangeQ=$exchange;$exchangeQ['client_id']=$qwen['client_id'];$exchangeQ['redi
 $tokenQ=$oauth->exchange($exchangeQ,$now,$eligible);$actorQ=$core->authenticate($tokenQ['access_token'],$now);
 $first=$core->call($actor,$site['id'],'wp_get_site',[],'shared-ai-action',$now);$again=$core->call($actorQ,$site['id'],'wp_get_site',[],'shared-ai-action',$now);
 check(Security::canonical($first)===Security::canonical($again) && $transport->executions===1 && $core->usage('1',$now)['used']===1,'Two AI clients duplicated one logical action');
-$refreshAttempt=['grant_type'=>'refresh_token','refresh_token'=>$tokenQ['refresh_token'],'client_id'=>$qwen['client_id']];
-rejects(fn()=>$oauth->exchange($refreshAttempt,$now+1,fn($id)=>false),'invalid_grant');
-$rotated=$oauth->exchange($refreshAttempt,$now+2,$eligible);
-check(isset($rotated['access_token'],$rotated['refresh_token'])
-    && $rotated['refresh_token']!==$tokenQ['refresh_token']
-    && $rotated['expires_in']===3600,
-    'Refresh grant did not rotate credentials');
-$rotatedActor=$core->authenticate($rotated['access_token'],$now+2);$oauth->binding($rotatedActor,$now+2);
-rejects(fn()=>$oauth->exchange($refreshAttempt,$now+3,$eligible),'invalid_grant');
-rejects(fn()=>$core->authenticate($rotated['access_token'],$now+3),'invalid_or_expired_token');
-rejects(fn()=>$core->authenticate($tokenQ['access_token'],$now+3),'invalid_or_expired_token');
-check($core->authenticate($token['access_token'],$now+3)['owner']==='1','Refresh replay crossed client grants');
+$refreshAttempt=['grant_type'=>'refresh_token','refresh_token'=>'legacy-refresh-token','client_id'=>$qwen['client_id'],'resource'=>$url];
+rejects(fn()=>$oauth->exchange($refreshAttempt,$now+1,$eligible),'unsupported_grant_type');
+check((int)$store->row('SELECT COUNT(*) AS n FROM '.$store->table('oauth_refresh'))['n']===0,'Refresh credential was persisted');
+check($core->authenticate($token['access_token'],$now+2)['owner']==='1','One provider replay revoked another provider grant');
 $oauth->revoke($token['access_token'],$chat['client_id']);rejects(fn()=>$core->authenticate($token['access_token'],$now+3),'invalid_or_expired_token');
 $readQuery=$query;$readQuery['scope']='mcp:read';$readCode=$oauth->approve('1',$oauth->authorization($readQuery),[$site['id']],$now);
 $readExchange=$exchange;$readExchange['code']=$readCode;$readToken=$oauth->exchange($readExchange,$now,$eligible);
-check(isset($readToken['refresh_token']),'Read-only OAuth grant omitted its refresh credential');
+check(!isset($readToken['refresh_token']),'Read-only access response exposed a refresh token');
 $readActor=$core->authenticate($readToken['access_token'],$now);
 rejects(fn()=>$core->call($readActor,$site['id'],'operation_apply',[],'read-only-write',$now),'scope_or_site_denied');
 $expired=$oauth->approve('1',$auth,[$site['id']],$now);$expiredExchange=$exchange;$expiredExchange['code']=$expired;
 rejects(fn()=>$oauth->exchange($expiredExchange,$now+300,$eligible),'invalid_grant');
 $oauth->rate('fixture-ip',$now,2);$oauth->rate('fixture-ip',$now,2);rejects(fn()=>$oauth->rate('fixture-ip',$now,2),'oauth_rate_limit');
-check((int)$store->row('SELECT COUNT(*) AS n FROM '.$store->table('oauth_refresh'))['n']>=5,'OAuth refresh credentials were not persisted for active grants');
+check((int)$store->row('SELECT COUNT(*) AS n FROM '.$store->table('oauth_refresh'))['n']===0,'A new OAuth grant persisted a refresh credential');
 check(!str_contains(Security::canonical($store->rows('SELECT * FROM '.$store->table('oauth_codes'))),$codeQ),'Plaintext authorization code');
 $parallelCode=$oauth->approve('1',$auth,[$site['id']],$now);$parallel=$exchange;$parallel['code']=$parallelCode;
 $before=(int)$store->row('SELECT COUNT(*) AS n FROM '.$store->table('tokens'))['n'];
@@ -96,5 +87,5 @@ $success=0;$denied=0;
 foreach($workers as [$handle,$pipes]){$out=trim(stream_get_contents($pipes[1]));$err=stream_get_contents($pipes[2]);fclose($pipes[1]);fclose($pipes[2]);$exit=proc_close($handle);check($exit===0,'Concurrent code worker failed '.$err);if($out==='success')$success++;elseif($out==='invalid_grant')$denied++;else throw new RuntimeException('Unexpected worker outcome');}
 putenv('CLOUD_OAUTH_EXCHANGE');check($success===1&&$denied===9,'Authorization code exchanged more than once');
 check((int)$store->row('SELECT COUNT(*) AS n FROM '.$store->table('tokens'))['n']===$before+1,'Duplicate authorization minted extra tokens');
-echo 'PASS '.$checks.' OAuth assertions; PKCE/audience/site consent/rotating refresh/shared AI quota; driver='.(getenv('TEST_MYSQL_DSN')?'mysql':'sqlite')."\n";
+echo 'PASS '.$checks.' OAuth assertions; PKCE/audience/site consent/refresh disabled/shared AI quota; driver='.(getenv('TEST_MYSQL_DSN')?'mysql':'sqlite')."\n";
 if(!getenv('TEST_MYSQL_DSN'))foreach([$database,$database.'-shm',$database.'-wal'] as $file)if(file_exists($file))unlink($file);
