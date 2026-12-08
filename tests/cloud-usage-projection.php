@@ -34,6 +34,9 @@ function usageContext(string $public,string $keyId,string $site,string $account)
     return ['public_key'=>$public,'key_id'=>$keyId,'site_url'=>$site,'account_id'=>$account];
 }
 
+$nativeUsageSource=(string)file_get_contents(dirname(__DIR__).'/includes/class-oai-cloud-usage.php');
+usageAssert(str_contains($nativeUsageSource,"'native_version'=>defined('OAI_VERSION')?(string)OAI_VERSION:'0.0.0'"),'Native usage request does not send its version');
+usageAssert(str_contains($nativeUsageSource,"'native_update_required'"),'Native usage client does not recognize the upgrade-required response');
 $now=strtotime('2026-11-06T12:00:00Z');
 usageAssert(OAI_Cloud_Usage::format_moscow('2026-11-06T00:00:00Z')==='06.11.2026 03:00','Native ISO timestamp was not converted to Moscow time');
 usageAssert(OAI_Cloud_Usage::format_moscow('2026-11-06 00:00:00')==='06.11.2026 03:00','Native SQL timestamp was not treated as UTC before Moscow conversion');
@@ -258,12 +261,14 @@ $handler_states=array(
     'verified'=>array('state'=>'verified','available'=>true,'reason'=>'','projection'=>array('remaining'=>1990)),
     'stale'=>array('state'=>'stale','available'=>true,'reason'=>'stale','projection'=>array('remaining'=>1990)),
     'unknown'=>array('state'=>'unknown','available'=>false,'reason'=>'signature','projection'=>null),
+    'upgrade'=>array('state'=>'unknown','available'=>false,'reason'=>'native_update_required','projection'=>null),
     'unpaired'=>array('state'=>'unpaired','available'=>false,'reason'=>'not_paired','projection'=>null),
 );
 foreach($handler_states as $handler_state=>$handler_fresh){
     $handler_notice=OAI_Admin::cloud_usage_refresh_notice($handler_fresh);
     $handler_class=in_array($handler_state,array('verified','stale'),true)?'notice-success':'notice-error';
     usageAssert(strpos($handler_notice,'notice '.$handler_class)!==false,'Quota button handler rendered the wrong notice class for '.$handler_state);
+    if($handler_state==='upgrade')usageAssert(strpos($handler_notice,'2.1.20')!==false,'Upgrade-required notice did not tell the administrator the minimum Native version');
     usageAssert($handler_class==='notice-error'||strpos($handler_notice,'notice-error')===false,'Quota button handler mixed success and error classes for '.$handler_state);
 }
 // Drive the real status() output (not a hand-built array) through the same handler.
