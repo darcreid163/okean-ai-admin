@@ -114,6 +114,11 @@ async function ready(url) {
         const centralState = {
           url:page.url(),
           origin:await page.evaluate(()=>location.origin),
+          windowOrigin:await page.evaluate(()=>window.origin),
+          domain:await page.evaluate(()=>document.domain),
+          ancestorOrigins:await page.evaluate(()=>Array.from(location.ancestorOrigins||[])),
+          frameElement:await page.evaluate(()=>Boolean(window.frameElement)),
+          referrer:await page.evaluate(()=>document.referrer),
           title:await page.title(),
           csp:await page.evaluate(()=>document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.content||null),
           form:await page.locator('form').first().evaluate(form=>({action:form.action,method:form.method,base:document.baseURI})),
