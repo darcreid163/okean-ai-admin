@@ -11,6 +11,7 @@ $checks=[
     'Account diagnostics do not invoke account reconciliation'=>!preg_match('/diagnoseAccount[\\s\\S]{0,900}\\$this->account\\(/',$core),
     'Licence status and account-plan binding are checked'=>str_contains($core,"license_matches_account") && str_contains($core,"license_active"),
     'Quota projection includes daily balance and timezone'=>str_contains($core,"'remaining'=>\$usage['remaining']") && str_contains($core,"'timezone'=>(string)\$usage['timezone']"),
+    'Unapproved quota is a failed diagnostic check'=>str_contains($core,"'passed'=>\$approved,'code'=>\$approved?'ok':'quota_requires_owner_approval'"),
     'Payment ledger availability is checked'=>str_contains($core,"commerce_payments"),
     'Runtime dependencies and WordPress permissions are checked'=>str_contains($core,"server_runtime") && str_contains($core,"wordpress_permissions"),
     'Admin action is nonce-protected through shared handler'=>str_contains($admin,'diagnose_account'),
