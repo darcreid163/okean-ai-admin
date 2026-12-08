@@ -70,7 +70,17 @@ final class Surface {
         if($login!==null) { wp_safe_redirect($login,302,'WP AI Admin');exit; }
         $owner=(string)get_current_user_id();
         ob_start();
-        status_header(200);header('Content-Type: text/html; charset=utf-8');header('X-Frame-Options: DENY');header('Referrer-Policy: no-referrer');header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
+        $site=parse_url(home_url('/'));
+        $formOrigin="'self'";
+        if(is_array($site)&&in_array(strtolower((string)($site['scheme']??'')),['http','https'],true)&&isset($site['host'])&&preg_match('/^[a-z0-9.-]+$/i',(string)$site['host'])) {
+            $formOrigin=strtolower((string)$site['scheme']).'://'.strtolower((string)$site['host']);
+            if(isset($site['port'])&&(int)$site['port']>0&&(int)$site['port']<=65535)$formOrigin.=':'.(int)$site['port'];
+        }
+        // Keep form submissions restricted to this exact WordPress origin.
+        // Chromium can serialize the POST Origin as "null" in embedded/opaque
+        // authorization contexts; an explicit exact-origin source preserves
+        // same-origin consent without permitting arbitrary callback hosts.
+        status_header(200);header('Content-Type: text/html; charset=utf-8');header('X-Frame-Options: DENY');header('Referrer-Policy: no-referrer');header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; form-action 'self' ".$formOrigin."; frame-ancestors 'none'; base-uri 'none'");
         echo '<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>WP AI Admin — подключение</title><style>body{font:16px system-ui;max-width:700px;margin:50px auto;padding:20px;background:#f5f7fc;color:#14234a}main{background:#fff;padding:32px;border-radius:20px}input,button{font:inherit;padding:10px;margin:8px 0}button{background:#234bd9;color:white;border:0;border-radius:8px}label{display:block}code{overflow-wrap:anywhere}</style><main><h1>WP AI Admin</h1>';
         try {
             // Provision the server-owned Free baseline before checking access.
