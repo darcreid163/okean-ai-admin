@@ -646,13 +646,13 @@ final class Core {
     public const MIN_NATIVE_VERSION = '2.1.20';
     public function siteUsage(string $home,string $statusKey,int $now,string $nativeVersion=''): array {
         $site=$this->siteByStatusKey($home,$statusKey,'site_usage_denied');
+        $this->throttle($site['owner'],'site_usage',$now,120);
         // Older clients read the legacy UTC compatibility fields and would misread
         // Moscow civil-day boundaries. Require an explicit supported Native version.
         if (!preg_match('/^[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z.-]+)?$/D',$nativeVersion)
             || version_compare($nativeVersion,self::MIN_NATIVE_VERSION,'<')) {
             throw new Fault('native_update_required',426);
         }
-        $this->throttle($site['owner'],'site_usage',$now,120);
         if(!$this->signer) throw new Fault('signer_not_configured',503);
         $account=$this->account($site['owner'],false,$now);
         $u=$this->usage($site['owner'],$now,$account);
