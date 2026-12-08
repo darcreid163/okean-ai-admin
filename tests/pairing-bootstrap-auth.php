@@ -44,4 +44,7 @@ if (!str_contains($handle, "strtolower((string)(\$tool['name']??''))==='system_m
 if (!str_contains($handle, 'Cloud entitlement must be verified before MCP access')) {
     throw new RuntimeException('Bootstrap denial response is missing');
 }
+if (!str_contains($handle, "new WP_REST_Response(null,202") || !str_contains($handle, "notifications/initialized must be sent as a JSON-RPC notification without an id")) {
+    throw new RuntimeException('MCP notifications/initialized must return HTTP 202 without a JSON-RPC body');
+}
 echo "Cloud pairing bootstrap MCP handshake boundary: PASS\n";
