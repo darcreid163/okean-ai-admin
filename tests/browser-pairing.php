@@ -71,7 +71,7 @@ check(!str_contains(json_encode($options['https://okean.market']),$token),'Nativ
 $credential=null;foreach($options['https://okean.market'] as $key=>$value){if(str_starts_with($key,OAI_Gateway_Pairing::CREDENTIAL_PREFIX))$credential=$value;}
 check(is_array($credential)&&($credential['status_key']??'')===OAI_Gateway_Pairing::site_status_key($state,$verifier),'Native read key not derived from the PKCE verifier');
 check(($credential['usage_projection']??'')==='wpai-site-usage-v1'&&($credential['signing_public_key']??'')===$descriptor['signing_public_key'],'Native projection key binding lost');
-$usage=$core->siteUsage('https://okean.market',$credential['status_key'],$now);
+$usage=$core->siteUsage('https://okean.market',$credential['status_key'],$now,'2.1.20');
 check(($usage['contract']??'')==='wpai-site-usage-v1'&&($usage['site_id']??'')===$site['id'],'Cloud usage projection missing after pairing');
 check(!str_contains(json_encode($usage),$token),'Projection exposed the site token');
 $row=$store->row('SELECT * FROM '.$store->table('sites').' WHERE id=?',[$site['id']]);check(!str_contains($row['token_sealed'],$token),'Central token stored in plaintext');
