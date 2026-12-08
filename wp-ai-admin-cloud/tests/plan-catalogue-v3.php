@@ -228,7 +228,7 @@ try {
     v3Check($verify['charged_units']===0&&$transport->executions===1,'Pending quota blocked a non-billable verification');
     $usage=$core->usage('gate',$now);
     v3Check($usage['plan']==='businesspro'&&$usage['limit']===null&&$usage['quota_status']===QuotaPolicy::QUOTA_PENDING,'Pending usage projection is wrong');
-    $projection=$core->siteUsage($home,$statusKey,$now);
+    $projection=$core->siteUsage($home,$statusKey,$now,'2.1.20');
     $claims=json_decode(v3B64($projection['envelope']['payload']),true,16,JSON_THROW_ON_ERROR);
     v3Check($claims['quota_status']===QuotaPolicy::QUOTA_PENDING,'Site projection hid the pending quota');
     v3Check($claims['limit']===null&&$claims['remaining']===null,'Site projection invented a zero balance');
@@ -244,7 +244,7 @@ try {
     v3Check($approved['charged_units']===1&&$transport->executions===3,'Approved plan did not bill');
     $usage=$core->usage('gate',$now);
     v3Check($usage['limit']===50&&$usage['used']===1&&$usage['reserved']===0&&$usage['remaining']===49,'Approved Free balance is wrong');
-    $projection=$core->siteUsage($home,$statusKey,$now);
+    $projection=$core->siteUsage($home,$statusKey,$now,'2.1.20');
     $claims=json_decode(v3B64($projection['envelope']['payload']),true,16,JSON_THROW_ON_ERROR);
     v3Check($claims['limit']===50&&$claims['remaining']===49&&$claims['quota_status']===QuotaPolicy::QUOTA_APPROVED,'Approved site projection is wrong');
 
