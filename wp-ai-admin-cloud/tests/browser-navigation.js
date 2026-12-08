@@ -54,6 +54,20 @@ async function ready(url) {
         window.__wpaiCspViolations.push(item);
       });
     });
+    // Control experiment: determine whether Chromium itself rejects a minimal
+    // same-origin POST under form-action 'self' in this exact local HTTP setup.
+    const controlPage=await context.newPage();
+    let controlPostOrigin=null;
+    controlPage.on('request',request=>{if(request.url()===central+'/fixture-csp-form'&&request.method()==='POST')controlPostOrigin=request.headers().origin||null;});
+    await controlPage.goto(central+'/fixture-csp-form');
+    const controlResponsePromise=controlPage.waitForResponse(response=>response.url()===central+'/fixture-csp-form'&&response.request().method()==='POST');
+    await controlPage.getByRole('button',{name:'same-origin form test'}).click({noWaitAfter:true});
+    const controlResponse=await controlResponsePromise;
+    const controlResult=await controlResponse.json();
+    verify(controlResponse.status()===200,'Minimal same-origin CSP form control failed');
+    verify(controlResult.method==='POST','Minimal same-origin CSP form did not POST');
+    verify(controlResult.origin!=='null','Minimal same-origin CSP form produced opaque Origin');
+    await controlPage.close();
     page.on('requestfailed',request=>{ if(request.url().startsWith(native+'/') || request.url().startsWith(central+'/wpai-cloud/oauth/')) oauthTrace.push({event:'requestfailed',url:request.url(),method:request.method(),error:request.failure()?.errorText}); });
     page.on('request',request=>{ if(request.url()===central+'/wpai-cloud/oauth/authorize' && request.method()==='POST') oauthTrace.push({event:'oauth-post-request',url:request.url(),method:request.method(),headers:request.headers()}); });
     page.on('response',response=>{
