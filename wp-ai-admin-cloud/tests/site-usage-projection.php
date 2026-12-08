@@ -38,6 +38,7 @@ function usageSignatureValid(array $projection,Core $core): bool {
 $now=strtotime('2026-11-06T12:00:00Z');
 $routeSource=(string)file_get_contents(dirname(__DIR__).'/src/WordPress.php');
 usageCheck(str_contains($routeSource,"\$p['native_version']") && str_contains($routeSource,"siteUsage(\$p['site_url'],\$p['status_key'],time(),\$nativeVersion)"),'REST usage route does not forward the Native version');
+usageCheck(str_contains($routeSource,"minimum_version']=Core::MIN_NATIVE_VERSION"),'Upgrade-required REST response omits the minimum Native version');
 $database=tempnam(sys_get_temp_dir(),'wpai-site-usage-');
 if($database===false)throw new RuntimeException('No disposable database');
 $pdo=new PDO(getenv('TEST_MYSQL_DSN')?:'sqlite:'.$database,getenv('TEST_MYSQL_USER')?:null,getenv('TEST_MYSQL_PASSWORD')?:null,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
