@@ -244,7 +244,23 @@ final class Surface {
         echo '<h2>Разрешить подключение?</h2><p>Клиент: <strong>'.esc_html($auth['client_name']).'</strong> (название указано клиентом).</p><p>Возврат: <code>'.esc_html($auth['redirect_uri']).'</code></p><p>Права: <code>'.esc_html(implode(' ',$auth['scopes'])).'</code>. Записи проходят sandbox и подтверждение в WordPress.</p>';
         $sites=$core->sites($owner);
         if(!$sites){echo '<p>Сначала <a href="'.esc_url(home_url('/wpai-cloud/connect')).'">подключите свой сайт</a>, затем повторите подключение ИИ.</p>';return;}
-        echo '<form method="post">';wp_nonce_field($action,'wpai_nonce');
+        // Make the same-origin consent POST target explicit. Some embedded
+        // Chromium contexts reject an empty form action under form-action 'self'
+        // even though it resolves to the current document URL. Rebuild the query
+        // only from the already-validated authorization request, preserving the
+        // OAuth parameters required when the POST revalidates client/state/PKCE.
+        $formQuery=[
+            'client_id'=>$auth['client_id'],
+            'redirect_uri'=>$auth['redirect_uri'],
+            'response_type'=>'code',
+            'scope'=>implode(' ',$auth['scopes']),
+            'state'=>$auth['state'],
+            'code_challenge'=>$auth['challenge'],
+            'code_challenge_method'=>'S256',
+            'resource'=>$auth['resource']
+        ];
+        $formAction=add_query_arg($formQuery,home_url('/wpai-cloud/oauth/authorize'));
+        echo '<form method="post" action="'.esc_url($formAction).'">';wp_nonce_field($action,'wpai_nonce');
         foreach($sites as $s)echo '<label><input type="checkbox" name="sites[]" value="'.esc_attr($s['id']).'"> '.esc_html($s['home']).'</label>';
         echo '<button name="decision" value="allow">Разрешить выбранные сайты</button> <button name="decision" value="deny">Отказать</button></form>';
     }
