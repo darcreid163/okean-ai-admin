@@ -209,7 +209,9 @@ async function ready(url, matches) {
       cspViolations:freshOAuthViolations,
       originBeforeConsent:freshDocumentOrigin
     }));
-    await freshOAuthPage.close();
+    // Keep the callback tab alive until browser.close() in finally. Closing a
+    // Chromium page immediately after a cross-origin form redirect can hang the
+    // browser protocol even after the callback response has arrived.
     console.log('[browser-navigation] checkpoint: fresh-tab OAuth consent passed');
 
     violations = [];
