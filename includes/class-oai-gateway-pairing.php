@@ -80,6 +80,8 @@ class OAI_Gateway_Pairing {
    ||!hash_equals((string)($done['verifier_hash']??''),hash('sha256',$p['verifier'])))return self::fail('oai_pair_code_invalid',401);
   $token=self::open_exchange_token($done['token_ciphertext']??'');
   if(!$token)return self::fail('oai_pair_exchange_recovery_failed',503);
+  $user=get_user_by('id',$done['user_id']);
+  if(!$user||!user_can($user,'manage_options'))return self::fail('oai_pair_admin_revoked',403);
   $credentialKey=self::CREDENTIAL_PREFIX.hash('sha256',$token);
   $credential=array(
    'user_id'=>$done['user_id'],'account_id'=>$done['account_id'],'account_label'=>$done['account_label'],
@@ -96,8 +98,6 @@ class OAI_Gateway_Pairing {
   if(!is_array($existing)||(int)($existing['user_id']??0)!==(int)$done['user_id']
     ||($existing['site_url']??'')!==$done['site_url']
     ||($existing['account_id']??'')!==$done['account_id'])return self::fail('oai_pair_exchange_conflict',409);
-  $user=get_user_by('id',$done['user_id']);
-  if(!$user||!user_can($user,'manage_options'))return self::fail('oai_pair_admin_revoked',403);
   update_option(self::CONNECTED_OPTION,1,false);
   return array('token'=>$token,'site_url'=>$done['site_url']);
  }
@@ -179,8 +179,9 @@ class OAI_Gateway_Pairing {
   if(!is_array($r)||(int)$r['user_id']!==get_current_user_id())return self::fail('oai_pair_revoke_denied',403);
   $exchangeKey=is_string($r['pair_exchange_key']??null)?$r['pair_exchange_key']:'';
   if(preg_match('/^oai_pair_exchange_[a-f0-9]{64}$/D',$exchangeKey)){
-   delete_option($exchangeKey);
-   delete_option('oai_pair_code_'.substr($exchangeKey,strlen('oai_pair_exchange_')));
+   $codeKey='oai_pair_code_'.substr($exchangeKey,strlen('oai_pair_exchange_'));
+   if(is_array(get_option($codeKey,null))&&!delete_option($codeKey))return self::fail('oai_pair_exchange_revoke_failed',503);
+   if(is_array(get_option($exchangeKey,null))&&!delete_option($exchangeKey))return self::fail('oai_pair_exchange_revoke_failed',503);
   }
   delete_option($key);delete_option('oai_cloud_usage_'.substr($hash,0,32));
   if(!self::has_credentials()){delete_option(self::CONNECTED_OPTION);self::$connected=false;}
