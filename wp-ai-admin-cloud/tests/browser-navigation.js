@@ -18,14 +18,23 @@ async function freePort() {
   await new Promise(resolve => server.close(resolve));
   return port;
 }
-async function ready(url) {
+async function ready(url, matches) {
   for (let i=0;i<100;i++) {
-    try { await fetch(url); return; } catch { await new Promise(resolve=>setTimeout(resolve,30)); }
+    try {
+      const response=await fetch(url);
+      const body=await response.text();
+      if(response.ok && matches(response,body)) return;
+    } catch {}
+    await new Promise(resolve=>setTimeout(resolve,30));
   }
-  throw new Error('PHP fixture did not start');
+  throw new Error('PHP fixture did not start or answered from the wrong origin');
 }
 (async () => {
-  const centralPort = await freePort(), nativePort = await freePort();
+  const centralPort = await freePort();
+  let nativePort = await freePort();
+  // The probe socket is closed before PHP starts; guard against the OS
+  // reassigning the same ephemeral port to both isolated origins.
+  while(nativePort===centralPort) nativePort=await freePort();
   const central = 'http://127.0.0.1:' + centralPort;
   const native = 'http://127.0.0.1:' + nativePort;
   const env = { ...process.env, WPAI_BROWSER_NATIVE_ORIGIN:native, WPAI_BROWSER_CENTRAL_ORIGIN:central };
@@ -39,8 +48,13 @@ async function ready(url) {
   ];
   let browser;
   try {
-    await Promise.all([ready(central+'/fixture-cookies'),ready('http://127.0.0.1:'+nativePort+'/fixture-site-consent')]);
+    await Promise.all([
+      ready(central+'/fixture-cookies',(response)=>String(response.headers.get('content-type')||'').includes('application/json')),
+      ready(native+'/fixture-site-consent',(_response,body)=>body.includes('Подключить этот сайт?'))
+    ]);
+    console.log('[browser-navigation] checkpoint: both isolated PHP origins ready');
     browser = await chromium.launch({headless:true,args:['--no-sandbox']});
+    console.log('[browser-navigation] checkpoint: Chromium launched');
     const context = await browser.newContext();
     await context.addCookies([{name:'wordpress_logged_in_fixture',value:'validated-session',url:central,httpOnly:true,sameSite:'Lax'}]);
     const page = await context.newPage();
@@ -77,6 +91,7 @@ async function ready(url) {
     verify(controlResult.method==='POST','Same-origin CSP form did not POST');
     console.log('Same-origin CSP control:',JSON.stringify({result:controlResult,trace:controlTrace}));
     await controlPage.close();
+    console.log('[browser-navigation] checkpoint: same-origin CSP control passed');
 
     // Same-path control: serve a minimal consent-like document from the exact
     // OAuth route and POST back to that same route under the identical policy.
@@ -95,6 +110,7 @@ async function ready(url) {
     verify(samePathResult.method==='POST','Same-path CSP control did not POST');
     console.log('Same-path OAuth CSP control:',JSON.stringify({result:samePathResult,trace:samePathTrace}));
     await samePathControl.close();
+    console.log('[browser-navigation] checkpoint: same-path OAuth CSP control passed');
     page.on('requestfailed',request=>{ if(request.url().startsWith(native+'/') || request.url().startsWith(central+'/wpai-cloud/oauth/')) oauthTrace.push({event:'requestfailed',url:request.url(),method:request.method(),error:request.failure()?.errorText}); });
     page.on('request',request=>{ if(request.url()===central+'/wpai-cloud/oauth/authorize' && request.method()==='POST') oauthTrace.push({event:'oauth-post-request',url:request.url(),method:request.method(),headers:request.headers()}); });
     page.on('response',response=>{
@@ -112,6 +128,7 @@ async function ready(url) {
     await page.getByRole('button',{name:'Подключить автоматически',exact:true}).click({noWaitAfter:true});
     await page.waitForURL(central+'/fixture-site-consent?state=*', {timeout:5000});
     verify((await page.content()).includes('same-origin-consent-reached'), 'Same-origin pairing failed');
+    console.log('[browser-navigation] checkpoint: same-origin pairing passed');
 
     await page.goto(central+'/wpai-cloud/connect');
     await page.locator('input[name=home]').first().fill('https://okean.market');
@@ -141,6 +158,7 @@ async function ready(url) {
       ]);
       verify((await page.content()).includes('Связь с сайтом подтверждена'), 'Preflight result missing');
       verify(page.url().startsWith(central+'/wpai-cloud/connect'), 'Preflight navigated to remote site');
+      console.log('[browser-navigation] checkpoint: cross-origin pairing and preflight passed');
     }
     await context.addCookies([
       {name:'fixture_connected',value:'1',url:central,httpOnly:true,sameSite:'Lax'},
@@ -191,6 +209,7 @@ async function ready(url) {
       originBeforeConsent:freshDocumentOrigin
     }));
     await freshOAuthPage.close();
+    console.log('[browser-navigation] checkpoint: fresh-tab OAuth consent passed');
 
     violations = [];
     await page.goto(central+'/wpai-cloud/oauth/authorize');
@@ -241,10 +260,13 @@ async function ready(url) {
       verify(denied.query.error==='access_denied'&&!denied.query.code, 'Deny flow widened consent');
       const rejected = await context.request.post(central+'/wpai-cloud/connect',{form:{home:'https://okean.market',connect_mode:'automatic',wpai_nonce:'invalid'}});
       verify(rejected.status()===403&&!(await rejected.text()).includes('http-equiv="refresh"'), 'Invalid nonce reached navigation');
+      console.log('[browser-navigation] checkpoint: OAuth allow and deny flows passed');
     }
     console.log('PASS '+checks+' Chromium '+(baseline?'exact 0.3.5 baseline failure reproduction':'two-origin pairing/OAuth and shared-account checks'));
+    console.log('[browser-navigation] checkpoint: browser scenarios complete');
   } finally {
-    if (browser) await browser.close();
-    for (const server of servers) server.kill();
+    if (browser) { await browser.close(); console.log('[browser-navigation] checkpoint: Chromium closed'); }
+    for (const server of servers) { if(server.exitCode===null) server.kill('SIGKILL'); }
+    console.log('[browser-navigation] checkpoint: PHP fixture servers terminated');
   }
 })().catch(error=>{console.error(error.stack);process.exitCode=1;});
