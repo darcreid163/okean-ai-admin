@@ -96,7 +96,7 @@ final class Admin {
             echo '<tr><td>'.esc_html($labels[$key]??(string)$key).'</td><td>'.($passed?'<strong style="color:#16803c">OK</strong>':'<strong style="color:#b32d2e">ПРОБЛЕМА</strong>').'</td><td><code>'.esc_html((string)($check['code']??'unknown')).'</code></td></tr>';
         }
         echo '</tbody></table>';
-        foreach(['runtime'=>'Состояние сервера','permissions'=>'Права и доступ','account'=>'Аккаунт','license'=>'Лицензия','quota'=>'Квота','site'=>'Подключённый сайт','payments'=>'Платёжные записи'] as $key=>$label) {
+        foreach(['runtime'=>'Состояние сервера','permissions'=>'Права и доступ','account'=>'Аккаунт','license'=>'Лицензия','quota'=>'Квота','site_capacity'=>'Лимит подключённых сайтов','site'=>'Подключённый сайт','payments'=>'Платёжные записи'] as $key=>$label) {
             if(!isset($report[$key])) continue;
             echo '<h3>'.esc_html($label).'</h3><pre style="white-space:pre-wrap;max-height:240px;overflow:auto">'.esc_html(wp_json_encode($report[$key],JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES)).'</pre>';
         }
