@@ -98,13 +98,18 @@ namespace {
         setcookie('wordpress_admin_fixture','validated-session',['path'=>'/wp-admin','httponly'=>true,'samesite'=>'Lax']);
         wp_safe_redirect(home_url('/wpai-cloud/connect'));exit;
     }
+    if(parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH)==='/wpai-cloud/oauth/authorize' && ($_SERVER['REQUEST_METHOD']??'GET')==='POST') {
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['method'=>'POST','origin'=>$_SERVER['HTTP_ORIGIN']??null,'path'=>'/wpai-cloud/oauth/authorize']);exit;
+    }
     if(parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH)==='/fixture-csp-form') {
         header('Content-Type: text/html; charset=utf-8');
         header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
         header('X-Frame-Options: DENY');
         header('Referrer-Policy: no-referrer');
-        if(($_SERVER['REQUEST_METHOD']??'GET')==='POST') {header('Content-Type: application/json; charset=utf-8');echo json_encode(['method'=>'POST','origin'=>$_SERVER['HTTP_ORIGIN']??null]);exit;}
-        echo '<!doctype html><html lang="ru"><meta charset="utf-8"><title>Control</title><style>body{font:16px system-ui}</style><form method="post"><input type="hidden" name="wpai_nonce" value="fixture-nonce"><label><input type="checkbox" name="sites[]" value="second-site" checked> https://okean.market</label><button name="decision" value="allow">Разрешить выбранные сайты</button> <button name="decision" value="deny">Отказать</button></form></html>';exit;
+        header('X-Content-Type-Options: nosniff');
+        header('Cache-Control: no-store');
+        echo '<!doctype html><html lang="ru"><meta charset="utf-8"><title>Control</title><style>body{font:16px system-ui}</style><form method="post" action="/wpai-cloud/oauth/authorize"><input name="wpai_nonce" value="fixture-nonce"><label><input type="checkbox" name="sites[]" value="owned-site"> https://owned.example</label><label><input type="checkbox" name="sites[]" value="second-site" checked> https://okean.market</label><button name="decision" value="allow">Разрешить выбранные сайты</button> <button name="decision" value="deny">Отказать</button></form></html>';exit;
     }
     if(parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH)==='/fixture-cookies'){header('Content-Type: application/json');echo json_encode($_COOKIE);exit;}
     if(parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH)==='/fixture-site-consent'){echo 'same-origin-consent-reached';exit;}
