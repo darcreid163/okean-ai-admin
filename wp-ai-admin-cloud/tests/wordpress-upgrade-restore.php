@@ -335,7 +335,8 @@ if(WPAI_CLOUD_VERSION==='0.3.11') {
     cloudUpgradeAssert($historicBalance!==null && (int)$historicBalance['used']===(int)$expectedUsage['used'] && (int)$historicBalance['reserved']===(int)$expectedUsage['reserved'],'Cutover rewrote the historical monthly balance');
     cloudUpgradeAssert($currentUsage['plan']==='pro' && $currentUsage['quota_scheme']==='tariffs_v3' && $currentUsage['period_kind']===QuotaPolicy::DAY && $currentUsage['legacy_terms']===false,'Retired account was not transferred to the final daily catalogue');
     cloudUpgradeAssert($currentUsage['limit']===2000 && $currentUsage['used']===0 && $currentUsage['reserved']===0 && $currentUsage['remaining']===2000,'Cutover did not start the final PRO daily window');
-    foreach(['period','period_start_utc','period_end_utc','next_period_at','timezone','quota_scheme','period_kind','legacy_terms','limit','used','reserved','remaining'] as $key) unset($currentUsage[$key],$expectedUsage[$key]);
+    cloudUpgradeAssert(($currentUsage['site_limit']??null)===1 && ($currentUsage['active_sites']??null)===1 && ($currentUsage['sites_over_limit']??null)===false,'Upgraded account did not receive the signed PRO paired-site allowance');
+    foreach(['period','period_start_utc','period_end_utc','next_period_at','timezone','quota_scheme','period_kind','legacy_terms','limit','used','reserved','remaining','site_limit','active_sites','sites_over_limit'] as $key) unset($currentUsage[$key],$expectedUsage[$key]);
     cloudUpgradeAssert($transport->executions===0 && cloudUpgradeSame($currentUsage,$expectedUsage),'Cutover altered unrelated usage metadata');
 }
 cloudUpgradeAssert($transport->executions===0,'Uncertain replay executed');
