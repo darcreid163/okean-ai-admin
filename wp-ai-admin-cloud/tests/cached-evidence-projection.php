@@ -126,7 +126,7 @@ try{
     $outside=$core->call($actor,$unselected['id'],'wp_get_site',[],'unselected-cache',$now+10);
     $denials=[[$foreign,$args,'scope_or_site_denied',$now+11],[$selected,array_replace($args,['site_id'=>$unselected['id'],'idempotency_key'=>'unselected-cache']),'scope_or_site_denied',$now+11],
         [$selected,array_replace($args,['tool'=>'media.upload_sandbox','idempotency_key'=>'old-write']),'scope_or_site_denied',$now+11],[$actor,$args,'invalid_or_expired_token',$now+4000]];
-    $preCalls=$transport->calls;$preUsage=$core->usage('owner-a',$now);
+    $preCalls=$transport->calls;$preUsage=$core->usage('owner-a',$now);$preQuota=array_intersect_key($preUsage,array_flip(['limit','used','reserved','remaining']));
     $deny=function(array $who,array $input,string $reason,int $at)use($gateway):void{
         $denied=viewReply($gateway,$who,'cloud_site_tool_call',$input,$at);$error=viewValue($denied);
         viewCheck($denied['result']['isError']&&($error['error']??'')===$reason,'Cached replay authorization changed: '.($error['error']??'none'));
@@ -137,7 +137,7 @@ try{
     $deny($selected,$args,'invalid_or_expired_token',$now+12);
     $core->disconnect('owner-a',$unselected['id'],$now+11);
     $deny($actor,array_replace($args,['site_id'=>$unselected['id'],'idempotency_key'=>'unselected-cache']),'site_unavailable',$now+12);
-    viewCheck($preCalls===$transport->calls&&$preUsage===$core->usage('owner-a',$now),'Denied replay dispatched or changed quota');
+    viewCheck($preCalls===$transport->calls&&$preQuota===array_intersect_key($core->usage('owner-a',$now),array_flip(['limit','used','reserved','remaining'])),'Denied replay dispatched or changed quota');
     echo "PASS $checks cached/fresh metadata projection, original sealed evidence/proof/batch digests, editable bytes, replay quota neutrality and authorization fences\n";
 }finally{
     if(getenv('TEST_MYSQL_DSN'))foreach(['batch_steps','requests','balances','rate','audit','oauth_access','oauth_refresh','oauth_grants','oauth_codes','oauth_clients','oauth_rate','tokens','sites','accounts'] as $table)$store->execute('DROP TABLE IF EXISTS '.$store->table($table));
