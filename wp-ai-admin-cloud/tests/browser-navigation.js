@@ -162,6 +162,7 @@ async function ready(url) {
     freshOAuthPage.on('pageerror',error=>freshTrace.push({event:'pageerror',message:error.message}));
     const freshDocumentResponse=await freshOAuthPage.goto(central+'/wpai-cloud/oauth/authorize');
     const freshResponseHeaders=await freshDocumentResponse.headersArray();
+    const freshDocumentOrigin=await freshOAuthPage.evaluate(()=>location.origin);
     for (const field of await freshOAuthPage.locator('input[name="sites[]"]').all()) await field.check();
     const freshCallbackPromise=freshOAuthPage.waitForResponse(response=>response.url().startsWith(native+'/oauth-client/callback?'),{timeout:10000});
     await freshOAuthPage.getByRole('button',{name:'Разрешить выбранные сайты',exact:true}).click({noWaitAfter:true});
@@ -186,8 +187,8 @@ async function ready(url) {
     verify(freshOAuthViolations.length===0,'Fresh-tab OAuth consent triggered CSP violation');
     console.log('Fresh-tab OAuth control:',JSON.stringify({
       callbackStatus:freshCallback.status(),
-      cspViolations:await freshOAuthPage.evaluate(()=>window.__freshOAuthCsp||[]),
-      origin:await freshOAuthPage.evaluate(()=>location.origin)
+      cspViolations:freshOAuthViolations,
+      originBeforeConsent:freshDocumentOrigin
     }));
     await freshOAuthPage.close();
 
