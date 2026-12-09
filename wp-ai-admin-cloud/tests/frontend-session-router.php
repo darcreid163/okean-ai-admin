@@ -98,7 +98,7 @@ namespace {
         setcookie('wordpress_admin_fixture','validated-session',['path'=>'/wp-admin','httponly'=>true,'samesite'=>'Lax']);
         wp_safe_redirect(home_url('/wpai-cloud/connect'));exit;
     }
-    if(parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH)==='/wpai-cloud/oauth/authorize' && ($_SERVER['REQUEST_METHOD']??'GET')==='POST') {
+    if(parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH)==='/wpai-cloud/oauth/authorize' && ($_GET['fixture_csp_control']??'')==='1' && ($_SERVER['REQUEST_METHOD']??'GET')==='POST') {
         header('Content-Type: application/json; charset=utf-8');
         echo json_encode(['method'=>'POST','origin'=>$_SERVER['HTTP_ORIGIN']??null,'path'=>'/wpai-cloud/oauth/authorize']);exit;
     }
