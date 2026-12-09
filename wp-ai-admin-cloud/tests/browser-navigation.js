@@ -77,6 +77,23 @@ async function ready(url) {
     verify(controlResult.method==='POST','Same-origin CSP form did not POST');
     console.log('Same-origin CSP control:',JSON.stringify({result:controlResult,trace:controlTrace}));
     await controlPage.close();
+
+    // Same-path control: serve a minimal consent-like document from the exact
+    // OAuth route and POST back to that same route under the identical policy.
+    const samePathControl=await context.newPage();
+    const samePathTrace=[];
+    samePathControl.on('request',request=>{if(request.method()==='POST')samePathTrace.push({event:'request',url:request.url(),method:request.method(),headers:request.headers()});});
+    samePathControl.on('requestfailed',request=>samePathTrace.push({event:'requestfailed',url:request.url(),method:request.method(),failure:request.failure()?.errorText}));
+    samePathControl.on('console',message=>samePathTrace.push({event:'console',type:message.type(),text:message.text()}));
+    await samePathControl.goto(central+'/wpai-cloud/oauth/authorize?fixture_csp_control=1');
+    const samePathResponsePromise=samePathControl.waitForResponse(response=>response.url().startsWith(central+'/wpai-cloud/oauth/authorize?fixture_csp_control=1')&&response.request().method()==='POST',{timeout:5000});
+    await samePathControl.getByRole('button',{name:'Разрешить выбранные сайты',exact:true}).click({noWaitAfter:true});
+    const samePathResponse=await samePathResponsePromise;
+    const samePathResult=await samePathResponse.json();
+    verify(samePathResponse.status()===200,'Same-path CSP control failed');
+    verify(samePathResult.method==='POST','Same-path CSP control did not POST');
+    console.log('Same-path OAuth CSP control:',JSON.stringify({result:samePathResult,trace:samePathTrace}));
+    await samePathControl.close();
     page.on('requestfailed',request=>{ if(request.url().startsWith(native+'/') || request.url().startsWith(central+'/wpai-cloud/oauth/')) oauthTrace.push({event:'requestfailed',url:request.url(),method:request.method(),error:request.failure()?.errorText}); });
     page.on('request',request=>{ if(request.url()===central+'/wpai-cloud/oauth/authorize' && request.method()==='POST') oauthTrace.push({event:'oauth-post-request',url:request.url(),method:request.method(),headers:request.headers()}); });
     page.on('response',response=>{
