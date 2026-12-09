@@ -430,7 +430,7 @@ final class Core {
         $report['checks']['account_enabled']=['passed'=>(int)($account['disabled']??0)===0,'code'=>(int)($account['disabled']??0)===0?'ok':'account_disabled'];
         $license=null;
         if(!empty($account['license_id']) && $this->store->hasTable('licenses')) {
-            $license=$this->store->row('SELECT id,owner,plan,quota_scheme,status,starts_at,expires_at,activation_limit,activation_count,issued_at FROM '.$this->store->table('licenses').' WHERE id=? AND owner=?',[(string)$account['license_id'],$owner]);
+            $license=$this->store->row('SELECT id,owner,plan,quota_scheme,status,starts_at,expires_at,activation_limit,activations,issued_at FROM '.$this->store->table('licenses').' WHERE id=? AND owner=?',[(string)$account['license_id'],$owner]);
         }
         if($license) {
             $active=(string)$license['status']===Licenses::ACTIVE && (int)$license['starts_at']<=$now && ($license['expires_at']===null || (int)$license['expires_at']>$now);
@@ -440,7 +440,7 @@ final class Core {
                 'plan'=>(string)$license['plan'],'quota_scheme'=>(string)$license['quota_scheme'],
                 'starts_at_moscow'=>Time::format((int)$license['starts_at']),
                 'expires_at_moscow'=>$license['expires_at']===null?null:Time::format((int)$license['expires_at']),
-                'activation_limit'=>(int)$license['activation_limit'],'activation_count'=>(int)$license['activation_count'],
+                'activation_limit'=>(int)$license['activation_limit'],'activation_count'=>(int)$license['activations'],
                 'active_by_dates'=>$active,'matches_account'=>$matches,
             ];
             $report['checks']['license_exists']=['passed'=>true,'code'=>'ok'];
