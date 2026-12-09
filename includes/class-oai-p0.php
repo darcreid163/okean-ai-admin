@@ -215,12 +215,20 @@ class OAI_P0 {
  }
  private static function menu_item_args($a){
   $type=sanitize_key((string)($a['type']??'custom'));if(!in_array($type,array('custom','post_type','taxonomy'),true))$type='custom';
+  $menu_id=absint($a['menu_id']??0);
+  $existing=$menu_id?wp_get_nav_menu_items($menu_id,array('post_status'=>'any')):array();
+  $next_position=count((array)$existing)+1;
+  $requested_position=absint($a['position']??0);
+  // WordPress treats position 0 as automatic placement and can recompute a
+  // different menu_order when the sandbox draft is applied. Pin a stable,
+  // 1-based position before creating the artifact so apply/verify are exact.
+  $position=$requested_position>0?$requested_position:$next_position;
   return array(
    'menu-item-title'=>sanitize_text_field((string)($a['title']??'')),
    'menu-item-url'=>esc_url_raw((string)($a['url']??'')),
    'menu-item-type'=>$type,'menu-item-object'=>sanitize_key((string)($a['object']??'custom')),
    'menu-item-object-id'=>absint($a['object_id']??0),'menu-item-parent-id'=>absint($a['parent']??0),
-   'menu-item-position'=>absint($a['position']??0),'menu-item-status'=>'publish'
+   'menu-item-position'=>$position,'menu-item-status'=>'publish'
   );
  }
  public static function menu_add_item($a){
