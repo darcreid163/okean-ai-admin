@@ -21,6 +21,12 @@ final class QuotaPolicy {
         }
         if (($policy['period']??'')!=='per_plan_moscow') throw new Fault('invalid_quota_policy',503);
         self::limits($policy['plans']??[],['free','daily','pro','business','businesspro']);
+        $siteLimits=$policy['site_limits']??null;
+        if (!is_array($siteLimits)) throw new Fault('invalid_site_limit_policy',503);
+        foreach (['free','daily','pro','business','businesspro'] as $plan) {
+            $siteLimit=$siteLimits[$plan]??null;
+            if (!is_int($siteLimit) || $siteLimit<1 || $siteLimit>50) throw new Fault('invalid_site_limit_policy',503);
+        }
         if (!is_array($policy['periods']??null)) throw new Fault('invalid_quota_policy',503);
         foreach (['free'=>self::DAY,'daily'=>self::DAY,'pro'=>self::DAY,'business'=>self::DAY,'businesspro'=>self::DAY] as $plan=>$period) if (($policy['periods'][$plan]??null)!==$period) throw new Fault('invalid_quota_policy',503);
         foreach ($policy['periods'] as $plan=>$period) if ($period!==self::DAY) throw new Fault('invalid_quota_policy',503);
@@ -169,6 +175,18 @@ final class QuotaPolicy {
         if ($plan===null) throw new Fault('plan_unavailable',503);
         $account['plan']=$plan;
         return self::schemeTerms($policy,$policy['schemes'][$active],$active,$account);
+    }
+    /** Server-owned active paired-site allowance; never accepted from a client. */
+    public static function siteLimit(array $policy,array $account): int {
+        $scheme=(string)($account['quota_scheme']??'');
+        if ($scheme!=='' && !isset($policy['schemes'][$scheme]) && !in_array($scheme,[self::LEGACY,self::CURRENT],true)) {
+            throw new Fault('plan_unavailable',503);
+        }
+        $plan=self::normalizePlan($scheme,(string)($account['plan']??''));
+        if ($plan===null) throw new Fault('plan_unavailable',503);
+        $limit=$policy['site_limits'][$plan]??null;
+        if (!is_int($limit) || $limit<1 || $limit>50) throw new Fault('invalid_site_limit_policy',503);
+        return $limit;
     }
     private static function schemeTerms(array $policy,array $scheme,string $name,array $account): array {
         $plan=(string)($account['plan']??'');
