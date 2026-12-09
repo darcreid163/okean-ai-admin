@@ -13,6 +13,7 @@ function get_user_by($field,$id){return $id>0?(object)['ID'=>(int)$id]:false;}
 function user_can($user,$cap){global $admin;return $admin;}
 function wp_set_current_user($id){global $uid;$uid=$id;}
 function get_option($key,$default=false){global $options,$origin;return $options[$origin][$key]??$default;}
+function wp_salt($scheme='auth'){return 'fixture-auth-salt-for-retry-safe-pairing';}
 function add_option($key,$value,$ignored='',$autoload=true){global $options,$origin;if(isset($options[$origin][$key]))return false;$options[$origin][$key]=$value;return true;}
 function update_option($key,$value,$autoload=null){global $options,$origin;$options[$origin][$key]=$value;return true;}
 function delete_option($key){global $options,$origin,$deleteFails;if(isset($deleteFails[$key]))return false;if(!isset($options[$origin][$key]))return false;unset($options[$origin][$key]);return true;}
@@ -36,9 +37,9 @@ function rejects(callable $fn,$reason){try{$fn();}catch(Fault $e){check($e->reas
 foreach(['Time','Diagnostics','Security','Transport','Store','QuotaPolicy','BatchAccounting','AbilitiesPolicy','Core','Skills','Unsplash','MediaPolicy','Gateway','Pairing'] as $file)require dirname(__DIR__).'/wp-ai-admin-cloud/src/'.$file.'.php';
 require dirname(__DIR__).'/includes/class-oai-gateway-pairing.php';require dirname(__DIR__).'/includes/class-oai-mcp.php';
 class BrowserTransport implements Transport,PairingTransport {
- public $wrongSite=false;public $lastToken='';
+ public $wrongSite=false;public $lastToken='';public $dropNextPairingResponse=false;
  public function pairing(string $home,string $action,array $p=[]):array {
-  return at($home,7,function()use($action,$p){global $now;if($action==='capabilities')return ['protocol'=>'wpai-browser-pairing-v1','site_url'=>$this->wrongSite?'https://mismatch.example':untrailingslashit(home_url('/'))];$r=OAI_Gateway_Pairing::exchange($p,$now);if(is_wp_error($r))throw new Fault($r->code,401);$this->lastToken=$r['token'];return $r;});
+  return at($home,7,function()use($action,$p){global $now;if($action==='capabilities')return ['protocol'=>'wpai-browser-pairing-v1','site_url'=>$this->wrongSite?'https://mismatch.example':untrailingslashit(home_url('/'))];$r=OAI_Gateway_Pairing::exchange($p,$now);if(is_wp_error($r))throw new Fault($r->code,401);$this->lastToken=$r['token'];if($this->dropNextPairingResponse){$this->dropNextPairingResponse=false;throw new Fault('upstream_outcome_unknown',502);}return $r;});
  }
  public function rpc(string $home,string $token,array $p):array {
   return at($home,7,function()use($token,$p,$home){global $now;$actor=OAI_Gateway_Pairing::authenticate($token,$now);if(!$actor)throw new Fault('upstream_outcome_unknown',502);
@@ -76,7 +77,8 @@ check(($usage['contract']??'')==='wpai-site-usage-v1'&&($usage['site_id']??'')==
 check(!str_contains(json_encode($usage),$token),'Projection exposed the site token');
 $row=$store->row('SELECT * FROM '.$store->table('sites').' WHERE id=?',[$site['id']]);check(!str_contains($row['token_sealed'],$token),'Central token stored in plaintext');
 rejects(fn()=>$pairing->complete('42',$state,$code,$now),'pairing_request_expired');
-at('https://okean.market',7,function()use($state,$code,$verifier){global $now;$r=OAI_Gateway_Pairing::exchange(['state'=>$state,'code'=>$code,'verifier'=>$verifier,'callback'=>Pairing::CALLBACK],$now);check(is_wp_error($r),'Code replay accepted');});
+at('https://okean.market',7,function()use($state,$code,$verifier,$token){global $now;$r=OAI_Gateway_Pairing::exchange(['state'=>$state,'code'=>$code,'verifier'=>$verifier,'callback'=>Pairing::CALLBACK],$now);check(!is_wp_error($r)&&$r['token']===$token,'Authenticated retry did not return the same exchange token');});
+$stateRetry=begin('https://retry.example');$codeRetry=approve('https://retry.example',$stateRetry);$transport->dropNextPairingResponse=true;rejects(fn()=>$pairing->complete('42',$stateRetry,$codeRetry,$now),'upstream_outcome_unknown');check(is_array(get_option('wpai_pair_request_'.hash('sha256',$stateRetry))),'Cloud consumed pairing state after a lost Native response');$retrySite=$pairing->complete('42',$stateRetry,$codeRetry,$now);check($retrySite['home']==='https://retry.example'&&count($core->sites('42'))===3,'Retry after lost Native response did not complete pairing');
 $state2=begin('https://wpaiadmin.ru');$code2=approve('https://wpaiadmin.ru',$state2);$site2=$pairing->complete('42',$state2,$code2,$now);
 check(count($core->sites('42'))===2&&$site2['id']!==$site['id'],'Two-site registration failed');
 $access=$core->mint('42',[$site['id'],$site2['id']],['mcp:read','mcp:write'],$now);$actor=$core->authenticate($access['access_token'],$now);
@@ -94,9 +96,9 @@ at('https://bad.example',7,function()use($bad){global $now;check(is_wp_error(OAI
 $transport->wrongSite=true;rejects(fn()=>begin('https://wrong.example'),'pairing_client_update_required');$transport->wrongSite=false;
 rejects(fn()=>$pairing->descriptor('bad',$now),'invalid_pairing_state');
 $state5=begin('https://admin.example');at('https://admin.example',7,function()use($state5){global $admin,$now,$ssl;$r=OAI_Gateway_Pairing::request($state5,$now);$admin=false;check(is_wp_error(OAI_Gateway_Pairing::issue_code($r,$now)),'Non-admin consent accepted');$admin=true;$ssl=false;check(is_wp_error(OAI_Gateway_Pairing::issue_code($r,$now)),'HTTP consent accepted');$ssl=true;});
-$race=begin('https://race.example');$raceCode=approve('https://race.example',$race);$deleteFails['wpai_pair_request_'.hash('sha256',$race)]=true;rejects(fn()=>$pairing->complete('42',$race,$raceCode,$now),'pairing_request_already_used');unset($deleteFails['wpai_pair_request_'.hash('sha256',$race)]);
-$racePending=get_option('wpai_pair_request_'.hash('sha256',$race));$raceVerifier=$vault->open($racePending['verifier'],'pairing:'.$race);
-at('https://race.example',7,function()use($race,$raceCode,$raceVerifier){global $deleteFails,$now;$key='oai_pair_code_'.hash('sha256',$raceCode);$deleteFails[$key]=true;$p=['state'=>$race,'code'=>$raceCode,'verifier'=>$raceVerifier,'callback'=>Pairing::CALLBACK];$r=OAI_Gateway_Pairing::exchange($p,$now);check(is_wp_error($r)&&$r->code==='oai_pair_code_used','Native exchange issued a credential after losing atomic claim');unset($deleteFails[$key]);$r=OAI_Gateway_Pairing::exchange($p,$now+121);check(is_wp_error($r),'Expired native code exchanged');});
+$race=begin('https://race.example');$raceCode=approve('https://race.example',$race);$raceKey='wpai_pair_request_'.hash('sha256',$race);$deleteFails[$raceKey]=true;$raceSite=$pairing->complete('42',$race,$raceCode,$now);$raceToken=$transport->lastToken;check($raceSite['home']==='https://race.example'&&is_array(get_option($raceKey)),'Successful exchange failed only because state cleanup was unavailable');$raceAgain=$pairing->complete('42',$race,$raceCode,$now);check($raceAgain['id']===$raceSite['id']&&$transport->lastToken===$raceToken,'Concurrent callback retry did not converge on one site credential');unset($deleteFails[$raceKey]);
+$racePending=get_option($raceKey);$raceVerifier=$vault->open($racePending['verifier'],'pairing:'.$race);
+at('https://race.example',7,function()use($race,$raceCode,$raceVerifier){global $deleteFails,$now;$key='oai_pair_code_'.hash('sha256',$raceCode);$deleteFails[$key]=true;$p=['state'=>$race,'code'=>$raceCode,'verifier'=>$raceVerifier,'callback'=>Pairing::CALLBACK];$r=OAI_Gateway_Pairing::exchange($p,$now);check(!is_wp_error($r),'Native exchange failed when best-effort one-use code cleanup was unavailable');$again=OAI_Gateway_Pairing::exchange($p,$now);check(!is_wp_error($again)&&$again['token']===$r['token'],'Native exchange retry did not return the exact same token');unset($deleteFails[$key]);$r=OAI_Gateway_Pairing::exchange($p,$now+601);check(is_wp_error($r),'Expired native exchange result was accepted');});
 // The existing manual token hash is independent from every newly paired credential.
 at('https://okean.market',7,function(){check(get_option('oai_mcp_token_hash','untouched')==='untouched','Pairing rotated manual token');});
 @unlink($db);@unlink($db.'-wal');@unlink($db.'-shm');echo "PASS $checks browser pairing assertions; two sites, PKCE, owner binding, replay, revocation and native MCP read\n";
