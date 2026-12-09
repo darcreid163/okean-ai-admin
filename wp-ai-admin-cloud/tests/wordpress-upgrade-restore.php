@@ -99,7 +99,7 @@ function cloudUpgradeCloudRestContract(): void {
     cloudUpgradeAssert($response->get_status()===200 && ($payload['success']??false)===true && is_array($payload['data']??null),'/plans REST envelope failed');
     $data=$payload['data'];
     cloudUpgradeAssert(($data['quota_scheme']??'')==='tariffs_v3' && ($data['payments_enabled']??true)===false && ($data['automatic_money_debits']??true)===false,'/plans payment or scheme flags changed');
-    cloudUpgradeAssert(($data['timezone']??'')==='Europe/Moscow','/plans must expose the Moscow accounting timezone');
+    cloudUpgradeAssert(($statusData['data']['timezone']??'')==='Europe/Moscow','/status must expose the Moscow accounting timezone');
     $expected=['free'=>50,'daily'=>500,'pro'=>2000,'business'=>5000,'businesspro'=>10000];
     $periods=['free'=>'calendar_day_moscow','daily'=>'calendar_day_moscow','pro'=>'calendar_day_moscow','business'=>'calendar_day_moscow','businesspro'=>'calendar_day_moscow'];
     $top=[];foreach((array)($data['items']??[]) as $item)$top[(string)($item['slug']??'')]=(int)($item['actions_limit']??-1);
