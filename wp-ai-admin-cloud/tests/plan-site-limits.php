@@ -5,6 +5,8 @@ declare(strict_types=1);
  * Runs on SQLite and MySQL using disposable, isolated Gateway tables.
  */
 require __DIR__.'/bootstrap.php';
+if (!function_exists('get_option')) { function get_option($key,$default=false) { return $default; } }
+require_once dirname(__DIR__).'/src/Settings.php';
 
 use WPAICloudGateway\Core;
 use WPAICloudGateway\Fault;
