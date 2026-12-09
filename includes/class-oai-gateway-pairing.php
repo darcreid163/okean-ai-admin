@@ -55,6 +55,53 @@ class OAI_Gateway_Pairing {
  public static function site_status_key($state,$verifier){
   return self::valid($state)&&self::valid($verifier)?hash_hmac('sha256','wpai-site-status-v1|'.$state,$verifier):'';
  }
+ private static function exchange_key($code){return 'oai_pair_exchange_'.hash('sha256',$code);}
+ private static function seal_exchange_token($token){
+  if(!function_exists('sodium_crypto_secretbox')||!function_exists('wp_salt'))return '';
+  $salt=(string)wp_salt('auth');if($salt==='')return '';
+  $key=hash('sha256','wpai-pair-exchange-v1|'.$salt,true);
+  $nonce=random_bytes(SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
+  return self::b64($nonce.sodium_crypto_secretbox($token,$nonce,$key));
+ }
+ private static function open_exchange_token($sealed){
+  if(!is_string($sealed)||$sealed===''||!function_exists('sodium_crypto_secretbox_open')||!function_exists('wp_salt'))return false;
+  $raw=base64_decode(strtr($sealed,'-_','+/').str_repeat('=',(4-strlen($sealed)%4)%4),true);
+  if($raw===false||strlen($raw)<=SODIUM_CRYPTO_SECRETBOX_NONCEBYTES)return false;
+  $nonce=substr($raw,0,SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
+  $cipher=substr($raw,SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
+  $salt=(string)wp_salt('auth');if($salt==='')return false;
+  $key=hash('sha256','wpai-pair-exchange-v1|'.$salt,true);
+  $token=sodium_crypto_secretbox_open($cipher,$nonce,$key);
+  return is_string($token)&&preg_match('/^oai_pair_[A-Za-z0-9_-]{43}$/D',$token)?$token:false;
+ }
+ private static function completed_exchange_result($done,$exchangeKey,$p,$now){
+  if(!is_array($done)||($done['expires']??0)<=$now
+   ||($done['site_url']??'')!==untrailingslashit(home_url('/'))
+   ||!hash_equals((string)($done['state_hash']??''),hash('sha256',$p['state']))
+   ||!hash_equals((string)($done['verifier_hash']??''),hash('sha256',$p['verifier'])))return self::fail('oai_pair_code_invalid',401);
+  $token=self::open_exchange_token($done['token_ciphertext']??'');
+  if(!$token)return self::fail('oai_pair_exchange_recovery_failed',503);
+  $user=get_user_by('id',$done['user_id']);
+  if(!$user||!user_can($user,'manage_options'))return self::fail('oai_pair_admin_revoked',403);
+  $credentialKey=self::CREDENTIAL_PREFIX.hash('sha256',$token);
+  $credential=array(
+   'user_id'=>$done['user_id'],'account_id'=>$done['account_id'],'account_label'=>$done['account_label'],
+   'site_url'=>$done['site_url'],'created_at'=>$done['created_at'],
+   'signing_public_key'=>$done['signing_public_key'],'signing_key_id'=>$done['signing_key_id'],
+   'usage_projection'=>$done['usage_projection'],'status_key'=>$done['status_key'],
+   'pair_exchange_key'=>$exchangeKey
+  );
+  $existing=get_option($credentialKey,null);
+  if(!is_array($existing)){
+   if(!add_option($credentialKey,$credential,'',false))$existing=get_option($credentialKey,null);
+   else $existing=$credential;
+  }
+  if(!is_array($existing)||(int)($existing['user_id']??0)!==(int)$done['user_id']
+    ||($existing['site_url']??'')!==$done['site_url']
+    ||($existing['account_id']??'')!==$done['account_id'])return self::fail('oai_pair_exchange_conflict',409);
+  update_option(self::CONNECTED_OPTION,1,false);
+  return array('token'=>$token,'site_url'=>$done['site_url']);
+ }
  public static function request($state,$now){
   if(!self::valid($state))return self::fail('oai_pair_state');
   $response=wp_remote_get(self::GATEWAY.'/wp-json/wpai-cloud/v1/pairing/request?state='.rawurlencode($state),array('timeout'=>10,'redirection'=>0,'sslverify'=>true,'limit_response_size'=>8192,'headers'=>array('Accept'=>'application/json')));
@@ -79,17 +126,39 @@ class OAI_Gateway_Pairing {
  public static function exchange($p,$now){
   if(!is_ssl())return self::fail('oai_pair_https_required',403);
   if(!is_array($p)||array_diff(array_keys($p),array('code','state','verifier','callback'))||!self::valid($p['code']??null)||!self::valid($p['state']??null)||!self::valid($p['verifier']??null)||($p['callback']??'')!==self::CALLBACK)return self::fail('oai_pair_exchange_invalid');
+  $exchangeKey=self::exchange_key($p['code']);
+  $completed=get_option($exchangeKey,null);
+  if(is_array($completed)&&($completed['expires']??0)>$now){
+   return self::completed_exchange_result($completed,$exchangeKey,$p,$now);
+  }
+  if(is_array($completed)&&($completed['expires']??0)<=$now&&!delete_option($exchangeKey))return self::fail('oai_pair_exchange_conflict',409);
   $key='oai_pair_code_'.hash('sha256',$p['code']);$r=get_option($key,null);
   if(!is_array($r)||($r['expires']??0)<=$now||!hash_equals($r['state'],$p['state'])||!hash_equals($r['challenge'],self::b64(hash('sha256',$p['verifier'],true))))return self::fail('oai_pair_code_invalid',401);
   $user=get_user_by('id',$r['user_id']);
   if(!$user||!user_can($user,'manage_options'))return self::fail('oai_pair_admin_revoked',403);
-  if(!delete_option($key))return self::fail('oai_pair_code_used',409);
-  $token='oai_pair_'.self::b64(random_bytes(32));$hash=hash('sha256',$token);
-  $record=array('user_id'=>$r['user_id'],'account_id'=>$r['account_id'],'account_label'=>$r['account_label'],'site_url'=>untrailingslashit(home_url('/')),'created_at'=>$now,'signing_public_key'=>$r['signing_public_key']??null,'signing_key_id'=>$r['signing_key_id']??null,'usage_projection'=>$r['usage_projection']??null);
-  if(($r['usage_projection']??null)==='wpai-site-usage-v1')$record['status_key']=self::site_status_key($r['state'],$p['verifier']);
-  if(!add_option(self::CREDENTIAL_PREFIX.$hash,$record,'',false))return self::fail('oai_pair_conflict',409);
- update_option(self::CONNECTED_OPTION,1,false);
-  return array('token'=>$token,'site_url'=>untrailingslashit(home_url('/')));
+  $token='oai_pair_'.self::b64(random_bytes(32));
+  $sealed=self::seal_exchange_token($token);
+  if($sealed==='')return self::fail('oai_pair_exchange_seal_unavailable',503);
+  $site=untrailingslashit(home_url('/'));
+  $statusKey=($r['usage_projection']??null)==='wpai-site-usage-v1'?self::site_status_key($r['state'],$p['verifier']):'';
+  $completed=array(
+   'user_id'=>$r['user_id'],'account_id'=>$r['account_id'],'account_label'=>$r['account_label'],
+   'site_url'=>$site,'created_at'=>$now,'signing_public_key'=>$r['signing_public_key']??null,
+   'signing_key_id'=>$r['signing_key_id']??null,'usage_projection'=>$r['usage_projection']??null,
+   'status_key'=>$statusKey,'state_hash'=>hash('sha256',$p['state']),
+   'verifier_hash'=>hash('sha256',$p['verifier']),'token_ciphertext'=>$sealed,'expires'=>$now+600
+  );
+  // add_option is an atomic unique insert. Concurrent exchanges converge on
+  // the first stored encrypted response, so every retry receives one token.
+  if(!add_option($exchangeKey,$completed,'',false)){
+   $completed=get_option($exchangeKey,null);
+   if(!is_array($completed))return self::fail('oai_pair_exchange_conflict',409);
+  }
+  $result=self::completed_exchange_result($completed,$exchangeKey,$p,$now);
+  if(is_wp_error($result))return $result;
+  delete_option($key); // best-effort cleanup; the encrypted result is authoritative.
+  wp_schedule_single_event($completed['expires'],'oai_gateway_pair_cleanup',array($exchangeKey));
+  return $result;
  }
  public static function exchange_route($req){
   if(strlen($req->get_body())>2048)return self::fail('oai_pair_body_too_large',413);
@@ -109,12 +178,18 @@ class OAI_Gateway_Pairing {
   if(!current_user_can('manage_options')||!is_string($hash)||!preg_match('/^[a-f0-9]{64}$/D',$hash))return self::fail('oai_pair_revoke_denied',403);
   $key=self::CREDENTIAL_PREFIX.$hash;$r=get_option($key,null);
   if(!is_array($r)||(int)$r['user_id']!==get_current_user_id())return self::fail('oai_pair_revoke_denied',403);
+  $exchangeKey=is_string($r['pair_exchange_key']??null)?$r['pair_exchange_key']:'';
+  if(preg_match('/^oai_pair_exchange_[a-f0-9]{64}$/D',$exchangeKey)){
+   $codeKey='oai_pair_code_'.substr($exchangeKey,strlen('oai_pair_exchange_'));
+   if(is_array(get_option($codeKey,null))&&!delete_option($codeKey))return self::fail('oai_pair_exchange_revoke_failed',503);
+   if(is_array(get_option($exchangeKey,null))&&!delete_option($exchangeKey))return self::fail('oai_pair_exchange_revoke_failed',503);
+  }
   delete_option($key);delete_option('oai_cloud_usage_'.substr($hash,0,32));
   if(!self::has_credentials()){delete_option(self::CONNECTED_OPTION);self::$connected=false;}
   return true;
  }
  public static function cleanup($key){
-  if(!is_string($key)||!preg_match('/^oai_pair_code_[a-f0-9]{64}$/D',$key))return;
+  if(!is_string($key)||!preg_match('/^(?:oai_pair_code_|oai_pair_exchange_)[a-f0-9]{64}$/D',$key))return;
   $r=get_option($key,null);if(!is_array($r))return;
   if(($r['expires']??0)<=time())delete_option($key);
  }

@@ -63,10 +63,21 @@ final class Pairing {
     public function cancel(string $owner,string $state,int $now): void { $this->claim($owner,$state,$now); }
     public function complete(string $owner,string $state,string $code,int $now): array {
         if(!preg_match('/^[A-Za-z0-9_-]{43}$/D',$code))throw new Fault('invalid_pairing_code');
-        $r=$this->claim($owner,$state,$now);
+        // Keep the Cloud-side state until the remote exchange and local
+        // registration both succeed. A timeout after Native consumes the
+        // one-use code must remain retryable; Native returns the same
+        // credential for an authenticated idempotent retry.
+        $r=$this->pending($state,$now);
+        if($r['owner']!==$owner)throw new Fault('pairing_account_mismatch',403);
         $verifier=$this->vault->open($r['verifier'],'pairing:'.$state);
         $reply=$this->transport->pairing($r['home'],'exchange',['state'=>$state,'code'=>$code,'verifier'=>$verifier,'callback'=>self::CALLBACK]);
         if(($reply['site_url']??null)!==$r['home']||!is_string($reply['token']??null)||!preg_match('/^oai_pair_[A-Za-z0-9_-]{43}$/D',$reply['token']))throw new Fault('invalid_pairing_response',502);
-        return $this->core->connect($owner,$r['home'],$reply['token'],$now,true,hash('sha256',self::siteStatusKey($state,$verifier)));
+        $result=$this->core->connect($owner,$r['home'],$reply['token'],$now,true,hash('sha256',self::siteStatusKey($state,$verifier)));
+        // Retain the short-lived Cloud state until its scheduled expiry.
+        // This makes the final browser callback redirect retryable too: if
+        // the browser loses the success response, the same state/code can
+        // safely complete again through Native's idempotent exchange and the
+        // site's idempotent Core::connect() path.
+        return $result;
     }
 }
