@@ -222,6 +222,18 @@ final class Surface {
     }
     private static function consent(string $owner,Core $core): void {
         $input=wp_unslash($_GET);$oauth=WordPress::oauth();$auth=$oauth->authorization($input);
+        // The form POST is same-origin, but the OAuth authorization response
+        // redirects the browser to the registered client callback. CSP
+        // form-action also governs that redirect, so allow only the exact
+        // callback origin validated by OAuth::authorization(), never a wildcard.
+        $callbackParts=parse_url($auth['redirect_uri']);
+        if(!is_array($callbackParts)||!isset($callbackParts['scheme'],$callbackParts['host']))throw new Fault('invalid_redirect_uri');
+        $callbackScheme=strtolower((string)$callbackParts['scheme']);
+        $callbackHost=strtolower((string)$callbackParts['host']);
+        if(!in_array($callbackScheme,['https','http'],true)||!preg_match('/^(?:[a-z0-9.-]+|\\[[0-9a-f:.]+\\])$/D',$callbackHost))throw new Fault('invalid_redirect_uri');
+        $callbackPort=isset($callbackParts['port'])?':'.(int)$callbackParts['port']:'';
+        $callbackOrigin=$callbackScheme.'://'.$callbackHost.$callbackPort;
+        header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; form-action 'self' ".$callbackOrigin."; frame-ancestors 'none'; base-uri 'none'");
         $action='wpai_consent_'.hash('sha256',Security::canonical($auth));
         if(($_SERVER['REQUEST_METHOD']??'GET')==='POST') {
             check_admin_referer($action,'wpai_nonce');
@@ -244,10 +256,8 @@ final class Surface {
         echo '<h2>Разрешить подключение?</h2><p>Клиент: <strong>'.esc_html($auth['client_name']).'</strong> (название указано клиентом).</p><p>Возврат: <code>'.esc_html($auth['redirect_uri']).'</code></p><p>Права: <code>'.esc_html(implode(' ',$auth['scopes'])).'</code>. Записи проходят sandbox и подтверждение в WordPress.</p>';
         $sites=$core->sites($owner);
         if(!$sites){echo '<p>Сначала <a href="'.esc_url(home_url('/wpai-cloud/connect')).'">подключите свой сайт</a>, затем повторите подключение ИИ.</p>';return;}
-        // Make the same-origin consent POST target explicit. Some embedded
-        // Chromium contexts reject an empty form action under form-action 'self'
-        // even though it resolves to the current document URL. Rebuild the query
-        // only from the already-validated authorization request, preserving the
+        // Keep the consent POST target explicit and rebuild its query only
+        // from the already-validated authorization request. This preserves the
         // OAuth parameters required when the POST revalidates client/state/PKCE.
         $formQuery=[
             'client_id'=>$auth['client_id'],
