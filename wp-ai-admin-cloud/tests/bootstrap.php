@@ -24,6 +24,8 @@ function fixtureStore(string $database): \WPAICloudGateway\Store {
 function fixtureCore(\WPAICloudGateway\Store $store,FakeTransport $transport,int $limit=100,?string $key=null): \WPAICloudGateway\Core {
     $policy=json_decode(file_get_contents(dirname(__DIR__).'/config/plans.json'),true);
     $policy['plans']['free']=$limit;
+    // Legacy fixtures exercise multi-site mechanics independently of plan policy.
+    $policy['site_limits']=array_fill_keys(['free','daily','pro','business','businesspro'],50);
     // Accounts are issued under the final daily scheme; mirror the fixture override there.
     $policy['schemes'][\WPAICloudGateway\QuotaPolicy::TARGET]['plans']['free']=$limit;
     $pair=sodium_crypto_sign_keypair();
