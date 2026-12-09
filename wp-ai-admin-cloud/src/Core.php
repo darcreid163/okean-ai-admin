@@ -466,6 +466,7 @@ final class Core {
             $approved=($terms['quota_status']??QuotaPolicy::QUOTA_APPROVED)===QuotaPolicy::QUOTA_APPROVED;
             $report['checks']['quota_policy']=['passed'=>$approved,'code'=>$approved?'ok':'quota_requires_owner_approval'];
             $report['checks']['quota_balance']=['passed'=>$usage['remaining']===null || (int)$usage['remaining']>=0,'code'=>'ok'];
+            $report['site_capacity']=['limit'=>(int)$usage['site_limit'],'active_sites'=>(int)$usage['active_sites'],'over_limit'=>(bool)$usage['sites_over_limit'],'source'=>'server_plan_policy'];
         } catch(Fault $e) {
             $report['checks']['quota_policy']=['passed'=>false,'code'=>$e->reason];
         }
