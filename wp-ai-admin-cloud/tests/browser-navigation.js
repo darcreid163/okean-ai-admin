@@ -41,6 +41,7 @@ async function ready(url) {
   try {
     await Promise.all([ready(central+'/fixture-cookies'),ready('http://127.0.0.1:'+nativePort+'/fixture-site-consent')]);
     browser = await chromium.launch({headless:true,args:['--no-sandbox']});
+    console.log('[browser-navigation] checkpoint: Chromium launched');
     const context = await browser.newContext();
     await context.addCookies([{name:'wordpress_logged_in_fixture',value:'validated-session',url:central,httpOnly:true,sameSite:'Lax'}]);
     const page = await context.newPage();
@@ -77,6 +78,7 @@ async function ready(url) {
     verify(controlResult.method==='POST','Same-origin CSP form did not POST');
     console.log('Same-origin CSP control:',JSON.stringify({result:controlResult,trace:controlTrace}));
     await controlPage.close();
+    console.log('[browser-navigation] checkpoint: same-origin CSP control passed');
 
     // Same-path control: serve a minimal consent-like document from the exact
     // OAuth route and POST back to that same route under the identical policy.
@@ -95,6 +97,7 @@ async function ready(url) {
     verify(samePathResult.method==='POST','Same-path CSP control did not POST');
     console.log('Same-path OAuth CSP control:',JSON.stringify({result:samePathResult,trace:samePathTrace}));
     await samePathControl.close();
+    console.log('[browser-navigation] checkpoint: same-path OAuth CSP control passed');
     page.on('requestfailed',request=>{ if(request.url().startsWith(native+'/') || request.url().startsWith(central+'/wpai-cloud/oauth/')) oauthTrace.push({event:'requestfailed',url:request.url(),method:request.method(),error:request.failure()?.errorText}); });
     page.on('request',request=>{ if(request.url()===central+'/wpai-cloud/oauth/authorize' && request.method()==='POST') oauthTrace.push({event:'oauth-post-request',url:request.url(),method:request.method(),headers:request.headers()}); });
     page.on('response',response=>{
@@ -112,6 +115,7 @@ async function ready(url) {
     await page.getByRole('button',{name:'Подключить автоматически',exact:true}).click({noWaitAfter:true});
     await page.waitForURL(central+'/fixture-site-consent?state=*', {timeout:5000});
     verify((await page.content()).includes('same-origin-consent-reached'), 'Same-origin pairing failed');
+    console.log('[browser-navigation] checkpoint: same-origin pairing passed');
 
     await page.goto(central+'/wpai-cloud/connect');
     await page.locator('input[name=home]').first().fill('https://okean.market');
@@ -141,6 +145,7 @@ async function ready(url) {
       ]);
       verify((await page.content()).includes('Связь с сайтом подтверждена'), 'Preflight result missing');
       verify(page.url().startsWith(central+'/wpai-cloud/connect'), 'Preflight navigated to remote site');
+      console.log('[browser-navigation] checkpoint: cross-origin pairing and preflight passed');
     }
     await context.addCookies([
       {name:'fixture_connected',value:'1',url:central,httpOnly:true,sameSite:'Lax'},
@@ -191,6 +196,7 @@ async function ready(url) {
       originBeforeConsent:freshDocumentOrigin
     }));
     await freshOAuthPage.close();
+    console.log('[browser-navigation] checkpoint: fresh-tab OAuth consent passed');
 
     violations = [];
     await page.goto(central+'/wpai-cloud/oauth/authorize');
@@ -241,6 +247,7 @@ async function ready(url) {
       verify(denied.query.error==='access_denied'&&!denied.query.code, 'Deny flow widened consent');
       const rejected = await context.request.post(central+'/wpai-cloud/connect',{form:{home:'https://okean.market',connect_mode:'automatic',wpai_nonce:'invalid'}});
       verify(rejected.status()===403&&!(await rejected.text()).includes('http-equiv="refresh"'), 'Invalid nonce reached navigation');
+      console.log('[browser-navigation] checkpoint: OAuth allow and deny flows passed');
     }
     console.log('PASS '+checks+' Chromium '+(baseline?'exact 0.3.5 baseline failure reproduction':'two-origin pairing/OAuth and shared-account checks'));
   } finally {
