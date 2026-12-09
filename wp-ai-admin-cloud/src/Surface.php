@@ -259,7 +259,7 @@ final class Surface {
             'code_challenge_method'=>'S256',
             'resource'=>$auth['resource']
         ];
-        $formAction=add_query_arg($formQuery,home_url('/wpai-cloud/oauth/authorize'));
+        $formAction=add_query_arg($formQuery,'/wpai-cloud/oauth/authorize');
         echo '<form method="post" action="'.esc_url($formAction).'">';wp_nonce_field($action,'wpai_nonce');
         foreach($sites as $s)echo '<label><input type="checkbox" name="sites[]" value="'.esc_attr($s['id']).'"> '.esc_html($s['home']).'</label>';
         echo '<button name="decision" value="allow">Разрешить выбранные сайты</button> <button name="decision" value="deny">Отказать</button></form>';
