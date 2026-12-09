@@ -453,6 +453,16 @@ final class Core {
             $report['license']=['found'=>false,'linked_id_present'=>false];
             $report['checks']['license_exists']=['passed'=>(string)$account['plan']==='free','code'=>(string)$account['plan']==='free'?'free_without_explicit_link':'paid_plan_without_license'];
         }
+        // Site capacity is independent of whether the current action quota has
+        // been approved. Keep it visible in diagnostics even when quota terms
+        // fail closed and the usage projection cannot be produced.
+        try {
+            $siteLimit=QuotaPolicy::siteLimit($this->policy,$account);
+            $activeSites=(int)$this->store->row('SELECT COUNT(*) AS n FROM '.$this->store->table('sites').' WHERE owner=? AND status=?',[$owner,'active'])['n'];
+            $report['site_capacity']=['limit'=>$siteLimit,'active_sites'=>$activeSites,'over_limit'=>$activeSites>$siteLimit,'source'=>'server_plan_policy'];
+        } catch(Fault $e) {
+            $report['site_capacity']=['available'=>false,'code'=>$e->reason,'source'=>'server_plan_policy'];
+        }
         try {
             $terms=QuotaPolicy::terms($this->policy,$account);
             $usage=$this->usage($owner,$now,$account);
@@ -466,7 +476,6 @@ final class Core {
             $approved=($terms['quota_status']??QuotaPolicy::QUOTA_APPROVED)===QuotaPolicy::QUOTA_APPROVED;
             $report['checks']['quota_policy']=['passed'=>$approved,'code'=>$approved?'ok':'quota_requires_owner_approval'];
             $report['checks']['quota_balance']=['passed'=>$usage['remaining']===null || (int)$usage['remaining']>=0,'code'=>'ok'];
-            $report['site_capacity']=['limit'=>(int)$usage['site_limit'],'active_sites'=>(int)$usage['active_sites'],'over_limit'=>(bool)$usage['sites_over_limit'],'source'=>'server_plan_policy'];
         } catch(Fault $e) {
             $report['checks']['quota_policy']=['passed'=>false,'code'=>$e->reason];
         }
