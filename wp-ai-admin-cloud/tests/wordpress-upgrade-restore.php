@@ -99,8 +99,9 @@ function cloudUpgradeCloudRestContract(): void {
     cloudUpgradeAssert($response->get_status()===200 && ($payload['success']??false)===true && is_array($payload['data']??null),'/plans REST envelope failed');
     $data=$payload['data'];
     cloudUpgradeAssert(($data['quota_scheme']??'')==='tariffs_v3' && ($data['payments_enabled']??true)===false && ($data['automatic_money_debits']??true)===false,'/plans payment or scheme flags changed');
+    cloudUpgradeAssert(($data['timezone']??'')==='Europe/Moscow','/plans must expose the Moscow accounting timezone');
     $expected=['free'=>50,'daily'=>500,'pro'=>2000,'business'=>5000,'businesspro'=>10000];
-    $periods=['free'=>'calendar_day_utc','daily'=>'calendar_day_utc','pro'=>'calendar_day_utc','business'=>'calendar_day_utc','businesspro'=>'calendar_day_utc'];
+    $periods=['free'=>'calendar_day_moscow','daily'=>'calendar_day_moscow','pro'=>'calendar_day_moscow','business'=>'calendar_day_moscow','businesspro'=>'calendar_day_moscow'];
     $top=[];foreach((array)($data['items']??[]) as $item)$top[(string)($item['slug']??'')]=(int)($item['actions_limit']??-1);
     cloudUpgradeAssert($top===$expected,'/plans top-level items do not match the canonical daily quota contract');
     $target=$data['target']??null;
@@ -109,7 +110,7 @@ function cloudUpgradeCloudRestContract(): void {
     cloudUpgradeAssert(array_keys($targetItems)===array_keys($expected),'/plans target.items does not contain the five canonical plans');
     foreach($expected as $slug=>$quota) {
         $item=$targetItems[$slug];
-        cloudUpgradeAssert((int)($item['actions_limit']??-1)===$quota && ($item['quota_period']??'')===$periods[$slug] && ($item['timezone']??'')==='UTC','/plans target quota/period mismatch for '.$slug);
+        cloudUpgradeAssert((int)($item['actions_limit']??-1)===$quota && ($item['quota_period']??'')===$periods[$slug] && ($item['timezone']??'')==='Europe/Moscow','/plans target quota/period mismatch for '.$slug);
         cloudUpgradeAssert(($item['quota_status']??'')==='approved','/plans target quota is not approved for '.$slug);
     }
     $sites=['free'=>1,'daily'=>1,'pro'=>1,'business'=>5,'businesspro'=>50];
