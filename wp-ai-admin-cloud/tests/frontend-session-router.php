@@ -115,7 +115,7 @@ namespace {
         $action='/wpai-cloud/oauth/authorize?'.$query;
         echo '<!doctype html><html lang="ru"><meta charset="utf-8"><title>Same-path control</title><style>body{font:16px system-ui}</style><main><h1>WP AI Admin</h1><h2>Разрешить подключение?</h2><p>Клиент: <strong>ChatGPT fixture</strong> (название указано клиентом).</p><p>Возврат: <code>fixture callback</code></p><p>Права: <code>mcp:read mcp:write</code>. Записи проходят sandbox и подтверждение в WordPress.</p><form method="post" action="'.htmlspecialchars($action,ENT_QUOTES,'UTF-8').'"><input name="wpai_nonce" value="fixture-nonce"><label><input type="checkbox" name="sites[]" value="owned-site"> https://owned.example</label><label><input type="checkbox" name="sites[]" value="second-site" checked> https://okean.market</label><button name="decision" value="allow">Разрешить выбранные сайты</button> <button name="decision" value="deny">Отказать</button></form></main></html>';exit;
     }
-    if(parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH)==='/wpai-cloud/oauth/authorize' && ($_SERVER['HTTP_X_WPAI_CSP_CONTROL']??'')==='1' && ($_SERVER['REQUEST_METHOD']??'GET')==='POST') {
+    if(parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH)==='/wpai-cloud/oauth/authorize' && ((($_SERVER['HTTP_X_WPAI_CSP_CONTROL']??'')==='1') || (($_GET['fixture_csp_control']??'')==='1')) && ($_SERVER['REQUEST_METHOD']??'GET')==='POST') {
         header('Content-Type: application/json; charset=utf-8');
         echo json_encode(['method'=>'POST','origin'=>$_SERVER['HTTP_ORIGIN']??null,'path'=>'/wpai-cloud/oauth/authorize']);exit;
     }
