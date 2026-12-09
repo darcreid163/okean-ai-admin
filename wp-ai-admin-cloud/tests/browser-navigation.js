@@ -50,7 +50,7 @@ async function ready(url, matches) {
   try {
     await Promise.all([
       ready(central+'/fixture-cookies',(response)=>String(response.headers.get('content-type')||'').includes('application/json')),
-      ready(native+'/fixture-site-consent',(_response,body)=>body==='same-origin-consent-reached')
+      ready(native+'/fixture-site-consent',(_response,body)=>body.includes('Подключить этот сайт?'))
     ]);
     console.log('[browser-navigation] checkpoint: both isolated PHP origins ready');
     browser = await chromium.launch({headless:true,args:['--no-sandbox']});
