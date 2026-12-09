@@ -128,6 +128,29 @@ async function ready(url) {
       {name:'fixture_connected',value:'1',url:central,httpOnly:true,sameSite:'Lax'},
       {name:'fixture_oauth',value:'ready',url:central,httpOnly:true,sameSite:'Lax'}
     ]);
+    // Fresh top-level tab control: distinguish a policy/document-context issue
+    // from a defect caused by the preceding cross-origin pairing navigation.
+    const freshOAuthPage = await context.newPage();
+    const freshOAuthViolations = [];
+    freshOAuthPage.on('console',message=>{if(message.text().includes('form-action'))freshOAuthViolations.push(message.text());});
+    await freshOAuthPage.addInitScript(()=>addEventListener('securitypolicyviolation',event=>{
+      window.__freshOAuthCsp=window.__freshOAuthCsp||[];
+      window.__freshOAuthCsp.push({blockedURI:event.blockedURI,effectiveDirective:event.effectiveDirective,originalPolicy:event.originalPolicy});
+    }));
+    await freshOAuthPage.goto(central+'/wpai-cloud/oauth/authorize');
+    for (const field of await freshOAuthPage.locator('input[name="sites[]"]').all()) await field.check();
+    const freshCallbackPromise=freshOAuthPage.waitForResponse(response=>response.url().startsWith(native+'/oauth-client/callback?'),{timeout:10000});
+    await freshOAuthPage.getByRole('button',{name:'Разрешить выбранные сайты',exact:true}).click({noWaitAfter:true});
+    const freshCallback=await freshCallbackPromise;
+    verify(freshCallback.status()===200,'Fresh-tab OAuth callback did not return HTTP 200');
+    verify(freshOAuthViolations.length===0,'Fresh-tab OAuth consent triggered CSP violation');
+    console.log('Fresh-tab OAuth control:',JSON.stringify({
+      callbackStatus:freshCallback.status(),
+      cspViolations:await freshOAuthPage.evaluate(()=>window.__freshOAuthCsp||[]),
+      origin:await freshOAuthPage.evaluate(()=>location.origin)
+    }));
+    await freshOAuthPage.close();
+
     violations = [];
     await page.goto(central+'/wpai-cloud/oauth/authorize');
     for (const field of await page.locator('input[name="sites[]"]').all()) await field.check();
