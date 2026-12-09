@@ -17,7 +17,7 @@ $checks=[
     'Admin action is nonce-protected through shared handler'=>str_contains($admin,'diagnose_account'),
     'Dedicated diagnostics form is rendered'=>str_contains($admin,'Центр диагностики аккаунта, лицензии и квот'),
     'Site diagnostic also includes account report'=>str_contains($admin,"\$output['account_report']=\$core->diagnoseAccount"),
-    'Account diagnostics expose server paired-site capacity'=>str_contains($core,"'site_capacity'=>['limit'=>")&&str_contains($admin,"'site_capacity'=>'Лимит подключённых сайтов'"),
+    'Account diagnostics expose server paired-site capacity'=>str_contains($core,"'site_capacity']=['limit'=>")&&str_contains($admin,"'site_capacity'=>'Лимит подключённых сайтов'"),
     'Secret fields are not included in account report'=>!str_contains($core,"'license_key'=>") && !str_contains($core,"'token'=>\$secret"),
 ];
 $failed=[];
