@@ -46,6 +46,8 @@ $store=new WPAICloudGateway\Store($pdo,'qa_usage_'.bin2hex(random_bytes(5)).'_')
 $store->migrate();
 try {
 $policy=json_decode((string)file_get_contents(dirname(__DIR__).'/config/plans.json'),true,32,JSON_THROW_ON_ERROR);
+// This suite validates signed usage projection independently of the dedicated capacity contract.
+$policy['site_limits']=array_fill_keys(['free','daily','pro','business','businesspro'],50);
 $pair=sodium_crypto_sign_keypair();
 $signer=new Signer(sodium_crypto_sign_secretkey($pair));
 $core=new Core($store,new Vault(str_repeat('k',32)),new FakeTransport(),$policy,$signer);
@@ -85,6 +87,7 @@ usageCheck(($projection['site_url']??null)===$homeA&&($projection['site_id']??nu
 usageCheck($claims['contract_version']===1&&$claims['issuer']==='okean-cloud-gateway'&&$claims['audience']==='wp-ai-admin-native','Projection claims contract changed');
 usageCheck($claims['site_url']===$homeA&&$claims['site_id']===$siteA['id']&&$claims['account_id']==='1','Projection claim binding changed');
 usageCheck($claims['plan']==='free'&&$claims['quota_scheme']==='tariffs_v3'&&$claims['period_kind']==='calendar_day_utc'&&$claims['quota_period_kind']==='calendar_day_moscow','Projection tariff claims changed');
+usageCheck($claims['site_limit']===50&&$claims['active_sites']===1&&$claims['sites_over_limit']===false,'Signed projection paired-site policy claims changed');
 usageCheck($claims['timezone']==='UTC'&&$claims['quota_timezone']==='Europe/Moscow'&&$claims['period']===WPAICloudGateway\QuotaPolicy::window(['period_kind'=>WPAICloudGateway\QuotaPolicy::DAY],$now)['period'],'Projection period is not the Moscow calendar day');
 usageCheck($claims['issued_at']===$now&&$claims['expires_at']===$now+300,'Projection freshness window changed');
 usageCheck($claims['policy_version']===$policy['version'],'Projection policy version mismatch');
@@ -103,7 +106,7 @@ $ledger=$core->usage('1',$now);
 usageCheck($ledger['used']===1,'Fixture usage was not recorded');
 $after=$core->siteUsage($homeA,$keyA,$now+1,'2.1.20');
 $afterClaims=usageClaims($after);
-foreach(['limit','used','reserved','remaining','period','quota_scheme','policy_version'] as $field)
+foreach(['limit','used','reserved','remaining','period','quota_scheme','policy_version','site_limit','active_sites','sites_over_limit'] as $field)
     usageCheck($afterClaims[$field]===$ledger[$field],'Projection '.$field.' differs from the ledger');
 usageCheck($afterClaims['quota_period_kind']===$ledger['period_kind']&&$afterClaims['quota_timezone']==='Europe/Moscow','Projection effective quota calendar differs from the ledger');
 usageCheck($afterClaims['remaining']===$afterClaims['limit']-$afterClaims['used']-$afterClaims['reserved'],'Projection remaining is not derived by the server');
