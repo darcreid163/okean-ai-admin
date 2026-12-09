@@ -58,13 +58,13 @@ async function ready(url) {
     // same-origin POST under form-action 'self' in this exact local HTTP setup.
     const controlPage=await context.newPage();
     const controlTrace=[];
-    controlPage.on('request',request=>{if(request.url()===central+'/fixture-csp-form')controlTrace.push({event:'request',method:request.method(),headers:request.headers()});});
-    controlPage.on('requestfailed',request=>{if(request.url().startsWith(central+'/fixture-csp-form'))controlTrace.push({event:'requestfailed',method:request.method(),failure:request.failure()?.errorText});});
+    controlPage.on('request',request=>{if(request.url()===central+'/fixture-csp-form'||request.url()===central+'/wpai-cloud/oauth/authorize')controlTrace.push({event:'request',url:request.url(),method:request.method(),headers:request.headers()});});
+    controlPage.on('requestfailed',request=>{if(request.url().startsWith(central+'/fixture-csp-form')||request.url().startsWith(central+'/wpai-cloud/oauth/authorize'))controlTrace.push({event:'requestfailed',url:request.url(),method:request.method(),failure:request.failure()?.errorText});});
     controlPage.on('console',message=>controlTrace.push({event:'console',type:message.type(),text:message.text()}));
     controlPage.on('pageerror',error=>controlTrace.push({event:'pageerror',message:error.message}));
     await controlPage.addInitScript(()=>addEventListener('securitypolicyviolation',event=>{window.__controlCsp=window.__controlCsp||[];window.__controlCsp.push({blockedURI:event.blockedURI,effectiveDirective:event.effectiveDirective,originalPolicy:event.originalPolicy});}));
     await controlPage.goto(central+'/fixture-csp-form');
-    const controlResponsePromise=controlPage.waitForResponse(response=>response.url()===central+'/fixture-csp-form'&&response.request().method()==='POST',{timeout:5000});
+    const controlResponsePromise=controlPage.waitForResponse(response=>response.url()===central+'/wpai-cloud/oauth/authorize'&&response.request().method()==='POST',{timeout:5000});
     await controlPage.getByRole('button',{name:'Разрешить выбранные сайты',exact:true}).click({noWaitAfter:true});
     let controlResponse=null,controlResult=null;
     try {controlResponse=await controlResponsePromise;controlResult=await controlResponse.json();}
