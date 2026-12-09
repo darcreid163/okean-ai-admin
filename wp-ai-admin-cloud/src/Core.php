@@ -219,7 +219,9 @@ final class Core {
         if (!$manifest || ($manifest['plugin_name']??'')!=='WP AI Admin' || ($manifest['release']['production_defaults']['direct_live_writes']??null)!==false) throw new Fault('site_manifest_incompatible',422);
         $pluginSite=Security::identifier($manifest['site_id']); $installation=Security::identifier($manifest['installation_id']);
         return $this->store->transaction(function() use ($owner,$home,$token,$pluginSite,$installation,$now,$statusHash) {
-            $this->account($owner,true,$now);
+            $account=$this->account($owner,true,$now);
+            $siteLimit=QuotaPolicy::siteLimit($this->policy,$account);
+            $activeCount=(int)$this->store->row('SELECT COUNT(*) AS n FROM '.$this->store->table('sites').' WHERE owner=? AND status=?',[$owner,'active'])['n'];
             $hash=hash('sha256',$home); $existing=$this->store->row('SELECT * FROM '.$this->store->table('sites').' WHERE url_hash=?',[$hash]);
             if($existing) {
                 // A URL can never be claimed by another account, even if its old row is revoked.
@@ -229,8 +231,7 @@ final class Core {
                 // Keep its registration ID (and existing usage-projection key for token-only
                 // reconnects), so valid grants are not needlessly invalidated.
                 if($existing['status']!=='active') {
-                    $activeCount=(int)$this->store->row('SELECT COUNT(*) AS n FROM '.$this->store->table('sites').' WHERE owner=? AND status=?',[$owner,'active'])['n'];
-                    if($activeCount>=self::MAX_SITES)throw new Fault('pilot_site_count_limit',409);
+                    if($activeCount>=$siteLimit)throw new Fault('site_plan_limit_reached',409);
                 }
                 $id=$existing['status']==='active'?$existing['id']:'reg_'.bin2hex(random_bytes(16));
                 $effectiveStatusHash=$statusHash;
@@ -244,7 +245,7 @@ final class Core {
             }
             // Disconnected registrations remain in the audit history but do not
             // consume the account's active-site capacity.
-            if ((int)$this->store->row('SELECT COUNT(*) AS n FROM '.$this->store->table('sites').' WHERE owner=? AND status=?',[$owner,'active'])['n']>=self::MAX_SITES) throw new Fault('pilot_site_count_limit',409);
+            if ($activeCount>=$siteLimit) throw new Fault('site_plan_limit_reached',409);
             $id='reg_'.bin2hex(random_bytes(16));
             try {
                 $this->store->execute('INSERT INTO '.$this->store->table('sites').' (id,owner,home,url_hash,plugin_site_id,installation_id,token_sealed,status,created_at) VALUES (?,?,?,?,?,?,?,?,?)',[$id,$owner,$home,$hash,$pluginSite,$installation,$this->sealSiteCredential($token,$owner,$id,$statusHash),'active',$now]);
@@ -572,7 +573,9 @@ final class Core {
         $a=$account??$this->account($owner,false,$now); $terms=QuotaPolicy::terms($this->policy,$a); $window=QuotaPolicy::window($terms,$now); $period=$window['period'];
         $b=$this->store->row('SELECT used,reserved FROM '.$this->store->table('balances').' WHERE owner=? AND period=?',[$owner,$period]) ?? ['used'=>0,'reserved'=>0];
         $limit=$terms['limit'];
-        $out=$window+$terms+['plan'=>$a['plan'],'timezone'=>Time::ZONE,'limit'=>$limit,'used'=>(int)$b['used'],'reserved'=>(int)$b['reserved'],'remaining'=>$limit===null?null:max(0,$limit-(int)$b['used']-(int)$b['reserved']),'policy_version'=>$this->policy['version'],'batch_available'=>$this->batchAvailable()];
+        $siteLimit=QuotaPolicy::siteLimit($this->policy,$a);
+        $activeSites=(int)$this->store->row('SELECT COUNT(*) AS n FROM '.$this->store->table('sites').' WHERE owner=? AND status=?',[$owner,'active'])['n'];
+        $out=$window+$terms+['plan'=>$a['plan'],'timezone'=>Time::ZONE,'limit'=>$limit,'used'=>(int)$b['used'],'reserved'=>(int)$b['reserved'],'remaining'=>$limit===null?null:max(0,$limit-(int)$b['used']-(int)$b['reserved']),'site_limit'=>$siteLimit,'active_sites'=>$activeSites,'sites_over_limit'=>$activeSites>$siteLimit,'policy_version'=>$this->policy['version'],'batch_available'=>$this->batchAvailable()];
         // Keep the pre-v3 response byte-identical for approved quotas. The
         // fail-closed marker is additive and only matters when a quota is not
         // approved; absence continues to mean "approved" for older clients.
@@ -689,6 +692,9 @@ final class Core {
             'license_activations'=>$license['activations']??null,
             'license_issued_at'=>$license['issued_at']??null,
             'license_expires_at'=>$license['expires_at']??null,
+            'site_limit'=>(int)$u['site_limit'],
+            'active_sites'=>(int)$u['active_sites'],
+            'sites_over_limit'=>(bool)$u['sites_over_limit'],
         ];
         return ['contract'=>'wpai-site-usage-v1','site_url'=>$home,'site_id'=>(string)$site['id'],'envelope'=>$this->signer->siteUsage($claims,$now)];
     }
