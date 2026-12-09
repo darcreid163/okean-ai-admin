@@ -11,12 +11,16 @@ const baseline = process.argv.includes('--baseline');
 const php = process.env.WPAI_TEST_PHP || 'php';
 let checks = 0;
 const verify = (ok, message) => { assert(ok, message); checks++; };
-async function freePort() {
-  const server = net.createServer();
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-  const port = server.address().port;
-  await new Promise(resolve => server.close(resolve));
-  return port;
+async function freePort(exclude = null) {
+  for (let attempt=0;attempt<20;attempt++) {
+    const server = net.createServer();
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    const port = server.address().port;
+    await new Promise(resolve => server.close(resolve));
+    if (port!==exclude) return port;
+    await new Promise(resolve=>setTimeout(resolve,25));
+  }
+  throw new Error('Could not allocate two distinct local PHP fixture ports');
 }
 async function ready(url, matches) {
   for (let i=0;i<100;i++) {
@@ -31,10 +35,7 @@ async function ready(url, matches) {
 }
 (async () => {
   const centralPort = await freePort();
-  let nativePort = await freePort();
-  // The probe socket is closed before PHP starts; guard against the OS
-  // reassigning the same ephemeral port to both isolated origins.
-  while(nativePort===centralPort) nativePort=await freePort();
+  const nativePort = await freePort(centralPort);
   const central = 'http://127.0.0.1:' + centralPort;
   const native = 'http://127.0.0.1:' + nativePort;
   const env = { ...process.env, WPAI_BROWSER_NATIVE_ORIGIN:native, WPAI_BROWSER_CENTRAL_ORIGIN:central };
