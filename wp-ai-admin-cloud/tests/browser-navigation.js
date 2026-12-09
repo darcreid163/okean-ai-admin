@@ -18,14 +18,23 @@ async function freePort() {
   await new Promise(resolve => server.close(resolve));
   return port;
 }
-async function ready(url) {
+async function ready(url, matches) {
   for (let i=0;i<100;i++) {
-    try { await fetch(url); return; } catch { await new Promise(resolve=>setTimeout(resolve,30)); }
+    try {
+      const response=await fetch(url);
+      const body=await response.text();
+      if(response.ok && matches(response,body)) return;
+    } catch {}
+    await new Promise(resolve=>setTimeout(resolve,30));
   }
-  throw new Error('PHP fixture did not start');
+  throw new Error('PHP fixture did not start or answered from the wrong origin');
 }
 (async () => {
-  const centralPort = await freePort(), nativePort = await freePort();
+  const centralPort = await freePort();
+  let nativePort = await freePort();
+  // The probe socket is closed before PHP starts; guard against the OS
+  // reassigning the same ephemeral port to both isolated origins.
+  while(nativePort===centralPort) nativePort=await freePort();
   const central = 'http://127.0.0.1:' + centralPort;
   const native = 'http://127.0.0.1:' + nativePort;
   const env = { ...process.env, WPAI_BROWSER_NATIVE_ORIGIN:native, WPAI_BROWSER_CENTRAL_ORIGIN:central };
@@ -39,7 +48,11 @@ async function ready(url) {
   ];
   let browser;
   try {
-    await Promise.all([ready(central+'/fixture-cookies'),ready('http://127.0.0.1:'+nativePort+'/fixture-site-consent')]);
+    await Promise.all([
+      ready(central+'/fixture-cookies',(response)=>String(response.headers.get('content-type')||'').includes('application/json')),
+      ready(native+'/fixture-site-consent',(_response,body)=>body==='same-origin-consent-reached')
+    ]);
+    console.log('[browser-navigation] checkpoint: both isolated PHP origins ready');
     browser = await chromium.launch({headless:true,args:['--no-sandbox']});
     console.log('[browser-navigation] checkpoint: Chromium launched');
     const context = await browser.newContext();
@@ -250,8 +263,10 @@ async function ready(url) {
       console.log('[browser-navigation] checkpoint: OAuth allow and deny flows passed');
     }
     console.log('PASS '+checks+' Chromium '+(baseline?'exact 0.3.5 baseline failure reproduction':'two-origin pairing/OAuth and shared-account checks'));
+    console.log('[browser-navigation] checkpoint: browser scenarios complete');
   } finally {
-    if (browser) await browser.close();
-    for (const server of servers) server.kill();
+    if (browser) { await browser.close(); console.log('[browser-navigation] checkpoint: Chromium closed'); }
+    for (const server of servers) { if(server.exitCode===null) server.kill('SIGKILL'); }
+    console.log('[browser-navigation] checkpoint: PHP fixture servers terminated');
   }
 })().catch(error=>{console.error(error.stack);process.exitCode=1;});
