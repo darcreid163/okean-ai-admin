@@ -76,6 +76,7 @@ class OAI_Gateway_Pairing {
  }
  private static function completed_exchange_result($done,$exchangeKey,$p,$now){
   if(!is_array($done)||($done['expires']??0)<=$now
+   ||($done['site_url']??'')!==untrailingslashit(home_url('/'))
    ||!hash_equals((string)($done['state_hash']??''),hash('sha256',$p['state']))
    ||!hash_equals((string)($done['verifier_hash']??''),hash('sha256',$p['verifier'])))return self::fail('oai_pair_code_invalid',401);
   $token=self::open_exchange_token($done['token_ciphertext']??'');
