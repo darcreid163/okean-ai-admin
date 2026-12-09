@@ -74,6 +74,11 @@ class OAI_Gateway_Pairing {
   $token=sodium_crypto_secretbox_open($cipher,$nonce,$key);
   return is_string($token)&&preg_match('/^oai_pair_[A-Za-z0-9_-]{43}$/D',$token)?$token:false;
  }
+ /**
+  * Return the exact encrypted response for a completed exchange. This short-lived
+  * record is the idempotency boundary; revoke() removes it before credentials,
+  * so a later callback retry cannot recreate a revoked Native credential.
+  */
  private static function completed_exchange_result($done,$exchangeKey,$p,$now){
   if(!is_array($done)||($done['expires']??0)<=$now
    ||($done['site_url']??'')!==untrailingslashit(home_url('/'))
