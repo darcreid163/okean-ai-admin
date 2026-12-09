@@ -64,7 +64,7 @@ async function ready(url) {
     controlPage.on('pageerror',error=>controlTrace.push({event:'pageerror',message:error.message}));
     await controlPage.addInitScript(()=>addEventListener('securitypolicyviolation',event=>{window.__controlCsp=window.__controlCsp||[];window.__controlCsp.push({blockedURI:event.blockedURI,effectiveDirective:event.effectiveDirective,originalPolicy:event.originalPolicy});}));
     await controlPage.goto(central+'/fixture-csp-form');
-    const controlResponsePromise=controlPage.waitForResponse(response=>response.url()===central+'/wpai-cloud/oauth/authorize?fixture_csp_control=1'&&response.request().method()==='POST',{timeout:5000});
+    const controlResponsePromise=controlPage.waitForResponse(response=>response.url().startsWith(central+'/wpai-cloud/oauth/authorize?fixture_csp_control=1')&&response.request().method()==='POST',{timeout:5000});
     await controlPage.getByRole('button',{name:'Разрешить выбранные сайты',exact:true}).click({noWaitAfter:true});
     let controlResponse=null,controlResult=null;
     try {controlResponse=await controlResponsePromise;controlResult=await controlResponse.json();}
