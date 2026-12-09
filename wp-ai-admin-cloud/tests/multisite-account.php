@@ -60,7 +60,7 @@ $core->ensureAccount('73');
 $capacity=[];
 for($i=0;$i<Core::MAX_SITES;$i++)$capacity[]=$core->connect('73','https://site-'.$i.'.example.com','fixture-capacity-site-token-aaaaaaaa',$now+$i*60);
 check(count($core->sites('73'))===Core::MAX_SITES,'Fifty sites cannot share one account');
-rejects(fn()=>$core->connect('73','https://overflow.example.com','fixture-capacity-site-token-aaaaaaaa',$now+Core::MAX_SITES*60),'pilot_site_count_limit');
+rejects(fn()=>$core->connect('73','https://overflow.example.com','fixture-capacity-site-token-aaaaaaaa',$now+Core::MAX_SITES*60),'site_plan_limit_reached');
 $reconnect=$core->connect('73',$capacity[0]['home'],'fixture-new-capacity-site-token-aaaa',$now+Core::MAX_SITES*60,true);
 check($reconnect['id']===$capacity[0]['id']&&count($core->sites('73'))===Core::MAX_SITES,'Reconnect at capacity duplicated or replaced site ID');
 check($core->usage('73',$now)['used']===0,'Capacity checks consumed tool quota');
