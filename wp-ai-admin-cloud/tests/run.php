@@ -162,11 +162,11 @@ for($i=0;$i<Core::MAX_SITES;$i++) {
     $capacitySites[]=$core->connect('capacity','https://capacity-'.$i.'.example.com','fixture-site-admin-token-capacity-'.$i,$capacityNow);
     $capacityNow+=60; // stay below the per-minute proof throttle while filling the fixture
 }
-rejects(fn()=>$core->connect('capacity','https://capacity-50.example.com','fixture-site-admin-token-capacity-50',$capacityNow),'pilot_site_count_limit');
+rejects(fn()=>$core->connect('capacity','https://capacity-50.example.com','fixture-site-admin-token-capacity-50',$capacityNow),'site_plan_limit_reached');
 $core->disconnect('capacity',$capacitySites[0]['id'],$capacityNow);
 $capacityNow+=60;
 $replacementSite=$core->connect('capacity','https://capacity-50.example.com','fixture-site-admin-token-capacity-50',$capacityNow);
-rejects(fn()=>$core->connect('capacity','https://capacity-0.example.com','fixture-site-admin-token-capacity-0',$capacityNow+60),'pilot_site_count_limit');
+rejects(fn()=>$core->connect('capacity','https://capacity-0.example.com','fixture-site-admin-token-capacity-0',$capacityNow+60),'site_plan_limit_reached');
 check(count($core->sites('capacity'))===Core::MAX_SITES,'New site must fill the released active-site slot');
 $core->disconnect('capacity',$replacementSite['id'],$capacityNow+60);
 $capacityNow+=120;
