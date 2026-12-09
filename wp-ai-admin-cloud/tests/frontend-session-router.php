@@ -109,7 +109,19 @@ namespace {
         header('Referrer-Policy: no-referrer');
         header('X-Content-Type-Options: nosniff');
         header('Cache-Control: no-store');
-        echo '<!doctype html><html lang="ru"><meta charset="utf-8"><title>Control</title><style>body{font:16px system-ui}</style><form method="post" action="/wpai-cloud/oauth/authorize?fixture_csp_control=1"><input name="wpai_nonce" value="fixture-nonce"><label><input type="checkbox" name="sites[]" value="owned-site"> https://owned.example</label><label><input type="checkbox" name="sites[]" value="second-site" checked> https://okean.market</label><button name="decision" value="allow">Разрешить выбранные сайты</button> <button name="decision" value="deny">Отказать</button></form></html>';exit;
+        $controlQuery=http_build_query([
+            'fixture_csp_control'=>'1',
+            'client_id'=>'fixture-client',
+            'redirect_uri'=>(getenv('WPAI_BROWSER_NATIVE_ORIGIN')?:'http://127.0.0.1:0').'/oauth-client/callback?existing=one',
+            'response_type'=>'code',
+            'scope'=>'mcp:read mcp:write',
+            'state'=>'state+and&value',
+            'code_challenge'=>str_repeat('a',43),
+            'code_challenge_method'=>'S256',
+            'resource'=>'https://wpaiadmin.ru/mcp'
+        ],'','&',PHP_QUERY_RFC3986);
+        $controlAction='/wpai-cloud/oauth/authorize?'.$controlQuery;
+        echo '<!doctype html><html lang="ru"><meta charset="utf-8"><title>Control</title><style>body{font:16px system-ui}</style><form method="post" action="'.htmlspecialchars($controlAction,ENT_QUOTES,'UTF-8').'"><input name="wpai_nonce" value="fixture-nonce"><label><input type="checkbox" name="sites[]" value="owned-site"> https://owned.example</label><label><input type="checkbox" name="sites[]" value="second-site" checked> https://okean.market</label><button name="decision" value="allow">Разрешить выбранные сайты</button> <button name="decision" value="deny">Отказать</button></form></html>';exit;
     }
     if(parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH)==='/fixture-cookies'){header('Content-Type: application/json');echo json_encode($_COOKIE);exit;}
     if(parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH)==='/fixture-site-consent'){echo 'same-origin-consent-reached';exit;}
