@@ -49,6 +49,7 @@ $siteId='reg_'.str_repeat('a',32);
 $claims=[
     'site_url'=>$site,'site_id'=>$siteId,'account_id'=>'42','plan'=>'pro',
     'limit'=>2000,'used'=>7,'reserved'=>3,'remaining'=>1990,
+    'site_limit'=>1,'active_sites'=>1,'sites_over_limit'=>false,
     'period'=>'2026-11-06','period_kind'=>'calendar_day_utc','quota_scheme'=>'tariffs_v2',
     'period_start_utc'=>'2026-11-05T21:00:00Z','period_end_utc'=>'2026-11-06T21:00:00Z',
     'policy_version'=>'tariffs-v3-1','timezone'=>'UTC',
@@ -128,7 +129,7 @@ $unknownStatus=$legacy;$unknownStatus['quota_status']='unlimited';
 usageAssert(OAI_Cloud_Usage::verify(usageSigned($unknownStatus,$secret,$now,$site,$siteId),$context,$now)['reason']==='claims','Unknown quota status accepted');
 
 $currentV3=$claims;
-$currentV3['plan']='businesspro';$currentV3['plan_label']='PRO++';$currentV3['limit']=10000;
+$currentV3['plan']='businesspro';$currentV3['plan_label']='PRO++';$currentV3['limit']=10000;$currentV3['site_limit']=50;
 $currentV3['used']=125;$currentV3['reserved']=5;$currentV3['remaining']=9870;
 $currentV3['period']='2026-11-06';$currentV3['period_kind']='calendar_day_utc';$currentV3['quota_period_kind']='calendar_day_moscow';$currentV3['quota_scheme']='tariffs_v3';$currentV3['quota_status']='approved';$currentV3['timezone']='UTC';$currentV3['quota_timezone']='Europe/Moscow';
 $currentV3['period_start_utc']='2026-11-05T21:00:00Z';$currentV3['period_end_utc']='2026-11-06T21:00:00Z';
@@ -140,6 +141,18 @@ $projectionMethod->setAccessible(true);
 $currentProjection=$projectionMethod->invoke(null,$currentResult['claims']);
 usageAssert($currentProjection['plan_label']==='PRO++','Current PRO++ label not canonicalized');
 usageAssert($currentProjection['quota_timezone']==='Europe/Moscow'&&$currentProjection['quota_period_kind']==='calendar_day_moscow','Public projection omitted the Moscow quota calendar');
+usageAssert($currentProjection['site_limit']===50&&$currentProjection['active_sites']===1&&$currentProjection['sites_over_limit']===false,'Native projection lost signed paired-site capacity');
+$badSiteLimit=$claims;$badSiteLimit['site_limit']=0;
+usageAssert(OAI_Cloud_Usage::verify(usageSigned($badSiteLimit,$secret,$now,$site,$siteId),$context,$now)['reason']==='site_limit','Invalid paired-site limit accepted');
+$badSiteCount=$claims;$badSiteCount['active_sites']=2;
+usageAssert(OAI_Cloud_Usage::verify(usageSigned($badSiteCount,$secret,$now,$site,$siteId),$context,$now)['reason']==='site_limit','Inconsistent over-limit flag accepted');
+$partialSitePolicy=$claims;unset($partialSitePolicy['site_limit']);
+usageAssert(OAI_Cloud_Usage::verify(usageSigned($partialSitePolicy,$secret,$now,$site,$siteId),$context,$now)['reason']==='site_limit','Partial paired-site claims accepted');
+$legacyGatewayClaims=$claims;unset($legacyGatewayClaims['site_limit'],$legacyGatewayClaims['active_sites'],$legacyGatewayClaims['sites_over_limit']);
+$legacyGatewayResult=OAI_Cloud_Usage::verify(usageSigned($legacyGatewayClaims,$secret,$now,$site,$siteId),$context,$now);
+usageAssert($legacyGatewayResult['valid']===true,'Older Gateway without paired-site claims was rejected');
+$legacyGatewayProjection=$projectionMethod->invoke(null,$legacyGatewayResult['claims']);
+usageAssert($legacyGatewayProjection['site_limit']===null&&$legacyGatewayProjection['active_sites']===null,'Older Gateway fabricated paired-site data');
 $wrongV3Limit=$currentV3;$wrongV3Limit['limit']=50;$wrongV3Limit['remaining']=0;
 usageAssert(OAI_Cloud_Usage::verify(usageSigned($wrongV3Limit,$secret,$now,$site,$siteId),$context,$now)['valid']===true,'Native duplicated the Cloud plan-to-limit catalogue');
 $wrongV3Period=$currentV3;$wrongV3Period['period_kind']='calendar_month_utc';$wrongV3Period['quota_period_kind']='calendar_month_moscow';$wrongV3Period['period']='2026-11';
@@ -226,6 +239,7 @@ $GLOBALS['wpai_test_options']['oai_cloud_usage_'.substr($hash,0,32)]=['fetched_a
 $verified=OAI_Cloud_Usage::status();
 usageAssert($verified['state']==='verified'&&$verified['available']===true,'Verified server projection not displayed');
 usageAssert($verified['projection']['remaining']===1990&&$verified['projection']['plan']==='pro','Dashboard used a non-server balance');
+usageAssert($verified['projection']['site_limit']===1&&$verified['projection']['active_sites']===1,'Dashboard lost signed paired-site capacity');
 
 // Pending paid quota is displayable as an explicit state, never as a number.
 $GLOBALS['wpai_test_options']['oai_cloud_usage_'.substr($hash,0,32)]['projection']=$pendingResult['claims'];
