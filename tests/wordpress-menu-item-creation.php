@@ -36,7 +36,7 @@ miAssert(miCount()===$before+1&&OAI_DB::count_all()===$ops+1,'Retry or conflict 
 $two=miCreate($menu,'WP AI Test Menu Item One','menu-item-create-two-123456');
 miAssert(!is_wp_error($two),'Deliberate second menu item denied');
 $twoSnapshot=OAI_P0::menu_item_snapshot((int)$two['target']);
-miAssert(!is_wp_error($twoSnapshot)&&$twoSnapshot['order']===2,'Second menu item did not append at the next stable position');
+miAssert(!is_wp_error($twoSnapshot)&&$twoSnapshot['order']===2,'Second menu item did not append at the next stable position; got order='.(is_array($twoSnapshot)?var_export($twoSnapshot['order']??null,true):'snapshot-error').' existing='.(is_array(wp_get_nav_menu_items($menu,array('post_status'=>'any')))?count(wp_get_nav_menu_items($menu,array('post_status'=>'any'))):'unknown'));
 miAssert(miCount()===$before+2&&OAI_DB::count_all()===$ops+2,'Second item missing');
 miErr(miCreate($menu,'WP AI Test Invalid','bad'),'oai_menu_item_request_key');
 miAssert(miCount()===$before+2,'Invalid key wrote item');
