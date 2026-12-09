@@ -71,6 +71,14 @@ try {
     siteLimitCheck($repeat['id']===$first['id'],'Downgrade broke an existing active reconnect');
     $over=$core->usage($owner,$now+12);
     siteLimitCheck($over['site_limit']===1&&$over['active_sites']===5&&$over['sites_over_limit']===true,'Downgrade did not report retained over-limit sites');
+    // Diagnostics must retain the independent site-capacity result even if
+    // an incompatible quota assignment makes the usage projection fail closed.
+    $diagnosticPolicy=$policy;
+    $diagnosticPolicy['incompatible_plans'][QuotaPolicy::TARGET.'|free']=true;
+    $diagnosticCore=new Core($store,new Vault(str_repeat('s',32)),$transport,$diagnosticPolicy,new Signer(sodium_crypto_sign_secretkey($pair)));
+    $diagnostic=$diagnosticCore->diagnoseAccount($owner,$now+12);
+    siteLimitCheck(($diagnostic['checks']['quota_policy']['code']??'')==='plan_unavailable','Diagnostic did not expose incompatible quota policy');
+    siteLimitCheck(($diagnostic['site_capacity']['limit']??null)===1&&($diagnostic['site_capacity']['active_sites']??null)===5&&($diagnostic['site_capacity']['over_limit']??false)===true,'Quota failure hid independent paired-site capacity diagnostics');
     siteLimitRejects(fn()=>$core->connect($owner,'https://downgrade-overflow.example.com','fixture-downgrade-overflow-token',$now+13),'site_plan_limit_reached');
     $core->disconnect($owner,$paid[0]['id'],$now+14);
     siteLimitRejects(fn()=>$core->connect($owner,'https://downgrade-still-over.example.com','fixture-downgrade-still-over-token',$now+15),'site_plan_limit_reached');
