@@ -85,8 +85,9 @@ async function ready(url) {
     samePathControl.on('request',request=>{if(request.method()==='POST')samePathTrace.push({event:'request',url:request.url(),method:request.method(),headers:request.headers()});});
     samePathControl.on('requestfailed',request=>samePathTrace.push({event:'requestfailed',url:request.url(),method:request.method(),failure:request.failure()?.errorText}));
     samePathControl.on('console',message=>samePathTrace.push({event:'console',type:message.type(),text:message.text()}));
-    await samePathControl.goto(central+'/wpai-cloud/oauth/authorize?fixture_csp_control=1');
-    const samePathResponsePromise=samePathControl.waitForResponse(response=>response.url().startsWith(central+'/wpai-cloud/oauth/authorize?fixture_csp_control=1')&&response.request().method()==='POST',{timeout:5000});
+    await samePathControl.setExtraHTTPHeaders({'x-wpai-csp-control':'1'});
+    await samePathControl.goto(central+'/wpai-cloud/oauth/authorize');
+    const samePathResponsePromise=samePathControl.waitForResponse(response=>response.url().startsWith(central+'/wpai-cloud/oauth/authorize?')&&response.request().method()==='POST',{timeout:5000});
     await samePathControl.getByRole('button',{name:'Разрешить выбранные сайты',exact:true}).click({noWaitAfter:true});
     const samePathResponse=await samePathResponsePromise;
     const samePathResult=await samePathResponse.json();
