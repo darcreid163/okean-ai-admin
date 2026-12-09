@@ -5,7 +5,7 @@ Release channel: commercial_beta
 Release profile: commercial_beta_candidate
 Purpose: server-authoritative Cloud tariffs and quotas; Moscow-time quota and paid calendar accounting; Moscow display for Native timestamps; no Native local tariff fallback; paired Gateway-only billable writes; FREE account provisioning and entitlement enforcement
 Expected Cloud catalog: 128 tools (observed on wpaiadmin.ru, 2026-12-03); Native local registry: 44 commands / 36 handlers
-Production Native 2.1.18 self-test baseline: 79 checks (79 PASS / 0 FAIL on 2026-11-19); Native 2.1.20 candidate CI: PASS on 2026-12-09 (PHP 8.2–8.5; four WordPress smoke profiles; three package-install profiles; 58 browser-pairing assertions including revoked-exchange replay rejection; run 48285059980, commit 33813e5080985a32a8cd219a807136ddc60b4928)
+Production Native 2.1.18 self-test baseline: 79 checks (79 PASS / 0 FAIL on 2026-11-19); Native 2.1.20 candidate CI: baseline PASS on 2026-12-09 (PHP 8.2–8.5; four WordPress smoke profiles; three package-install profiles; 57 browser-pairing assertions; run 48285059980, commit 33813e5080985a32a8cd219a807136ddc60b4928). Integrated QA candidate: 58 browser-pairing assertions including revoked-exchange replay rejection; fresh CI pending.
 Security fuzz: historical baseline 220 PASS / 0 FAIL at 10 iterations on 2026-11-19; not executed in Native 2.1.20 candidate CI, so no current-candidate fuzz result is claimed
 OAuth schema: version 2; self-test expected version is derived from OAI_MCP_OAuth::SCHEMA_VERSION
 Direct live writes: false
