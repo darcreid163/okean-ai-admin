@@ -73,12 +73,11 @@ final class Pairing {
         $reply=$this->transport->pairing($r['home'],'exchange',['state'=>$state,'code'=>$code,'verifier'=>$verifier,'callback'=>self::CALLBACK]);
         if(($reply['site_url']??null)!==$r['home']||!is_string($reply['token']??null)||!preg_match('/^oai_pair_[A-Za-z0-9_-]{43}$/D',$reply['token']))throw new Fault('invalid_pairing_response',502);
         $result=$this->core->connect($owner,$r['home'],$reply['token'],$now,true,hash('sha256',self::siteStatusKey($state,$verifier)));
-        // A concurrent successful callback may already have consumed the
-        // state. If cleanup fails, the state expires naturally and the
-        // Native exchange remains idempotent; do not turn success into error.
-        if(!delete_option(self::key($state))) {
-            Diagnostics::record('warning','pairing','pairing_state_cleanup_deferred','');
-        }
+        // Retain the short-lived Cloud state until its scheduled expiry.
+        // This makes the final browser callback redirect retryable too: if
+        // the browser loses the success response, the same state/code can
+        // safely complete again through Native's idempotent exchange and the
+        // site's idempotent Core::connect() path.
         return $result;
     }
 }
