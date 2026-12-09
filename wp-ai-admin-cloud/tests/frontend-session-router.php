@@ -48,7 +48,7 @@ namespace WPAICloudGateway {
         public static function oauth(): object {return new class {
             public function authorization(array $input): array {
                 if(($_COOKIE['fixture_oauth']??'')!=='ready')throw new Fault('fixture-consent-reached');
-                return ['client_id'=>'fixture-client','client_name'=>'ChatGPT fixture','redirect_uri'=>(getenv('WPAI_BROWSER_NATIVE_ORIGIN')?:'https://client.example').'/oauth-client/callback?existing=one','scopes'=>['mcp:read','mcp:write'],'state'=>'state+and&value'];
+                return ['client_id'=>'fixture-client','client_name'=>'ChatGPT fixture','redirect_uri'=>(getenv('WPAI_BROWSER_NATIVE_ORIGIN')?:'https://client.example').'/oauth-client/callback?existing=one','resource'=>'https://wpaiadmin.ru/mcp','challenge'=>str_repeat('a',43),'scopes'=>['mcp:read','mcp:write'],'state'=>'state+and&value'];
             }
             public function approve(string $owner,array $auth,array $sites,int $now): string {
                 if($owner!=='7'||$sites!==['owned-site','second-site'])throw new Fault('invalid_site_consent');
