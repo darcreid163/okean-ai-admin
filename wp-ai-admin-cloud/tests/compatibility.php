@@ -15,6 +15,7 @@ function get_option($name,$default=false) {
 }
 function update_option($name,$value,$load=null) { global $options,$autoload; $options[$name]=$value; $autoload[$name]=$load; return true; }
 function add_option($name,$value,$deprecated='',$load=true) { global $options,$autoload; if(array_key_exists($name,$options))return false; $options[$name]=$value; $autoload[$name]=$load; return true; }
+function delete_option($name) { global $options,$autoload; $exists=array_key_exists($name,$options); unset($options[$name],$autoload[$name]); return $exists; }
 function current_time($type,$gmt=false) { return gmdate('Y-m-d H:i:s'); }
 function home_url($path='') { return 'https://wpaiadmin.ru'.$path; }
 function rest_url($path='') { return home_url('/wp-json/'.$path); }
@@ -49,7 +50,17 @@ class TestWpdb {
         $i=0; return preg_replace_callback('/%[ds]/',function($m)use(&$i,$args){ $arg=$args[$i++]; return $m[0]==='%d'?(string)(int)$arg:$this->pdo->quote((string)$arg); },$sql);
     }
     public function query($sql) { return $this->pdo->exec($sql); }
-    public function get_var($sql) { return $this->pdo->query($sql)->fetchColumn(); }
+    public function get_var($sql) {
+        if ($this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME)==='sqlite'
+            && preg_match('/SHOW COLUMNS FROM \x60([A-Za-z0-9_]+)\x60 LIKE/',$sql,$table)
+            && preg_match("/LIKE '([A-Za-z0-9_]+)'$/",$sql,$column)) {
+            foreach ($this->pdo->query('PRAGMA table_info("'.$table[1].'")')->fetchAll(PDO::FETCH_ASSOC) as $row) {
+                if ($row['name']===$column[1]) return $row['name'];
+            }
+            return false;
+        }
+        return $this->pdo->query($sql)->fetchColumn();
+    }
     public function get_row($sql,$format=ARRAY_A) { return $this->pdo->query($sql)->fetch(PDO::FETCH_ASSOC)?:null; }
     public function get_results($sql,$format=ARRAY_A) { return $this->pdo->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
     public function insert($table,$data) {
@@ -89,7 +100,7 @@ $wpdb->insert(WPAI_Cloud_DB::table('usage_balances'),['account_id'=>1,'license_i
 $snapshot=function()use($tables,$wpdb){$values=[];foreach($tables as $name)$values[$name]=$wpdb->get_results('SELECT * FROM '.WPAI_Cloud_DB::table($name).' ORDER BY id');return Security::canonical($values);};
 $before=$snapshot();
 check(get_option('wpai_cloud_db_version')==='2','Core schema version changed');
-check(!Settings::enabled() && !WordPress::configured(),'Pilot implicitly enabled');
+check(!Settings::enabled() && !WordPress::configured(),'Gateway must remain disabled before explicit bootstrap in isolated unit fixture');
 Settings::prepareKeys(); $keys=Settings::keys();
 check(strlen($keys['vault'])===32 && strlen($keys['signing'])===64,'Incorrect key sizes');
 check(!str_contains($options['wpai_gateway_wrapped_keys_v1'],base64_encode($keys['vault'])),'Plaintext vault key in DB');
@@ -112,11 +123,15 @@ foreach([false,0,'0','','false','true',2,[],null] as $value) {
 }
 WordPress::enable();
 check(Settings::keys()===$keys && $snapshot()===$before,'Reload check changed existing keys or Core data');
+update_option('wpai_gateway_enabled',true,false); update_option('wpai_gateway_manual_state_v1','disabled',false);
+check(!Settings::enabled(),'Manual off switch did not override persisted enabled state');
+update_option('wpai_gateway_manual_state_v1','enabled',false);
+check(Settings::enabled(),'Manual on switch did not restore enabled state');
 check(get_option('wpai_gateway_db_version')==='4','Gateway migration not recorded');
 check($snapshot()===$before,'Gateway migration modified legacy data');
 WordPress::enable(); check($snapshot()===$before && Settings::keys()===$keys,'Repeated update changed core data or keys');
 check(Settings::policy()['plans']===['free'=>50,'daily'=>500,'pro'=>2000,'business'=>5000,'businesspro'=>10000],'Final five-tier tariff policy differs from the Native table');
-check(Settings::policy()['periods']===['free'=>'calendar_day_utc','daily'=>'calendar_day_utc','pro'=>'calendar_day_utc','business'=>'calendar_day_utc','businesspro'=>'calendar_day_utc'],'All five tariffs must use UTC calendar days');
+check(Settings::policy()['periods']===['free'=>'calendar_day_moscow','daily'=>'calendar_day_moscow','pro'=>'calendar_day_moscow','business'=>'calendar_day_moscow','businesspro'=>'calendar_day_moscow'],'All five tariffs must use Moscow calendar days');
 check(str_starts_with(Settings::policy()['version'],'tariffs-v5-'),'Quota policy version was not bumped to v5');
 check(!array_key_exists('legacy_plans',Settings::policy()),'Retired monthly catalogue must not ship');
 Settings::account('42');check($snapshot()===$before,'Existing account changed by bridge');
@@ -217,7 +232,7 @@ function wp_remote_post($url,$args) {
         'tools/call'=>['content'=>[['type'=>'text','text'=>json_encode(match($message['params']['name']) {
             'cloud_sites_list'=>[['id'=>'reg_'.str_repeat('c',32)]],
             'cloud_site_tools_list'=>[['name'=>'system_manifest']],
-            'cloud_usage'=>['limit'=>50,'used'=>0,'reserved'=>0,'remaining'=>50,'quota_status'=>'approved','timezone'=>'UTC']
+            'cloud_usage'=>['limit'=>50,'used'=>0,'reserved'=>0,'remaining'=>50,'quota_status'=>'approved','timezone'=>'Europe/Moscow']
         })]],'isError'=>false]
     };
     return ['code'=>200,'body'=>json_encode(['jsonrpc'=>'2.0','id'=>$message['id'],'result'=>$result])];

@@ -2,7 +2,7 @@
 declare(strict_types=1);
 /**
  * #136 billing proof: every failure shape, idempotent retry, batch, timeout,
- * quota boundary, UTC rollover and settlement failure is driven through the
+ * quota boundary, Moscow midnight rollover and settlement failure is driven through the
  * real Core/Store reservation + settlement path. Prints expected vs actual
  * charge for each case.
  */
@@ -169,8 +169,8 @@ $after=$boundaryCore->usage('b',$now);
 bpRow('over-limit',0,0,$before['used'],$after['used']);
 bp($after['used']===2&&$after['used']<=$after['limit'],'Quota exceeded the plan limit');
 
-// --- 6. UTC rollover: a new window starts at zero. ---
-$rolloverNow=strtotime('2026-11-06T23:59:30Z');$nextDay=$rolloverNow+120;
+// --- 6. Moscow midnight rollover: a new local-day window starts at zero. ---
+$rolloverNow=strtotime('2026-11-06T20:59:30Z');$nextDay=$rolloverNow+120;
 $rollCore=new Core($store,new Vault($vaultKey),$transport,$tight,new Signer(sodium_crypto_sign_secretkey(sodium_crypto_sign_keypair())));
 $rollCore->ensureAccount('r');
 $rSite=$rollCore->connect('r','https://billing-rollover.example.com','fixture-billing-credential-owner-r',$rolloverNow);
@@ -179,9 +179,9 @@ $rollCore->call($rActor,$rSite['id'],'wp_get_site',[],'roll-day-1',$rolloverNow)
 $dayOne=$rollCore->usage('r',$rolloverNow);
 $rollCore->call($rActor,$rSite['id'],'wp_get_site',[],'roll-day-2',$nextDay);
 $dayTwo=$rollCore->usage('r',$nextDay);
-bpRow('utc-rollover',1,1,$dayOne['used'],$dayTwo['used'],'new UTC window');
-bp($dayOne['used']===1&&$dayTwo['used']===1,'UTC rollover did not reset the window');
-bp($dayOne['period']!==$dayTwo['period'],'UTC period key did not advance');
+bpRow('moscow-rollover',1,1,$dayOne['used'],$dayTwo['used'],'new Moscow window');
+bp($dayOne['used']===1&&$dayTwo['used']===1,'Moscow midnight rollover did not reset the window');
+bp($dayOne['period']!==$dayTwo['period'],'Moscow period key did not advance');
 bp($rollCore->usage('r',$rolloverNow)['used']===1,'Previous window balance was rewritten');
 
 // --- 7. Settlement storage failure: no success without a recorded charge. ---

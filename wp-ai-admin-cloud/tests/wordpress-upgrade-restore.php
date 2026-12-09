@@ -66,7 +66,7 @@ function cloudUpgradeRows(Store $store,array $only=[]): array {
 }
 function cloudUpgradeOptions(): array {
     global $wpdb;
-    return $wpdb->get_results("SELECT option_name,option_value,autoload FROM $wpdb->options WHERE option_name IN ('wpai_gateway_enabled','wpai_gateway_wrapped_keys_v1','wpai_gateway_db_version','wpai_gateway_batch_object_v1','wpai_gateway_quota_cutover_v1','wpai_cloud_upgrade_sentinel') ORDER BY option_name",ARRAY_A);
+    return $wpdb->get_results("SELECT option_name,option_value,autoload FROM $wpdb->options WHERE option_name IN ('wpai_gateway_enabled','wpai_gateway_manual_state_v1','wpai_gateway_wrapped_keys_v1','wpai_gateway_db_version','wpai_gateway_batch_object_v1','wpai_gateway_quota_cutover_v1','wpai_cloud_upgrade_sentinel') ORDER BY option_name",ARRAY_A);
 }
 // Real WP REST callbacks and database, with explicit fixture TLS context. This
 // does not stand in for external HTTPS, browser consent or ChatGPT acceptance.
@@ -154,12 +154,14 @@ if($phase==='seed') {
     }
     $actualOptions=cloudUpgradeOptions();
     if(WPAI_CLOUD_VERSION!=='0.3.11') {
-        $cutoverOption=null;
+        $cutoverOption=null; $manualState=null;
         foreach($actualOptions as $option) {
             if(($option['option_name']??'')==='wpai_gateway_quota_cutover_v1') $cutoverOption=(string)($option['option_value']??'');
+            if(($option['option_name']??'')==='wpai_gateway_manual_state_v1') $manualState=(string)($option['option_value']??'');
         }
-        $actualOptions=array_values(array_filter($actualOptions,static fn($option)=>($option['option_name']??'')!=='wpai_gateway_quota_cutover_v1'));
+        $actualOptions=array_values(array_filter($actualOptions,static fn($option)=>!in_array(($option['option_name']??''),['wpai_gateway_quota_cutover_v1','wpai_gateway_manual_state_v1'],true)));
         cloudUpgradeAssert($cutoverOption==='1','Daily quota cutover marker was not persisted exactly once');
+        cloudUpgradeAssert($manualState==='enabled','Explicit upgrade bootstrap did not persist the Gateway manual state');
     }
     $expectedOptions=$state['options'];
     if(WPAI_CLOUD_VERSION!=='0.3.11') {
@@ -201,6 +203,8 @@ if($phase==='seed') {
         $expectedTables[]=$wpdb->prefix.'wpai_gateway_sse_sessions';
         $expectedTables[]=$wpdb->prefix.'wpai_gateway_sse_queue';
     }
+    // Candidate diagnostics creates one additive metadata-only event table.
+    if (WPAI_CLOUD_VERSION==='0.3.13-dev') $expectedTables[]=$wpdb->prefix.'wpai_cloud_diagnostics';
     // The registration fixture created by the upgraded source lazily adds
     // the three licence lifecycle tables. They remain present across repeat,
     // backup restore and re-upgrade phases.
@@ -281,9 +285,12 @@ cloudUpgradeAssert(hash_equals($state['keys_sha256'],hash('sha256',$keys['vault'
 $repeatOptions=cloudUpgradeOptions();
 $expectedRepeatOptions=$state['options'];
 if(WPAI_CLOUD_VERSION!=='0.3.11') {
-    $withoutCutover=static fn($option)=>($option['option_name']??'')!=='wpai_gateway_quota_cutover_v1';
-    $repeatOptions=array_values(array_filter($repeatOptions,$withoutCutover));
-    $expectedRepeatOptions=array_values(array_filter($expectedRepeatOptions,$withoutCutover));
+    // These are additive candidate bootstrap markers, not key rotation or
+    // mutation of the historical key-bearing options.
+    $candidateMarkers=['wpai_gateway_quota_cutover_v1','wpai_gateway_manual_state_v1'];
+    $withoutCandidateMarkers=static fn($option)=>!in_array((string)($option['option_name']??''),$candidateMarkers,true);
+    $repeatOptions=array_values(array_filter($repeatOptions,$withoutCandidateMarkers));
+    $expectedRepeatOptions=array_values(array_filter($expectedRepeatOptions,$withoutCandidateMarkers));
 }
 if (!cloudUpgradeSame($repeatOptions,$expectedRepeatOptions)) {
     $expectedByName=[];$actualByName=[];
@@ -326,9 +333,9 @@ if(WPAI_CLOUD_VERSION==='0.3.11') {
     // catalogue. Historical monthly balances remain unchanged for audit.
     $historicBalance=$store->row('SELECT used,reserved FROM '.$store->table('balances').' WHERE owner=? AND period=?',['1',(string)$expectedUsage['period']]);
     cloudUpgradeAssert($historicBalance!==null && (int)$historicBalance['used']===(int)$expectedUsage['used'] && (int)$historicBalance['reserved']===(int)$expectedUsage['reserved'],'Cutover rewrote the historical monthly balance');
-    cloudUpgradeAssert($currentUsage['plan']==='pro' && $currentUsage['quota_scheme']==='tariffs_v3' && $currentUsage['period_kind']==='calendar_day_utc' && $currentUsage['legacy_terms']===false,'Retired account was not transferred to the final daily catalogue');
+    cloudUpgradeAssert($currentUsage['plan']==='pro' && $currentUsage['quota_scheme']==='tariffs_v3' && $currentUsage['period_kind']===QuotaPolicy::DAY && $currentUsage['legacy_terms']===false,'Retired account was not transferred to the final daily catalogue');
     cloudUpgradeAssert($currentUsage['limit']===2000 && $currentUsage['used']===0 && $currentUsage['reserved']===0 && $currentUsage['remaining']===2000,'Cutover did not start the final PRO daily window');
-    foreach(['period','period_start_utc','period_end_utc','next_period_at','quota_scheme','period_kind','legacy_terms','limit','used','reserved','remaining'] as $key) unset($currentUsage[$key],$expectedUsage[$key]);
+    foreach(['period','period_start_utc','period_end_utc','next_period_at','timezone','quota_scheme','period_kind','legacy_terms','limit','used','reserved','remaining'] as $key) unset($currentUsage[$key],$expectedUsage[$key]);
     cloudUpgradeAssert($transport->executions===0 && cloudUpgradeSame($currentUsage,$expectedUsage),'Cutover altered unrelated usage metadata');
 }
 cloudUpgradeAssert($transport->executions===0,'Uncertain replay executed');

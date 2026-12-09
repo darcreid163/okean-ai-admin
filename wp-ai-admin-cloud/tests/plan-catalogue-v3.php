@@ -46,7 +46,7 @@ try {
         v3Check(($policy['periods'][$slug]??null)===QuotaPolicy::DAY,'Final v2 period mismatch: '.$slug);
     v3Check(!array_key_exists('legacy_plans',$policy),'Retired monthly catalogue must not ship');
 
-    // Target scheme: all five final quotas are owner-approved and daily UTC.
+    // Target scheme: all five final quotas are owner-approved and daily Moscow time.
     $v3=$policy['schemes'][QuotaPolicy::TARGET]??null;
     v3Check(is_array($v3),'Missing target scheme');
     v3Check(($v3['period']??null)===QuotaPolicy::DAY,'Target scheme is not daily');
@@ -100,8 +100,8 @@ try {
     $businesspro=QuotaPolicy::terms($policy,['plan'=>'businesspro','quota_scheme'=>QuotaPolicy::TARGET]);
     v3Check($businesspro['limit']===10000&&$businesspro['period_kind']===QuotaPolicy::DAY,'v3 PRO++ terms wrong');
     $dailyWindow=QuotaPolicy::window($businesspro,$now);
-    v3Check(strtotime($dailyWindow['period_start_utc'])===$dailyWindow['next_period_at']-86400,'Daily quota window is not exactly 24 hours');
-    v3Check($dailyWindow['period_end_utc']===gmdate('Y-m-d\\TH:i:s\\Z',$dailyWindow['next_period_at']),'Daily quota reset metadata is not UTC');
+    v3Check(strtotime($dailyWindow['period_start_utc'])===$dailyWindow['next_period_at']-86400,'Moscow daily quota window is not exactly 24 hours');
+    v3Check($dailyWindow['period_end_utc']===gmdate('Y-m-d\\TH:i:s\\Z',$dailyWindow['next_period_at']),'Moscow quota reset metadata must remain a UTC instant');
     v3Rejects(fn()=>QuotaPolicy::terms($policy,['plan'=>'enterprise','quota_scheme'=>QuotaPolicy::TARGET]),'plan_unavailable');
     v3Rejects(fn()=>QuotaPolicy::terms($policy,['plan'=>'free','quota_scheme'=>'tariffs_v9']),'plan_unavailable');
     v3Check(QuotaPolicy::terms($policy,['plan'=>'agency','quota_scheme'=>QuotaPolicy::LEGACY])['limit']===5000,'Retired scheme lost the PRO+ limit');
@@ -228,11 +228,11 @@ try {
     v3Check($verify['charged_units']===0&&$transport->executions===1,'Pending quota blocked a non-billable verification');
     $usage=$core->usage('gate',$now);
     v3Check($usage['plan']==='businesspro'&&$usage['limit']===null&&$usage['quota_status']===QuotaPolicy::QUOTA_PENDING,'Pending usage projection is wrong');
-    $projection=$core->siteUsage($home,$statusKey,$now);
+    $projection=$core->siteUsage($home,$statusKey,$now,'2.1.20');
     $claims=json_decode(v3B64($projection['envelope']['payload']),true,16,JSON_THROW_ON_ERROR);
     v3Check($claims['quota_status']===QuotaPolicy::QUOTA_PENDING,'Site projection hid the pending quota');
     v3Check($claims['limit']===null&&$claims['remaining']===null,'Site projection invented a zero balance');
-    v3Check($claims['quota_scheme']===QuotaPolicy::TARGET&&$claims['period_kind']===QuotaPolicy::DAY,'Site projection scheme is wrong');
+    v3Check($claims['quota_scheme']===QuotaPolicy::TARGET&&$claims['quota_period_kind']===QuotaPolicy::DAY&&$claims['quota_timezone']==='Europe/Moscow','Site projection scheme is wrong');
 
     $rollback=$core->call($actor,$site['id'],'operation_rollback',['id'=>1],'pending-rollback',$now);
     v3Check($rollback['charged_units']===0&&$transport->executions===2,'Pending quota blocked rollback');
@@ -244,7 +244,7 @@ try {
     v3Check($approved['charged_units']===1&&$transport->executions===3,'Approved plan did not bill');
     $usage=$core->usage('gate',$now);
     v3Check($usage['limit']===50&&$usage['used']===1&&$usage['reserved']===0&&$usage['remaining']===49,'Approved Free balance is wrong');
-    $projection=$core->siteUsage($home,$statusKey,$now);
+    $projection=$core->siteUsage($home,$statusKey,$now,'2.1.20');
     $claims=json_decode(v3B64($projection['envelope']['payload']),true,16,JSON_THROW_ON_ERROR);
     v3Check($claims['limit']===50&&$claims['remaining']===49&&$claims['quota_status']===QuotaPolicy::QUOTA_APPROVED,'Approved site projection is wrong');
 

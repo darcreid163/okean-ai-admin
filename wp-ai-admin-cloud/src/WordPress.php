@@ -27,6 +27,8 @@ final class WordPress {
         return self::$core=new Core(self::database(),new Vault($keys['vault']),new HttpsTransport(),Settings::policy(),new Signer($keys['signing']));
     }
     public static function boot(string $file): void {
+        if ((string)get_option('wpai_cloud_diagnostics_schema','')!=='1') Diagnostics::install();
+        Diagnostics::boot();
         add_action('user_register',[self::class,'provisionRegisteredUser'],20,1);
         add_action('rest_api_init',[self::class,'routes']);
         add_action('template_redirect',[Surface::class,'serve'],-10);
@@ -40,6 +42,7 @@ final class WordPress {
         add_action('template_redirect',[self::class,'serveLicenseReveal'],1);
         WooCommercePayments::boot();
         ReconciliationAdmin::boot();
+        self::autoEnable();
     }
     private static function migrate(): void {
         $store=self::database();
@@ -73,13 +76,37 @@ final class WordPress {
     }
     public static function statusPage(): void { Admin::page(); }
     public static function enable(): void {
-        if (defined('WP_AI_CLOUD_ENABLED') && WP_AI_CLOUD_ENABLED!==true) throw new Fault('gateway_disabled_in_wp_config',503);
         if (class_exists('WPAICloud\\WordPress',false)) throw new Fault('separate_prototype_must_be_deactivated',503);
         foreach (['sodium','curl','pdo_mysql'] as $extension) if (!extension_loaded($extension)) throw new Fault($extension.'_required',503);
         Settings::prepareKeys(); self::migrate(); Settings::policy();
         update_option('wpai_gateway_enabled',true,false);
-        try { self::core(); }
-        catch (\Throwable $e) { update_option('wpai_gateway_enabled',false,false); throw $e; }
+        update_option('wpai_gateway_manual_state_v1','enabled',false);
+        delete_option('wpai_gateway_auto_enable_retry_at');
+        try {
+            self::core();
+            Diagnostics::record('notice','gateway','gateway_enabled','');
+        } catch (\Throwable $e) {
+            update_option('wpai_gateway_enabled',false,false);
+            throw $e;
+        }
+    }
+    public static function disable(): void {
+        update_option('wpai_gateway_enabled',false,false);
+        update_option('wpai_gateway_manual_state_v1','disabled',false);
+        Diagnostics::record('warning','gateway','gateway_disabled','manual');
+    }
+    private static function autoEnable(): void {
+        if (get_option('wpai_gateway_manual_state_v1','')==='disabled' || Settings::enabled()) return;
+        $retryAt=(int)get_option('wpai_gateway_auto_enable_retry_at',0);
+        if ($retryAt>time()) return;
+        try {
+            self::enable();
+            Diagnostics::record('notice','gateway','gateway_auto_enabled','');
+        } catch (\Throwable $e) {
+            update_option('wpai_gateway_auto_enable_retry_at',time()+300,false);
+            $code=$e instanceof Fault?$e->reason:'bootstrap_failed';
+            Diagnostics::record('error','gateway','gateway_auto_enable_failed',$code);
+        }
     }
     public static function oauth(): OAuth { return new OAuth(self::database(),self::core(),Settings::endpoint()); }
     /**
@@ -290,9 +317,23 @@ final class WordPress {
         return new \WP_REST_Response($value,$status,['Cache-Control'=>'no-store','Content-Type'=>'application/json; charset=utf-8','X-Content-Type-Options'=>'nosniff']);
     }
     private static function safe(callable $fn): \WP_REST_Response {
-        try { return $fn(); }
-        catch (Fault $e) { $r=self::response(['error'=>$e->reason],$e->status); if ($e->status===401) $r->header('WWW-Authenticate',Surface::challenge()); return $r; }
-        catch (\Throwable $e) { error_log('WP AI Admin Cloud: '.get_class($e).': '.$e->getMessage()); return self::response(['error'=>'cloud_service_unavailable'],503); }
+        $started=microtime(true);
+        try {
+            $response=$fn();
+            Diagnostics::record('info','rest','request_completed','',(int)round((microtime(true)-$started)*1000));
+            return $response;
+        } catch (Fault $e) {
+            Diagnostics::record($e->status>=500?'error':'warning','rest','request_rejected',$e->reason,(int)round((microtime(true)-$started)*1000));
+            $payload=['error'=>$e->reason,'incident'=>Diagnostics::incident()];
+            if ($e->reason==='native_update_required') $payload['minimum_version']=Core::MIN_NATIVE_VERSION;
+            $r=self::response($payload,$e->status);
+            if ($e->status===401) $r->header('WWW-Authenticate',Surface::challenge());
+            return $r;
+        } catch (\Throwable $e) {
+            Diagnostics::record('critical','rest','uncaught_exception','exception_'.(int)$e->getCode(),(int)round((microtime(true)-$started)*1000));
+            error_log('[WP AI Admin Cloud] rest_failure incident='.Diagnostics::incident().' type='.get_class($e).' location='.basename($e->getFile()).':'.$e->getLine());
+            return self::response(['error'=>'gateway_service_unavailable','incident'=>Diagnostics::incident()],503);
+        }
     }
     /** Provision a server-owned Free baseline immediately after WordPress registration. */
     public static function provisionRegisteredUser(int $userId): void {
@@ -377,7 +418,8 @@ final class WordPress {
         register_rest_route('wpai-cloud/v1','/site/usage',['methods'=>'POST','permission_callback'=>'__return_true','callback'=>fn($r)=>self::safe(function() use($r) {
             $p=self::body($r);
             if(!is_string($p['site_url']??null)||!is_string($p['status_key']??null)) throw new Fault('site_usage_credentials_required');
-            return self::response(self::core()->siteUsage($p['site_url'],$p['status_key'],time()));
+            $nativeVersion=is_string($p['native_version']??null)?trim($p['native_version']):'';
+            return self::response(self::core()->siteUsage($p['site_url'],$p['status_key'],time(),$nativeVersion));
         })]);
         // Purchased-key activation from the paired site. Authenticated by the
         // same site read key as /site/usage; no WordPress cookie or bearer

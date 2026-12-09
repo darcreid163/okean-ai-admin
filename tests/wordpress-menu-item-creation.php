@@ -16,6 +16,8 @@ function miCreate($menu,$title,$key,$url='https://example.invalid/one'){
 }
 $one=miCreate($menu,'WP AI Test Menu Item One','menu-item-create-one-123456');
 miAssert(!is_wp_error($one),'First menu item failed '.(is_wp_error($one)?$one->get_error_code():'unknown'));
+$oneSnapshot=OAI_P0::menu_item_snapshot((int)$one['target']);
+miAssert(!is_wp_error($oneSnapshot)&&$oneSnapshot['order']===1,'First menu item did not receive a stable 1-based position');
 miAssert(miCount()===$before+1&&OAI_DB::count_all()===$ops+1,'Menu item/operation not persisted');
 miErr(miCreate($menu,'WP AI Test Menu Item One','menu-item-create-one-123456'),'oai_menu_item_creation_pending');
 $otherMenu=wp_create_nav_menu('WP AI Item Other Target '.substr(wp_generate_uuid4(),0,8));
@@ -33,6 +35,8 @@ miErr(miCreate($menu,'WP AI Test Menu Item One','menu-item-create-one-123456','h
 miAssert(miCount()===$before+1&&OAI_DB::count_all()===$ops+1,'Retry or conflict created artifact');
 $two=miCreate($menu,'WP AI Test Menu Item One','menu-item-create-two-123456');
 miAssert(!is_wp_error($two),'Deliberate second menu item denied');
+$twoSnapshot=OAI_P0::menu_item_snapshot((int)$two['target']);
+miAssert(!is_wp_error($twoSnapshot)&&$twoSnapshot['order']===2,'Second menu item did not append at the next stable position; got order='.(is_array($twoSnapshot)?var_export($twoSnapshot['order']??null,true):'snapshot-error').' existing='.(is_array(wp_get_nav_menu_items($menu,array('post_status'=>'any')))?count(wp_get_nav_menu_items($menu,array('post_status'=>'any'))):'unknown'));
 miAssert(miCount()===$before+2&&OAI_DB::count_all()===$ops+2,'Second item missing');
 miErr(miCreate($menu,'WP AI Test Invalid','bad'),'oai_menu_item_request_key');
 miAssert(miCount()===$before+2,'Invalid key wrote item');

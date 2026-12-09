@@ -1,8 +1,11 @@
 <?php
 declare(strict_types=1);
+
 // HTTP regression fixture: WordPress session validation is stubbed, cookie path
 // selection is performed by the real HTTP client. Never load this in WordPress.
 namespace WPAICloudGateway {
+    function wp_generate_uuid4(): string { $b=bin2hex(random_bytes(16)); return substr($b,0,8).'-'.substr($b,8,4).'-4'.substr($b,13,3).'-8'.substr($b,17,3).'-'.substr($b,20,12); }
+    require_once dirname(__DIR__).'/src/Time.php';
     require_once dirname(__DIR__).'/src/QuotaPolicy.php';
     final class Fault extends \RuntimeException { public function __construct(public string $reason,public int $status=400){parent::__construct($reason);} }
     final class Settings {
@@ -25,7 +28,7 @@ namespace WPAICloudGateway {
             $plan=($_COOKIE['fixture_plan']??'')==='free'?'free':'pro';
             $terms=QuotaPolicy::terms($policy,['plan'=>$plan,'quota_scheme'=>(($_COOKIE['fixture_quota']??'')==='legacy'?QuotaPolicy::LEGACY:QuotaPolicy::CURRENT)]);
             return QuotaPolicy::window($terms,strtotime('2026-10-22T12:00:00Z'))+$terms+
-                ['plan'=>$plan,'used'=>7,'reserved'=>1,'remaining'=>$terms['limit']-8,'timezone'=>'UTC','policy_version'=>$policy['version'],'batch_available'=>false];
+                ['plan'=>$plan,'used'=>7,'reserved'=>1,'remaining'=>$terms['limit']-8,'timezone'=>'Europe/Moscow','policy_version'=>$policy['version'],'batch_available'=>false];
         }
         public function ledger(string $owner,int $limit=50,?array $allowedSiteIds=null): array {
             $rows=[
@@ -45,7 +48,7 @@ namespace WPAICloudGateway {
         public static function oauth(): object {return new class {
             public function authorization(array $input): array {
                 if(($_COOKIE['fixture_oauth']??'')!=='ready')throw new Fault('fixture-consent-reached');
-                return ['client_id'=>'fixture-client','client_name'=>'ChatGPT fixture','redirect_uri'=>getenv('WPAI_BROWSER_NATIVE_ORIGIN').'/oauth-client/callback?existing=one','scopes'=>['mcp:read','mcp:write'],'state'=>'state+and&value'];
+                return ['client_id'=>'fixture-client','client_name'=>'ChatGPT fixture','redirect_uri'=>(getenv('WPAI_BROWSER_NATIVE_ORIGIN')?:'https://client.example').'/oauth-client/callback?existing=one','resource'=>'https://wpaiadmin.ru/mcp','challenge'=>str_repeat('a',43),'scopes'=>['mcp:read','mcp:write'],'state'=>'state+and&value'];
             }
             public function approve(string $owner,array $auth,array $sites,int $now): string {
                 if($owner!=='7'||$sites!==['owned-site','second-site'])throw new Fault('invalid_site_consent');
@@ -94,6 +97,49 @@ namespace {
         setcookie('wordpress_logged_in_fixture','validated-session',['path'=>'/','httponly'=>true,'samesite'=>'Lax']);
         setcookie('wordpress_admin_fixture','validated-session',['path'=>'/wp-admin','httponly'=>true,'samesite'=>'Lax']);
         wp_safe_redirect(home_url('/wpai-cloud/connect'));exit;
+    }
+    if(parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH)==='/wpai-cloud/oauth/authorize' && ($_SERVER['HTTP_X_WPAI_CSP_CONTROL']??'')==='1' && ($_SERVER['REQUEST_METHOD']??'GET')==='GET') {
+        ob_start();
+        header('Content-Type: text/html; charset=utf-8');
+        header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
+        header('X-Frame-Options: DENY');
+        header('Referrer-Policy: no-referrer');
+        header('X-Content-Type-Options: nosniff');
+        header('Cache-Control: no-store');
+        $query=http_build_query([
+            'client_id'=>'fixture-client',
+            'redirect_uri'=>(getenv('WPAI_BROWSER_NATIVE_ORIGIN')?:'http://127.0.0.1:0').'/oauth-client/callback?existing=one',
+            'response_type'=>'code','scope'=>'mcp:read mcp:write','state'=>'state+and&value',
+            'code_challenge'=>str_repeat('a',43),'code_challenge_method'=>'S256',
+            'resource'=>'https://wpaiadmin.ru/mcp'
+        ],'','&',PHP_QUERY_RFC3986);
+        $action='/wpai-cloud/oauth/authorize?'.$query;
+        echo '<!doctype html><html lang="ru"><meta charset="utf-8"><title>Same-path control</title><style>body{font:16px system-ui}</style><main><h1>WP AI Admin</h1><h2>Разрешить подключение?</h2><p>Клиент: <strong>ChatGPT fixture</strong> (название указано клиентом).</p><p>Возврат: <code>fixture callback</code></p><p>Права: <code>mcp:read mcp:write</code>. Записи проходят sandbox и подтверждение в WordPress.</p><form method="post" action="'.htmlspecialchars($action,ENT_QUOTES,'UTF-8').'"><input name="wpai_nonce" value="fixture-nonce"><label><input type="checkbox" name="sites[]" value="owned-site"> https://owned.example</label><label><input type="checkbox" name="sites[]" value="second-site" checked> https://okean.market</label><button name="decision" value="allow">Разрешить выбранные сайты</button> <button name="decision" value="deny">Отказать</button></form></main></html>';ob_end_flush();exit;
+    }
+    if(parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH)==='/wpai-cloud/oauth/authorize' && ((($_SERVER['HTTP_X_WPAI_CSP_CONTROL']??'')==='1') || (($_GET['fixture_csp_control']??'')==='1')) && ($_SERVER['REQUEST_METHOD']??'GET')==='POST') {
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['method'=>'POST','origin'=>$_SERVER['HTTP_ORIGIN']??null,'path'=>'/wpai-cloud/oauth/authorize']);exit;
+    }
+    if(parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH)==='/fixture-csp-form') {
+        header('Content-Type: text/html; charset=utf-8');
+        header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
+        header('X-Frame-Options: DENY');
+        header('Referrer-Policy: no-referrer');
+        header('X-Content-Type-Options: nosniff');
+        header('Cache-Control: no-store');
+        $controlQuery=http_build_query([
+            'fixture_csp_control'=>'1',
+            'client_id'=>'fixture-client',
+            'redirect_uri'=>(getenv('WPAI_BROWSER_NATIVE_ORIGIN')?:'http://127.0.0.1:0').'/oauth-client/callback?existing=one',
+            'response_type'=>'code',
+            'scope'=>'mcp:read mcp:write',
+            'state'=>'state+and&value',
+            'code_challenge'=>str_repeat('a',43),
+            'code_challenge_method'=>'S256',
+            'resource'=>'https://wpaiadmin.ru/mcp'
+        ],'','&',PHP_QUERY_RFC3986);
+        $controlAction='/wpai-cloud/oauth/authorize?'.$controlQuery;
+        echo '<!doctype html><html lang="ru"><meta charset="utf-8"><title>Control</title><style>body{font:16px system-ui}</style><form method="post" action="'.htmlspecialchars($controlAction,ENT_QUOTES,'UTF-8').'"><input name="wpai_nonce" value="fixture-nonce"><label><input type="checkbox" name="sites[]" value="owned-site"> https://owned.example</label><label><input type="checkbox" name="sites[]" value="second-site" checked> https://okean.market</label><button name="decision" value="allow">Разрешить выбранные сайты</button> <button name="decision" value="deny">Отказать</button></form></html>';exit;
     }
     if(parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH)==='/fixture-cookies'){header('Content-Type: application/json');echo json_encode($_COOKIE);exit;}
     if(parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH)==='/fixture-site-consent'){echo 'same-origin-consent-reached';exit;}

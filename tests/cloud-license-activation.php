@@ -90,9 +90,9 @@ $GLOBALS['wpai_test_options']['oai_pair_credential_'.$hash]=array(
 $claims=array(
     'site_url'=>$site,'site_id'=>$siteId,'account_id'=>'42','plan'=>'pro','plan_label'=>'Pro',
     'limit'=>null,'used'=>0,'reserved'=>0,'remaining'=>null,
-    'period'=>'2026-12-01','period_kind'=>'calendar_day_utc','quota_scheme'=>'tariffs_v3',
-    'quota_status'=>'requires_owner_approval','period_start_utc'=>'2026-12-01T00:00:00Z','period_end_utc'=>'2026-12-02T00:00:00Z',
-    'policy_version'=>'tariffs-v3-test','timezone'=>'UTC',
+    'period'=>'2026-12-01','period_kind'=>'calendar_day_utc','quota_period_kind'=>'calendar_day_moscow','quota_scheme'=>'tariffs_v3',
+    'quota_status'=>'requires_owner_approval','period_start_utc'=>'2026-11-30T21:00:00Z','period_end_utc'=>'2026-12-01T21:00:00Z',
+    'policy_version'=>'tariffs-v3-test','timezone'=>'UTC','quota_timezone'=>'Europe/Moscow',
     'license_id'=>$licenseId,'license_key_prefix'=>'wpai_lic_abcdefg','license_status'=>'active',
     'license_activation_limit'=>1,'license_activations'=>1,'license_issued_at'=>$now-100,'license_expires_at'=>null,
 );

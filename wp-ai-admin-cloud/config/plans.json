@@ -1,6 +1,6 @@
 {
-  "version": "tariffs-v5-20261123",
-  "period": "per_plan_utc",
+  "version": "tariffs-v5-20261207-moscow",
+  "period": "per_plan_moscow",
   "status": "owner_approved_quotas_and_prices_payment_adapter_in_development",
   "plans": {
     "free": 50,
@@ -17,22 +17,22 @@
     "businesspro": "PRO++"
   },
   "periods": {
-    "free": "calendar_day_utc",
-    "daily": "calendar_day_utc",
-    "pro": "calendar_day_utc",
-    "business": "calendar_day_utc",
-    "businesspro": "calendar_day_utc"
+    "free": "calendar_day_moscow",
+    "daily": "calendar_day_moscow",
+    "pro": "calendar_day_moscow",
+    "business": "calendar_day_moscow",
+    "businesspro": "calendar_day_moscow"
   },
   "billing": "successful_single_tool_call",
   "batch": "successful_object_v1",
   "automatic_money_debits": false,
   "manual_refills": "owner_only_daily_quota_reset",
-  "timezone": "UTC",
+  "timezone": "Europe/Moscow",
   "default_scheme": "tariffs_v3",
   "prices_approved": true,
   "schemes": {
     "tariffs_v3": {
-      "period": "calendar_day_utc",
+      "period": "calendar_day_moscow",
       "status": "owner_approved_daily_quotas_and_prices_payment_adapter_in_development",
       "version_key_suffix": "V5",
       "all_tools": true,
@@ -53,11 +53,11 @@
         "businesspro": "approved"
       },
       "periods": {
-        "free": "calendar_day_utc",
-        "daily": "calendar_day_utc",
-        "pro": "calendar_day_utc",
-        "business": "calendar_day_utc",
-        "businesspro": "calendar_day_utc"
+        "free": "calendar_day_moscow",
+        "daily": "calendar_day_moscow",
+        "pro": "calendar_day_moscow",
+        "business": "calendar_day_moscow",
+        "businesspro": "calendar_day_moscow"
       },
       "names": {
         "free": "Free",
@@ -85,7 +85,7 @@
     "currency": "RUB",
     "gateway": "robokassa",
     "auto_renew": false,
-    "billing_term": "calendar_month_utc_or_calendar_year_utc",
+    "billing_term": "calendar_month_moscow_or_calendar_year_moscow",
     "renewal": "extend_from_max(now,current_paid_expiry)",
     "products": [
       {

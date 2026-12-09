@@ -66,7 +66,8 @@ class OAI_Admin {
   *  exact button path; a missing "$" here is invisible to php -l and green CI. */
  public static function cloud_usage_refresh_notice($fresh_usage){
   $confirmed=in_array($fresh_usage['state'],array('verified','stale'),true);
-  $message=$confirmed?($fresh_usage['state']==='verified'?'Серверные данные квоты обновлены и подтверждены подписью.':'Серверные данные получены, но подтверждение уже устарело.'):('Нет подтверждённых серверных данных о квоте ('.$fresh_usage['reason'].').');
+  $reason=(string)($fresh_usage['reason']??'unknown');
+  $message=$reason==='native_update_required'?'Требуется обновить WP AI Admin до версии 2.1.20 или новее. Сервер временно блокирует выдачу квоты старым версиям, чтобы исключить неверный расчёт московских суток.':($confirmed?($fresh_usage['state']==='verified'?'Серверные данные квоты обновлены и подтверждены подписью.':'Серверные данные получены, но подтверждение уже устарело.'):('Нет подтверждённых серверных данных о квоте ('.$reason.').'));
   return '<div class="notice '.($confirmed?'notice-success':'notice-error').'"><p>'.esc_html($message).'</p></div>';
  }
  private static function sandbox_admin_action($id,$action){
@@ -159,11 +160,11 @@ class OAI_Admin {
    $before=json_decode((string)$r['before_data'],true);$after=json_decode((string)$r['after_data'],true);
    $pretty=function($v){return is_string($v)?$v:wp_json_encode($v,JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);};
    echo '<tr>';
-   echo '<td class="oai-op-main"><strong>#'.(int)$r['id'].'</strong><br><small class="oai-muted">'.esc_html((string)$r['created_at']).' UTC</small><br><span class="oai-op-type">'.esc_html(self::operation_type_label((string)$r['type'])).'</span><br><small><code>'.esc_html((string)$r['operation_id']).'</code></small></td>';
+   echo '<td class="oai-op-main"><strong>#'.(int)$r['id'].'</strong><br><small class="oai-muted">'.esc_html(OAI_Cloud_Usage::format_moscow((string)$r['created_at'])).' МСК</small><br><span class="oai-op-type">'.esc_html(self::operation_type_label((string)$r['type'])).'</span><br><small><code>'.esc_html((string)$r['operation_id']).'</code></small></td>';
    echo '<td>'.esc_html((string)$r['target']).'</td>';
    echo '<td><span class="oai-status '.self::operation_status_class((string)$r['status']).'">'.esc_html(self::operation_status_label((string)$r['status'])).'</span></td>';
    echo '<td><span class="oai-risk '.self::operation_risk_class((string)$r['risk']).'">'.esc_html(self::operation_risk_label((string)$r['risk'])).'</span></td>';
-   echo '<td><div class="oai-actions"><details><summary>Просмотр изменений</summary><div class="oai-detail"><strong>Операция #'.(int)$r['id'].': '.esc_html(self::operation_type_label((string)$r['type'])).' → '.esc_html((string)$r['target']).'</strong><small>Создана: '.esc_html((string)$r['created_at']).' UTC · Автор: '.esc_html($who).' · Статус: '.esc_html(self::operation_status_label((string)$r['status'])).'</small><strong>Было</strong><pre>'.esc_html($pretty($before)).'</pre><strong>Станет после применения</strong><pre>'.esc_html($pretty($after)).'</pre><small>До применения показан план. Просмотр ничего не меняет на сайте.</small>';
+   echo '<td><div class="oai-actions"><details><summary>Просмотр изменений</summary><div class="oai-detail"><strong>Операция #'.(int)$r['id'].': '.esc_html(self::operation_type_label((string)$r['type'])).' → '.esc_html((string)$r['target']).'</strong><small>Создана: '.esc_html(OAI_Cloud_Usage::format_moscow((string)$r['created_at'])).' МСК · Автор: '.esc_html($who).' · Статус: '.esc_html(self::operation_status_label((string)$r['status'])).'</small><strong>Было</strong><pre>'.esc_html($pretty($before)).'</pre><strong>Станет после применения</strong><pre>'.esc_html($pretty($after)).'</pre><small>До применения показан план. Просмотр ничего не меняет на сайте.</small>';
    if(in_array($r['type'],array('post_title','post_excerpt','post_content','elementor_widget_html','elementor_widget_settings','elementor_page_create'),true)&&in_array($r['status'],array('pending','approved'),true)){
     $exp=time()+3600;$pt=OAI_REST::preview_token((int)$r['id'],$exp);$route=$r['type']==='elementor_page_create'?'preview-page/':'preview/';$pl=add_query_arg(array('expires'=>$exp,'preview_token'=>$pt),rest_url('okean-ai/v1/'.$route.(int)$r['id']));
     echo '<a class="button oai-preview-page-button" target="_blank" rel="noopener noreferrer" href="'.esc_url($pl).'">Открыть страницу с изменением ↗</a>';
@@ -332,7 +333,7 @@ class OAI_Admin {
     <?php if($server_ready&&!$quota_pending):?>
      <div class="oai-kpi"><?php echo (int)$projection['remaining'];?><small> / <?php echo (int)$projection['limit'];?></small></div>
      <div class="oai-progress"><span style="width:<?php echo esc_attr($used_pct);?>%"></span></div>
-     <p class="oai-kpi-note">Осталось вызовов в текущем периоде. Использовано <?php echo (int)$projection['used'];?>, зарезервировано <?php echo (int)$projection['reserved'];?>. Период: <?php echo esc_html((string)$projection['period_start_utc']);?> — <?php echo esc_html((string)$projection['period_end_utc']);?> UTC.</p>
+     <p class="oai-kpi-note">Осталось вызовов в текущем периоде. Использовано <?php echo (int)$projection['used'];?>, зарезервировано <?php echo (int)$projection['reserved'];?>. Период: <?php echo esc_html(OAI_Cloud_Usage::format_moscow((string)$projection['period_start_utc']));?> — <?php echo esc_html(OAI_Cloud_Usage::format_moscow((string)$projection['period_end_utc']));?> МСК.</p>
     <?php elseif($quota_pending):?>
      <div class="oai-kpi">—</div>
      <p class="oai-kpi-note">Квота тарифа <?php echo esc_html($plan_label);?> ожидает утверждения владельцем. Использовано <?php echo (int)$projection['used'];?>. Платные вызовы приостановлены; чтение, проверки, квитанции и откат доступны.</p>
@@ -358,7 +359,7 @@ class OAI_Admin {
       <?php else:?>
        <div class="oai-quota-line"><strong><?php echo (int)$projection['remaining'];?></strong><span class="oai-muted">из <?php echo (int)$projection['limit'];?> вызовов осталось</span></div>
        <div class="oai-progress"><span style="width:<?php echo esc_attr($used_pct);?>%"></span></div>
-       <p class="oai-kpi-note">Использовано <?php echo (int)$projection['used'];?>, зарезервировано <?php echo (int)$projection['reserved'];?>. Период: <?php echo esc_html((string)$projection['period_start_utc']);?> — <?php echo esc_html((string)$projection['period_end_utc']);?> UTC.</p>
+       <p class="oai-kpi-note">Использовано <?php echo (int)$projection['used'];?>, зарезервировано <?php echo (int)$projection['reserved'];?>. Период: <?php echo esc_html(OAI_Cloud_Usage::format_moscow((string)$projection['period_start_utc']));?> — <?php echo esc_html(OAI_Cloud_Usage::format_moscow((string)$projection['period_end_utc']));?> МСК.</p>
       <?php endif;?>
       <p class="oai-kpi-note">Схема: <code><?php echo esc_html((string)$projection['quota_scheme']);?></code> · версия политики: <code><?php echo esc_html((string)$projection['policy_version']);?></code></p>
      </div>
@@ -369,8 +370,8 @@ class OAI_Admin {
         <dt>Ключ</dt><dd><code><?php echo esc_html($license_prefix);?>…</code></dd>
         <dt>Статус</dt><dd><?php echo esc_html(self::license_status_label($license_status));?></dd>
         <dt>Активации</dt><dd><?php echo (int)$license_activations;?> из <?php echo (int)$license_limit;?></dd>
-        <dt>Выдана</dt><dd><?php echo $license_issued?esc_html(gmdate('d.m.Y H:i',$license_issued).' UTC'):'—';?></dd>
-        <dt>Действует до</dt><dd><?php echo $license_expires?esc_html(gmdate('d.m.Y H:i',$license_expires).' UTC'):'бессрочно';?></dd>
+        <dt>Выдана</dt><dd><?php echo $license_issued?esc_html(OAI_Cloud_Usage::format_moscow($license_issued).' МСК'):'—';?></dd>
+        <dt>Действует до</dt><dd><?php echo $license_expires?esc_html(OAI_Cloud_Usage::format_moscow($license_expires).' МСК'):'бессрочно';?></dd>
        </dl>
        <p class="oai-kpi-note">Полный ключ показывается один раз при выдаче и не хранится на сервере; здесь отображается только безопасный префикс.</p>
       <?php else:?>
@@ -382,7 +383,11 @@ class OAI_Admin {
     <?php if(!empty($cloud_usage['hash'])):?><form method="post"><?php wp_nonce_field('oai_cloud_usage_refresh');?><input type="hidden" name="oai_cloud_usage_refresh" value="1"><button class="button" type="submit">Обновить данные с сервера</button></form><?php endif;?>
    <?php else:?>
     <?php if($connected):?>
-     <p>Сайт подключён к Cloud, но подтверждённые серверные данные тарифа и квоты сейчас недоступны. Локальный счётчик не подменяет серверный баланс.</p>
+     <?php if(($cloud_usage['reason']??'')==='native_update_required'):?>
+      <p class="oai-note oai-note-warn">Требуется обновить WP AI Admin до версии 2.1.20 или новее. Сервер блокирует старую версию, чтобы квоты всегда рассчитывались по московскому календарю. После обновления нажмите «Обновить данные с сервера».</p>
+     <?php else:?>
+      <p>Сайт подключён к Cloud, но подтверждённые серверные данные тарифа и квоты сейчас недоступны. Локальный счётчик не подменяет серверный баланс.</p>
+     <?php endif;?>
     <?php else:?>
      <p>Тариф и лицензия появятся после подключения сайта.</p>
       <p class="oai-kpi-note">Локальные тарифы отключены. Тариф, квота и остаток появятся после подключения и проверки данных сервера.</p>

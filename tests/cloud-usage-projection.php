@@ -34,7 +34,12 @@ function usageContext(string $public,string $keyId,string $site,string $account)
     return ['public_key'=>$public,'key_id'=>$keyId,'site_url'=>$site,'account_id'=>$account];
 }
 
+$nativeUsageSource=(string)file_get_contents(dirname(__DIR__).'/includes/class-oai-cloud-usage.php');
+usageAssert(str_contains($nativeUsageSource,"'native_version'=>defined('OAI_VERSION')?(string)OAI_VERSION:'0.0.0'"),'Native usage request does not send its version');
+usageAssert(str_contains($nativeUsageSource,"'native_update_required'"),'Native usage client does not recognize the upgrade-required response');
 $now=strtotime('2026-11-06T12:00:00Z');
+usageAssert(OAI_Cloud_Usage::format_moscow('2026-11-06T00:00:00Z')==='06.11.2026 03:00','Native ISO timestamp was not converted to Moscow time');
+usageAssert(OAI_Cloud_Usage::format_moscow('2026-11-06 00:00:00')==='06.11.2026 03:00','Native SQL timestamp was not treated as UTC before Moscow conversion');
 $keys=sodium_crypto_sign_keypair();
 $secret=sodium_crypto_sign_secretkey($keys);
 $public=usageEncode(sodium_crypto_sign_publickey($keys));
@@ -45,8 +50,9 @@ $claims=[
     'site_url'=>$site,'site_id'=>$siteId,'account_id'=>'42','plan'=>'pro',
     'limit'=>2000,'used'=>7,'reserved'=>3,'remaining'=>1990,
     'period'=>'2026-11-06','period_kind'=>'calendar_day_utc','quota_scheme'=>'tariffs_v2',
-    'period_start_utc'=>'2026-11-06T00:00:00Z','period_end_utc'=>'2026-11-07T00:00:00Z',
+    'period_start_utc'=>'2026-11-05T21:00:00Z','period_end_utc'=>'2026-11-06T21:00:00Z',
     'policy_version'=>'tariffs-v3-1','timezone'=>'UTC',
+    'quota_period_kind'=>'calendar_day_moscow','quota_timezone'=>'Europe/Moscow',
 ];
 $context=usageContext($public,$keyId,$site,'42');
 $response=usageSigned($claims,$secret,$now,$site,$siteId);
@@ -54,6 +60,16 @@ $response=usageSigned($claims,$secret,$now,$site,$siteId);
 $valid=OAI_Cloud_Usage::verify($response,$context,$now);
 usageAssert($valid['valid']===true&&$valid['reason']==='','Fresh signed projection rejected: '.$valid['reason']);
 usageAssert($valid['claims']['remaining']===1990,'Projection claims not returned intact');
+
+// Old UTC-only projections and forged/mismatched Moscow boundaries must fail closed.
+$utcOnly=$claims;unset($utcOnly['quota_period_kind'],$utcOnly['quota_timezone']);
+usageAssert(OAI_Cloud_Usage::verify(usageSigned($utcOnly,$secret,$now,$site,$siteId),$context,$now)['reason']==='timezone_period_mismatch','UTC-only projection accepted');
+$wrongZone=$claims;$wrongZone['quota_timezone']='UTC';
+usageAssert(OAI_Cloud_Usage::verify(usageSigned($wrongZone,$secret,$now,$site,$siteId),$context,$now)['reason']==='timezone_period_mismatch','Non-Moscow quota timezone accepted');
+$wrongPeriod=$claims;$wrongPeriod['quota_period_kind']='calendar_day_utc';
+usageAssert(OAI_Cloud_Usage::verify(usageSigned($wrongPeriod,$secret,$now,$site,$siteId),$context,$now)['reason']==='timezone_period_mismatch','UTC quota period accepted');
+$wrongBoundary=$claims;$wrongBoundary['period_start_utc']='2026-11-06T00:00:00Z';
+usageAssert(OAI_Cloud_Usage::verify(usageSigned($wrongBoundary,$secret,$now,$site,$siteId),$context,$now)['reason']==='quota_boundary','Mismatched UTC midnight boundary accepted');
 
 // Byte-level tampering of the signed payload.
 $tampered=$response;$tampered['envelope']['payload']=usageEncode(str_replace('1990','9999',usageDecode($response['envelope']['payload'])));
@@ -93,14 +109,15 @@ usageAssert(OAI_Cloud_Usage::verify(usageSigned($badScheme,$secret,$now,$site,$s
 $badLimit=$claims;$badLimit['limit']=0;$badLimit['remaining']=0;
 usageAssert(OAI_Cloud_Usage::verify(usageSigned($badLimit,$secret,$now,$site,$siteId),$context,$now)['reason']==='claims','Zero-limit projection accepted');
 
-// Legacy monthly projections remain readable. For current tariffs_v3, Native
-// validates the signed UTC period and balance shape but does not duplicate the
-// server's plan-to-limit or plan-label catalogue.
+// Retired monthly account slugs remain on their historical monthly quota,
+// but the calendar and boundaries must be Moscow-local, never UTC-local.
 $legacy=$claims;
 $legacy['plan']='free';$legacy['limit']=100;$legacy['used']=0;$legacy['reserved']=0;$legacy['remaining']=100;
-$legacy['period']='2026-11';$legacy['period_kind']='calendar_month_utc';$legacy['quota_scheme']='legacy_monthly_v1';$legacy['quota_status']='approved';
-$legacy['period_start_utc']='2026-11-01T00:00:00Z';$legacy['period_end_utc']='2026-12-01T00:00:00Z';
-usageAssert(OAI_Cloud_Usage::verify(usageSigned($legacy,$secret,$now,$site,$siteId),$context,$now)['valid']===true,'Legacy monthly projection rejected');
+$legacy['period']='2026-11';$legacy['period_kind']='calendar_month_utc';$legacy['quota_period_kind']='calendar_month_moscow';$legacy['quota_scheme']='legacy_monthly_v1';$legacy['quota_status']='approved';$legacy['timezone']='UTC';$legacy['quota_timezone']='Europe/Moscow';
+$legacy['period_start_utc']='2026-10-31T21:00:00Z';$legacy['period_end_utc']='2026-11-30T21:00:00Z';
+usageAssert(OAI_Cloud_Usage::verify(usageSigned($legacy,$secret,$now,$site,$siteId),$context,$now)['valid']===true,'Legacy Moscow monthly projection rejected');
+$legacyWrongBoundary=$legacy;$legacyWrongBoundary['period_start_utc']='2026-11-01T00:00:00Z';
+usageAssert(OAI_Cloud_Usage::verify(usageSigned($legacyWrongBoundary,$secret,$now,$site,$siteId),$context,$now)['reason']==='quota_boundary','Legacy monthly UTC-midnight boundary accepted');
 $pending=$legacy;$pending['limit']=null;$pending['remaining']=null;$pending['quota_status']='requires_owner_approval';
 $pendingResult=OAI_Cloud_Usage::verify(usageSigned($pending,$secret,$now,$site,$siteId),$context,$now);
 usageAssert($pendingResult['valid']===true,'Unapproved legacy quota was rejected instead of shown as pending');
@@ -113,17 +130,20 @@ usageAssert(OAI_Cloud_Usage::verify(usageSigned($unknownStatus,$secret,$now,$sit
 $currentV3=$claims;
 $currentV3['plan']='businesspro';$currentV3['plan_label']='PRO++';$currentV3['limit']=10000;
 $currentV3['used']=125;$currentV3['reserved']=5;$currentV3['remaining']=9870;
-$currentV3['period']='2026-11-06';$currentV3['period_kind']='calendar_day_utc';$currentV3['quota_scheme']='tariffs_v3';$currentV3['quota_status']='approved';
-$currentV3['period_start_utc']='2026-11-06T00:00:00Z';$currentV3['period_end_utc']='2026-11-07T00:00:00Z';
+$currentV3['period']='2026-11-06';$currentV3['period_kind']='calendar_day_utc';$currentV3['quota_period_kind']='calendar_day_moscow';$currentV3['quota_scheme']='tariffs_v3';$currentV3['quota_status']='approved';$currentV3['timezone']='UTC';$currentV3['quota_timezone']='Europe/Moscow';
+$currentV3['period_start_utc']='2026-11-05T21:00:00Z';$currentV3['period_end_utc']='2026-11-06T21:00:00Z';
 $currentResult=OAI_Cloud_Usage::verify(usageSigned($currentV3,$secret,$now,$site,$siteId),$context,$now);
 usageAssert($currentResult['valid']===true,'Current PRO++ tariffs_v3 projection rejected: '.$currentResult['reason']);
+usageAssert($currentResult['claims']['period_kind']==='calendar_day_moscow'&&$currentResult['claims']['timezone']==='Europe/Moscow','Native did not normalize the signed compatibility fields to Moscow time');
 $projectionMethod=new ReflectionMethod(OAI_Cloud_Usage::class,'public_projection');
 $projectionMethod->setAccessible(true);
-usageAssert($projectionMethod->invoke(null,$currentResult['claims'])['plan_label']==='PRO++','Current PRO++ label not canonicalized');
+$currentProjection=$projectionMethod->invoke(null,$currentResult['claims']);
+usageAssert($currentProjection['plan_label']==='PRO++','Current PRO++ label not canonicalized');
+usageAssert($currentProjection['quota_timezone']==='Europe/Moscow'&&$currentProjection['quota_period_kind']==='calendar_day_moscow','Public projection omitted the Moscow quota calendar');
 $wrongV3Limit=$currentV3;$wrongV3Limit['limit']=50;$wrongV3Limit['remaining']=0;
 usageAssert(OAI_Cloud_Usage::verify(usageSigned($wrongV3Limit,$secret,$now,$site,$siteId),$context,$now)['valid']===true,'Native duplicated the Cloud plan-to-limit catalogue');
-$wrongV3Period=$currentV3;$wrongV3Period['period_kind']='calendar_month_utc';$wrongV3Period['period']='2026-11';
-usageAssert(OAI_Cloud_Usage::verify(usageSigned($wrongV3Period,$secret,$now,$site,$siteId),$context,$now)['reason']==='tariff_period','Monthly tariffs_v3 projection accepted');
+$wrongV3Period=$currentV3;$wrongV3Period['period_kind']='calendar_month_utc';$wrongV3Period['quota_period_kind']='calendar_month_moscow';$wrongV3Period['period']='2026-11';
+usageAssert(OAI_Cloud_Usage::verify(usageSigned($wrongV3Period,$secret,$now,$site,$siteId),$context,$now)['reason']==='timezone_period_mismatch','UTC/monthly tariffs_v3 projection accepted');
 $wrongV3Label=$currentV3;$wrongV3Label['plan_label']='Free';
 usageAssert(OAI_Cloud_Usage::verify(usageSigned($wrongV3Label,$secret,$now,$site,$siteId),$context,$now)['valid']===true,'Native rejected a signed server-defined plan label');
 $pendingV3=$currentV3;$pendingV3['limit']=null;$pendingV3['remaining']=null;$pendingV3['quota_status']='requires_owner_approval';
@@ -241,12 +261,14 @@ $handler_states=array(
     'verified'=>array('state'=>'verified','available'=>true,'reason'=>'','projection'=>array('remaining'=>1990)),
     'stale'=>array('state'=>'stale','available'=>true,'reason'=>'stale','projection'=>array('remaining'=>1990)),
     'unknown'=>array('state'=>'unknown','available'=>false,'reason'=>'signature','projection'=>null),
+    'upgrade'=>array('state'=>'unknown','available'=>false,'reason'=>'native_update_required','projection'=>null),
     'unpaired'=>array('state'=>'unpaired','available'=>false,'reason'=>'not_paired','projection'=>null),
 );
 foreach($handler_states as $handler_state=>$handler_fresh){
     $handler_notice=OAI_Admin::cloud_usage_refresh_notice($handler_fresh);
     $handler_class=in_array($handler_state,array('verified','stale'),true)?'notice-success':'notice-error';
     usageAssert(strpos($handler_notice,'notice '.$handler_class)!==false,'Quota button handler rendered the wrong notice class for '.$handler_state);
+    if($handler_state==='upgrade')usageAssert(strpos($handler_notice,'2.1.20')!==false,'Upgrade-required notice did not tell the administrator the minimum Native version');
     usageAssert($handler_class==='notice-error'||strpos($handler_notice,'notice-error')===false,'Quota button handler mixed success and error classes for '.$handler_state);
 }
 // Drive the real status() output (not a hand-built array) through the same handler.

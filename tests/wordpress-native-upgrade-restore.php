@@ -66,7 +66,7 @@ if ($phase==='seed') {
         nativeRestoreAssert(OAI_VERSION==='2.1.14' && (int)get_option('oai_db_version')===23,'Historical code/schema restore failed');
         nativeRestoreAssert($wpdb->get_col('SHOW TABLES')===$expected['database_tables'],'Full database table restore failed');
     } else {
-        nativeRestoreAssert(OAI_VERSION==='2.1.19' && (int)get_option('oai_db_version')===25,'Candidate migration did not run');
+        nativeRestoreAssert(OAI_VERSION==='2.1.20' && (int)get_option('oai_db_version')===25,'Candidate migration did not run');
         $registry_table=OAI_MCP_OAuth::registry_table();
         nativeRestoreAssert($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s',$wpdb->esc_like($registry_table)))===$registry_table,'OAuth registry mutex table missing after upgrade');
         nativeRestoreAssert($wpdb->get_var($wpdb->prepare('SELECT registry_key FROM '.$registry_table.' WHERE registry_key=%s',OAI_MCP_OAuth::CLIENT_REGISTRY_LOCK))===OAI_MCP_OAuth::CLIENT_REGISTRY_LOCK,'OAuth registry mutex row missing after upgrade');

@@ -388,6 +388,109 @@ final class Core {
      * binding first, then performs exactly one upstream tools/list request.
      * It never invokes a site tool, changes storage, or consumes user quota.
      */
+    public function diagnoseAccount(string $owner,int $now,?string $siteId=null): array {
+        Security::identifier($owner,64);
+        $account=$this->store->row('SELECT * FROM '.$this->store->table('accounts').' WHERE owner=?',[$owner]);
+        $user=function_exists('get_user_by')?get_user_by('id',(int)$owner):false;
+        $canRead=$user && function_exists('user_can')?user_can($user,'read'):null;
+        $revoked=function_exists('get_user_meta')?get_user_meta((int)$owner,'wpai_gateway_access_revoked',true)==='1':null;
+        $requiredExtensions=[];
+        foreach(['sodium','curl','pdo_mysql'] as $extension)$requiredExtensions[$extension]=extension_loaded($extension);
+        $tables=[];
+        foreach(['accounts','sites','balances','licenses','commerce_payments'] as $table)$tables[$table]=$this->store->hasTable($table);
+        $report=[
+            'owner'=>$owner,
+            'generated_at_moscow'=>Time::format($now),
+            'read_only'=>true,
+            'runtime'=>['gateway_enabled'=>Settings::enabled(),'php_version'=>PHP_VERSION,'extensions'=>$requiredExtensions,'tables'=>$tables,'policy_version'=>(string)($this->policy['version']??'unknown'),'quota_scheme'=>QuotaPolicy::scheme($this->policy)],
+            'permissions'=>['wordpress_user_exists'=>(bool)$user,'roles'=>$user&&is_array($user->roles)?array_values($user->roles):[],'can_read'=>$canRead,'service_access_revoked'=>$revoked],
+            'checks'=>[],
+            'account'=>null,
+            'license'=>null,
+            'quota'=>null,
+            'site'=>null,
+            'payments'=>['available'=>$tables['commerce_payments'],'records'=>null],
+        ];
+        $runtimePassed=!in_array(false,$requiredExtensions,true) && !in_array(false,array_diff_key($tables,['commerce_payments'=>true]),true);
+        $report['checks']['server_runtime']=['passed'=>$runtimePassed,'code'=>$runtimePassed?'ok':'server_dependency_missing'];
+        $report['checks']['wordpress_permissions']=['passed'=>$user!==false && $canRead===true && $revoked===false,'code'=>$user===false?'wordpress_user_missing':($canRead!==true?'wordpress_read_capability_missing':($revoked?'service_access_revoked':'ok'))];
+        if(!$account) {
+            $report['checks']['account_exists']=['passed'=>false,'code'=>'account_missing'];
+            $report['passed']=false;
+            return $report;
+        }
+        $report['account']=[
+            'exists'=>true,'disabled'=>(int)($account['disabled']??0)===1,
+            'plan'=>(string)($account['plan']??''),'quota_scheme'=>(string)($account['quota_scheme']??''),
+            'license_linked'=>!empty($account['license_id']),
+            'sequence'=>(int)($account['sequence']??0),
+        ];
+        $report['checks']['account_exists']=['passed'=>true,'code'=>'ok'];
+        $report['checks']['account_enabled']=['passed'=>(int)($account['disabled']??0)===0,'code'=>(int)($account['disabled']??0)===0?'ok':'account_disabled'];
+        $license=null;
+        if(!empty($account['license_id']) && $this->store->hasTable('licenses')) {
+            $license=$this->store->row('SELECT id,owner,plan,quota_scheme,status,starts_at,expires_at,activation_limit,activation_count,issued_at FROM '.$this->store->table('licenses').' WHERE id=? AND owner=?',[(string)$account['license_id'],$owner]);
+        }
+        if($license) {
+            $active=(string)$license['status']===Licenses::ACTIVE && (int)$license['starts_at']<=$now && ($license['expires_at']===null || (int)$license['expires_at']>$now);
+            $matches=(string)$license['plan']===(string)$account['plan'] && (string)$license['quota_scheme']===(string)$account['quota_scheme'];
+            $report['license']=[
+                'found'=>true,'id'=>(string)$license['id'],'status'=>(string)$license['status'],
+                'plan'=>(string)$license['plan'],'quota_scheme'=>(string)$license['quota_scheme'],
+                'starts_at_moscow'=>Time::format((int)$license['starts_at']),
+                'expires_at_moscow'=>$license['expires_at']===null?null:Time::format((int)$license['expires_at']),
+                'activation_limit'=>(int)$license['activation_limit'],'activation_count'=>(int)$license['activation_count'],
+                'active_by_dates'=>$active,'matches_account'=>$matches,
+            ];
+            $report['checks']['license_exists']=['passed'=>true,'code'=>'ok'];
+            $report['checks']['license_active']=['passed'=>$active,'code'=>$active?'ok':'license_not_active'];
+            $report['checks']['license_matches_account']=['passed'=>$matches,'code'=>$matches?'ok':'license_account_mismatch'];
+        } elseif(!empty($account['license_id'])) {
+            $report['license']=['found'=>false,'linked_id_present'=>true];
+            $report['checks']['license_exists']=['passed'=>false,'code'=>'linked_license_missing'];
+        } else {
+            $report['license']=['found'=>false,'linked_id_present'=>false];
+            $report['checks']['license_exists']=['passed'=>(string)$account['plan']==='free','code'=>(string)$account['plan']==='free'?'free_without_explicit_link':'paid_plan_without_license'];
+        }
+        try {
+            $terms=QuotaPolicy::terms($this->policy,$account);
+            $usage=$this->usage($owner,$now,$account);
+            $report['quota']=[
+                'plan'=>(string)$usage['plan'],'limit'=>$usage['limit'],'used'=>(int)$usage['used'],
+                'reserved'=>(int)$usage['reserved'],'remaining'=>$usage['remaining'],
+                'period'=>(string)$usage['period'],'period_kind'=>(string)$usage['period_kind'],
+                'timezone'=>(string)$usage['timezone'],'quota_status'=>(string)($usage['quota_status']??QuotaPolicy::QUOTA_APPROVED),
+                'policy_version'=>(string)$usage['policy_version'],
+            ];
+            $approved=($terms['quota_status']??QuotaPolicy::QUOTA_APPROVED)===QuotaPolicy::QUOTA_APPROVED;
+            $report['checks']['quota_policy']=['passed'=>$approved,'code'=>$approved?'ok':'quota_requires_owner_approval'];
+            $report['checks']['quota_balance']=['passed'=>$usage['remaining']===null || (int)$usage['remaining']>=0,'code'=>'ok'];
+        } catch(Fault $e) {
+            $report['checks']['quota_policy']=['passed'=>false,'code'=>$e->reason];
+        }
+        if($this->store->hasTable('commerce_payments')) {
+            $paymentCount=$this->store->row('SELECT COUNT(*) AS n FROM '.$this->store->table('commerce_payments').' WHERE owner=?',[$owner]);
+            $report['payments']=['available'=>true,'records'=>(int)($paymentCount['n']??0)];
+        }
+        if($siteId!==null && $siteId!=='') {
+            $site=$this->store->row('SELECT id,home,status,created_at,plugin_site_id,installation_id FROM '.$this->store->table('sites').' WHERE id=? AND owner=?',[$siteId,$owner]);
+            if($site) {
+                $report['site']=['found'=>true,'id'=>(string)$site['id'],'home'=>(string)$site['home'],'status'=>(string)$site['status'],'created_at'=>(string)$site['created_at'],'plugin_site_id_present'=>(string)$site['plugin_site_id']!=='','installation_id_present'=>(string)$site['installation_id']!=='' ];
+                $report['checks']['site_registration']=['passed'=>true,'code'=>'ok'];
+                $report['checks']['site_active']=['passed'=>(string)$site['status']==='active','code'=>(string)$site['status']==='active'?'ok':'site_not_active'];
+            } else {
+                $report['site']=['found'=>false];
+                $report['checks']['site_registration']=['passed'=>false,'code'=>'site_not_owned_or_missing'];
+            }
+        }
+        $report['passed']=!in_array(false,array_column($report['checks'],'passed'),true);
+        return $report;
+    }
+
+    /**
+     * Read-only operator diagnostic. It never returns the decrypted site token,
+     * status key, ciphertext, URL or any credential material.
+     */
     public function diagnoseSiteConnection(string $owner,string $siteId): array {
         $credential=$this->diagnoseSiteCredential($owner,$siteId);
         $report=[
@@ -469,7 +572,7 @@ final class Core {
         $a=$account??$this->account($owner,false,$now); $terms=QuotaPolicy::terms($this->policy,$a); $window=QuotaPolicy::window($terms,$now); $period=$window['period'];
         $b=$this->store->row('SELECT used,reserved FROM '.$this->store->table('balances').' WHERE owner=? AND period=?',[$owner,$period]) ?? ['used'=>0,'reserved'=>0];
         $limit=$terms['limit'];
-        $out=$window+$terms+['plan'=>$a['plan'],'timezone'=>'UTC','limit'=>$limit,'used'=>(int)$b['used'],'reserved'=>(int)$b['reserved'],'remaining'=>$limit===null?null:max(0,$limit-(int)$b['used']-(int)$b['reserved']),'policy_version'=>$this->policy['version'],'batch_available'=>$this->batchAvailable()];
+        $out=$window+$terms+['plan'=>$a['plan'],'timezone'=>Time::ZONE,'limit'=>$limit,'used'=>(int)$b['used'],'reserved'=>(int)$b['reserved'],'remaining'=>$limit===null?null:max(0,$limit-(int)$b['used']-(int)$b['reserved']),'policy_version'=>$this->policy['version'],'batch_available'=>$this->batchAvailable()];
         // Keep the pre-v3 response byte-identical for approved quotas. The
         // fail-closed marker is additive and only matters when a quota is not
         // approved; absence continues to mean "approved" for older clients.
@@ -477,7 +580,7 @@ final class Core {
         return $out;
     }
     /**
-     * Owner-only administrative reset of one account's current UTC daily usage.
+     * Owner-only administrative reset of one account's current Moscow daily usage.
      * Pending reservations remain charged against the limit and settle normally.
      * Monthly legacy accounts and unapproved quotas are deliberately rejected.
      */
@@ -499,7 +602,7 @@ final class Core {
             $reserved=(int)$balance['reserved'];
             $this->store->execute('UPDATE '.$this->store->table('balances').' SET used=0 WHERE owner=? AND period=?',[$owner,$period]);
             // The existing audit schema stores the acting server administrator
-            // in site_id and the affected UTC day in request_key.
+            // in site_id and the affected Moscow day in request_key.
             $this->store->audit($owner,'admin:'.$operator,'manual_daily_quota_reset',$period,$now);
             $remaining=max(0,(int)$terms['limit']-$reserved);
             return [
@@ -508,7 +611,7 @@ final class Core {
                 'plan'=>(string)$account['plan'],
                 'quota_scheme'=>(string)$terms['quota_scheme'],
                 'period'=>$period,
-                'timezone'=>'UTC',
+                'timezone'=>Time::ZONE,
                 'limit'=>(int)$terms['limit'],
                 'previous_used'=>$previousUsed,
                 'used'=>0,
@@ -540,9 +643,16 @@ final class Core {
      * lookup is fenced to the site's own owner and a revoked site loses access.
      * No other account's or site's data can be reached through this method.
      */
-    public function siteUsage(string $home,string $statusKey,int $now): array {
+    public const MIN_NATIVE_VERSION = '2.1.20';
+    public function siteUsage(string $home,string $statusKey,int $now,string $nativeVersion=''): array {
         $site=$this->siteByStatusKey($home,$statusKey,'site_usage_denied');
         $this->throttle($site['owner'],'site_usage',$now,120);
+        // Older clients read the legacy UTC compatibility fields and would misread
+        // Moscow civil-day boundaries. Require an explicit supported Native version.
+        if (!preg_match('/^[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z.-]+)?$/D',$nativeVersion)
+            || version_compare($nativeVersion,self::MIN_NATIVE_VERSION,'<')) {
+            throw new Fault('native_update_required',426);
+        }
         if(!$this->signer) throw new Fault('signer_not_configured',503);
         $account=$this->account($site['owner'],false,$now);
         $u=$this->usage($site['owner'],$now,$account);
@@ -560,13 +670,18 @@ final class Core {
             'reserved'=>(int)$u['reserved'],
             'remaining'=>$approved?(int)$u['remaining']:null,
             'period'=>(string)$u['period'],
-            'period_kind'=>(string)$u['period_kind'],
+            // Keep the original v1 Native claim fields UTC-compatible during
+            // staggered plugin upgrades. New Native builds prefer the explicit
+            // quota_* fields and render/validate Moscow calendar boundaries.
+            'period_kind'=>$u['period_kind']===QuotaPolicy::DAY?'calendar_day_utc':'calendar_month_utc',
+            'quota_period_kind'=>(string)$u['period_kind'],
             'quota_scheme'=>(string)$u['quota_scheme'],
             'quota_status'=>(string)($u['quota_status']??QuotaPolicy::QUOTA_APPROVED),
             'period_start_utc'=>(string)$u['period_start_utc'],
             'period_end_utc'=>(string)$u['period_end_utc'],
             'policy_version'=>(string)$u['policy_version'],
             'timezone'=>'UTC',
+            'quota_timezone'=>Time::ZONE,
             'license_id'=>$license['id']??null,
             'license_key_prefix'=>$license['key_prefix']??null,
             'license_status'=>$license['status']??null,
@@ -620,6 +735,7 @@ final class Core {
     }
     public function call(array $actor,string $siteId,string $name,array $args,string $nonce,int $now): array {
         $started=time();
+        Diagnostics::record('info','mcp','tool_call_started',str_replace('.','_',strtolower($name)));
         Security::identifier($name); Security::identifier($nonce);
         $scope=self::writes($name,$args)?'mcp:write':'mcp:read';
         $site=$this->authorize($actor,$siteId,$scope,$now);
@@ -654,7 +770,7 @@ final class Core {
             $this->store->audit($actor['owner'],$siteId,'request_reserved',$key,$now);
             return ['key'=>$key,'period'=>$period];
         });
-        if (isset($reservation['cached'])) return $reservation['cached'];
+        if (isset($reservation['cached'])) { Diagnostics::record('info','billing','idempotent_receipt_reused',''); return $reservation['cached']; }
         if (isset($reservation['pending'])) throw new Fault('request_outcome_pending_reconciliation',409);
         try {
             // tools/list cannot execute the requested site tool. A catalog
@@ -676,12 +792,14 @@ final class Core {
             }
             RpcReply::validate($reply,['jsonrpc'=>'2.0','id'=>$key,'method'=>'tools/call']);
             $success=RpcReply::succeeded($reply);
+            Diagnostics::record($success?'info':'warning','mcp',$success?'tool_call_succeeded':'tool_call_failed',str_replace('.','_',strtolower($name)));
             $receipt=['request_key'=>$key,'state'=>$success?'succeeded':'failed','charged_units'=>$success?$units:0,'site_id'=>$siteId,'policy_version'=>$this->policy['version'],'upstream'=>$reply];
             $this->finish($actor['owner'],$siteId,$key,$reservation['period'],$receipt,$success,$now);
             return $receipt;
         } catch (\Throwable $e) {
             // Never retry an upstream write when its outcome is unknown. Keep the slot reserved until evidence-based reconciliation.
             $this->store->execute('UPDATE '.$this->store->table('requests').' SET state=?,updated_at=? WHERE request_key=? AND state=?',['uncertain',$now,$key,'dispatching']);
+            Diagnostics::record('critical','billing','tool_outcome_uncertain','request_outcome_pending_reconciliation');
             throw new Fault('request_outcome_pending_reconciliation',502);
         }
     }

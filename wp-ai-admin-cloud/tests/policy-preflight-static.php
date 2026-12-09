@@ -17,9 +17,9 @@ $ok(($p['batch']??'')===Batch::POLICY,'Production batch must be enabled');
 foreach(['free'=>[50,Policy::DAY],'daily'=>[500,Policy::DAY],'pro'=>[2000,Policy::DAY],'business'=>[5000,Policy::DAY],'businesspro'=>[10000,Policy::DAY]] as $plan=>$expected){
     $t=Policy::terms($p,['quota_scheme'=>Policy::CURRENT,'plan'=>$plan]);
     $ok($t['limit']===$expected[0]&&$t['period_kind']===$expected[1]&&$t['quota_scheme']===Policy::TARGET,'Bad final daily tariff '.$plan);
-    $w=Policy::window($t,strtotime('2026-10-21T23:59:59Z'));
-    $next=Policy::window($t,strtotime('2026-10-22T00:00:00Z'));
-    $ok($w['period']==='2026-10-21'&&$next['period']==='2026-10-22','UTC boundary '.$plan);
+    $w=Policy::window($t,strtotime('2026-10-21T20:59:59Z'));
+    $next=Policy::window($t,strtotime('2026-10-21T21:00:00Z'));
+    $ok($w['period']==='2026-10-21'&&$next['period']==='2026-10-22','Moscow midnight boundary '.$plan);
 }
 $alias=Policy::terms($p,['quota_scheme'=>Policy::CURRENT,'plan'=>'biznes']);
 $ok($alias['limit']===5000&&$alias['quota_scheme']===Policy::TARGET,'Retired v2 alias did not resolve to the final PRO+ daily quota');

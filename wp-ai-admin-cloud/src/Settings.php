@@ -38,7 +38,12 @@ final class Settings {
         $licenses=$wpdb->prefix.'wpai_gateway_licenses';
         $audit=$wpdb->prefix.'wpai_gateway_audit';
         try {
-            $accountSql="SELECT a.plan AS account_plan,a.quota_scheme AS account_scheme
+            // The licence link was added lazily to historical accounts. Detect
+            // the column before selecting it so pre-registry installs remain
+            // eligible only through their exact migration receipt.
+            $hasLicenseLink=$wpdb->get_var("SHOW COLUMNS FROM `{$accounts}` LIKE 'license_id'")==='license_id';
+            $licenseColumn=$hasLicenseLink?',a.license_id AS account_license_id':'';
+            $accountSql="SELECT a.plan AS account_plan,a.quota_scheme AS account_scheme{$licenseColumn}
                 FROM `{$accounts}` a
                 WHERE a.owner=%s AND a.disabled=0
                 LIMIT 1";
@@ -53,7 +58,7 @@ final class Settings {
         // and plan. A generic quota_scheme_retired event is not sufficient proof.
         $accountPlan=(string)($account['account_plan']??'');
         $accountScheme=(string)($account['account_scheme']??'');
-        if ($accountPlan!=='' && $accountScheme!=='') {
+        if ((!$hasLicenseLink || empty($account['account_license_id'])) && $accountPlan!=='' && $accountScheme!=='') {
             $migrationKey=hash('sha256',$owner.'|'.$accountScheme.'|'.$accountPlan);
             try {
                 $migrationSql="SELECT request_key FROM `{$audit}`
@@ -89,7 +94,7 @@ final class Settings {
         update_user_meta((int)$owner,self::ACCESS_META,'1');
     }
     public static function enabled(): bool {
-        if(defined('WP_AI_CLOUD_ENABLED'))return WP_AI_CLOUD_ENABLED===true;
+        if (get_option('wpai_gateway_manual_state_v1','')==='disabled') return false;
         // WordPress may return a cached boolean immediately after update_option,
         // but a scalar read back from the database is a string on later requests.
         return in_array(get_option('wpai_gateway_enabled',false),[true,1,'1'],true);
@@ -143,7 +148,7 @@ final class Settings {
     public static function catalogPolicy(): array {
         try { $policy=json_decode((string)file_get_contents(dirname(__DIR__).'/config/plans.json'),true,16,JSON_THROW_ON_ERROR); }
         catch (\Throwable $e) { throw new Fault('invalid_quota_policy',503); }
-        if (!is_array($policy) || ($policy['period']??'')!=='per_plan_utc') throw new Fault('invalid_quota_policy',503);
+        if (!is_array($policy) || ($policy['period']??'')!=='per_plan_moscow') throw new Fault('invalid_quota_policy',503);
         QuotaPolicy::validate($policy);
         return $policy;
     }

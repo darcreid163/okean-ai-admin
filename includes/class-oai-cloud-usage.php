@@ -18,6 +18,19 @@ class OAI_Cloud_Usage {
  const RETRY=60;
  const CACHE_PREFIX='oai_cloud_usage_';
 
+ /** Format a UTC epoch/SQL/ISO timestamp for the fixed Moscow display zone. */
+ public static function format_moscow($value,$format='d.m.Y H:i'){
+  try{
+   if(is_string($value)&&trim($value)==='')return '';
+   $utc=new \DateTimeZone('UTC');
+   if(is_int($value)||(is_string($value)&&preg_match('/^-?[0-9]{1,12}$/D',$value)))$date=new \DateTimeImmutable('@'.(string)$value);
+   elseif(is_string($value)&&preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}$/D',$value))$date=\DateTimeImmutable::createFromFormat('!Y-m-d H:i:s',$value,$utc);
+   else $date=new \DateTimeImmutable((string)$value,$utc);
+   if(!$date)return '';
+   return $date->setTimezone(new \DateTimeZone('Europe/Moscow'))->format($format);
+  }catch(Throwable $e){return '';}
+ }
+
  private static function unb64($value){
   if(!is_string($value)||$value===''||!preg_match('/^[A-Za-z0-9_-]+$/D',$value))return null;
   $padding=(4-strlen($value)%4)%4;
@@ -96,24 +109,63 @@ class OAI_Cloud_Usage {
    if($claims['license_expires_at']!==null&&(!is_int($claims['license_expires_at'])||$claims['license_expires_at']<=$claims['license_issued_at']))return $bad('license');
   }
   if(!is_string($claims['period']??null)||!preg_match('/^[0-9]{4}-[0-9]{2}(-[0-9]{2})?$/D',$claims['period']))return $bad('claims');
-  if(!in_array($claims['period_kind']??null,array('calendar_day_utc','calendar_month_utc'),true))return $bad('claims');
+  $rawPeriodKind=$claims['period_kind']??null;
+  $rawTimezone=$claims['timezone']??null;
+  if(!in_array($rawPeriodKind,array('calendar_day_utc','calendar_month_utc','calendar_day_moscow','calendar_month_moscow'),true))return $bad('claims');
   if(!in_array($claims['quota_scheme']??null,array('tariffs_v2','tariffs_v3','legacy_monthly_v1'),true))return $bad('claims');
+  $hasQuotaPeriod=array_key_exists('quota_period_kind',$claims);
+  $hasQuotaTimezone=array_key_exists('quota_timezone',$claims);
+  // Current Cloud Core signs both explicit fields. Never silently accept the
+  // old UTC-only projection: it would make Native display a different quota day.
+  if(!$hasQuotaPeriod||!$hasQuotaTimezone)return $bad('timezone_period_mismatch');
+  $effectivePeriodKind=$claims['quota_period_kind'];
+  $effectiveTimezone=$claims['quota_timezone'];
+  $legacyPeriodKind=str_ends_with((string)$effectivePeriodKind,'_moscow')
+      ? substr((string)$effectivePeriodKind,0,-7).'_utc'
+      : '';
+  if($rawTimezone!=='UTC'||$rawPeriodKind!==$legacyPeriodKind||$effectiveTimezone!=='Europe/Moscow')
+   return $bad('timezone_period_mismatch');
+  $isMoscowDay=$effectivePeriodKind==='calendar_day_moscow'
+      && preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/D',$claims['period']);
+  $isLegacyMoscowMonth=$effectivePeriodKind==='calendar_month_moscow'
+      && ($claims['quota_scheme']??null)==='legacy_monthly_v1'
+      && preg_match('/^[0-9]{4}-[0-9]{2}$/D',$claims['period']);
+  if(!$isMoscowDay&&!$isLegacyMoscowMonth)return $bad('timezone_period_mismatch');
   // tariffs_v3 is the currently approved daily catalogue. Keep legacy monthly
   // projections readable, but never let a signed current projection revive
   // obsolete monthly limits or disagree with the canonical plan identity.
   if(($claims['quota_scheme']??null)==='tariffs_v3'){
    $plan=$claims['plan'];
    if(!preg_match('/^[a-z0-9_]{1,32}$/D',$plan))return $bad('tariff_plan');
-   if(($claims['period_kind']??null)!=='calendar_day_utc'||!preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/D',$claims['period']))return $bad('tariff_period');
+   if($effectivePeriodKind!=='calendar_day_moscow'||!preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/D',$claims['period']))return $bad('tariff_period');
   }
   if(!is_string($claims['period_start_utc']??null)||!preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$/D',$claims['period_start_utc']))return $bad('claims');
   if(!is_string($claims['period_end_utc']??null)||!preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$/D',$claims['period_end_utc']))return $bad('claims');
+  // Verify UTC wire timestamps against the exact Moscow civil-day or
+  // grandfathered civil-month boundaries, never against UTC midnight.
+  try{
+   $moscow=new DateTimeZone('Europe/Moscow');
+   $utc=new DateTimeZone('UTC');
+   $monthly=$effectivePeriodKind==='calendar_month_moscow';
+   $localStart=DateTimeImmutable::createFromFormat($monthly?'!Y-m':'!Y-m-d',$claims['period'],$moscow);
+   $dateErrors=DateTimeImmutable::getLastErrors();
+   if(!$localStart||($dateErrors!==false&&($dateErrors['warning_count']>0||$dateErrors['error_count']>0)))return $bad('quota_period');
+   $expectedStart=$localStart->setTimezone($utc)->format('Y-m-d\\TH:i:s\\Z');
+   $expectedEnd=$localStart->modify($monthly?'+1 month':'+1 day')->setTimezone($utc)->format('Y-m-d\\TH:i:s\\Z');
+   if(!hash_equals($expectedStart,$claims['period_start_utc'])||!hash_equals($expectedEnd,$claims['period_end_utc']))return $bad('quota_boundary');
+  }catch(Throwable $e){return $bad('quota_period');}
   if(!is_string($claims['policy_version']??null)||$claims['policy_version']===''||strlen($claims['policy_version'])>80)return $bad('claims');
-  if(($claims['timezone']??null)!=='UTC')return $bad('claims');
+  if(!in_array($effectiveTimezone,array('UTC','Europe/Moscow'),true))return $bad('claims');
+  if($effectiveTimezone==='Europe/Moscow'&&str_ends_with((string)$effectivePeriodKind,'_utc'))return $bad('timezone_period_mismatch');
+  if($effectiveTimezone==='UTC'&&str_ends_with((string)$effectivePeriodKind,'_moscow'))return $bad('timezone_period_mismatch');
   $now=(int)$now;
   if($now<$claims['issued_at']-self::SKEW)return $bad('not_yet_valid');
   if($now>$claims['expires_at']+self::SKEW)return $bad('expired');
   if($now-$claims['issued_at']>self::TTL+self::SKEW)return $bad('stale');
+  // Normalize the public projection to the effective calendar while preserving
+  // the signed legacy fields above for older Native plugin versions.
+  $claims['period_kind']=$effectivePeriodKind;
+  $claims['timezone']=$effectiveTimezone;
   return array('valid'=>true,'reason'=>'','claims'=>$claims);
  }
 
@@ -128,6 +180,8 @@ class OAI_Cloud_Usage {
    'remaining'=>$pending?null:(int)$claims['remaining'],
    'period'=>(string)$claims['period'],
    'period_kind'=>(string)$claims['period_kind'],
+   'quota_period_kind'=>(string)$claims['quota_period_kind'],
+   'quota_timezone'=>(string)$claims['quota_timezone'],
    'quota_scheme'=>(string)$claims['quota_scheme'],
    'quota_status'=>(string)($claims['quota_status']??'approved'),
    'period_start_utc'=>(string)$claims['period_start_utc'],
@@ -183,7 +237,7 @@ class OAI_Cloud_Usage {
  public static function fetch($record){
   if(!is_array($record)||!isset($record['hash']))return array('valid'=>false,'reason'=>'unpaired','claims'=>null);
   $site=untrailingslashit(home_url('/'));
-  $body=wp_json_encode(array('site_url'=>$site,'status_key'=>(string)$record['status_key']));
+  $body=wp_json_encode(array('site_url'=>$site,'status_key'=>(string)$record['status_key'],'native_version'=>defined('OAI_VERSION')?(string)OAI_VERSION:'0.0.0'));
   if(!is_string($body))return array('valid'=>false,'reason'=>'request','claims'=>null);
   $response=wp_remote_post(self::ENDPOINT,array(
    'timeout'=>8,'redirection'=>0,'sslverify'=>true,'limit_response_size'=>16384,
@@ -191,8 +245,12 @@ class OAI_Cloud_Usage {
    'body'=>$body,
   ));
   if(is_wp_error($response))return array('valid'=>false,'reason'=>'unavailable','claims'=>null);
-  if((int)wp_remote_retrieve_response_code($response)!==200)return array('valid'=>false,'reason'=>'rejected','claims'=>null);
+  $httpStatus=(int)wp_remote_retrieve_response_code($response);
   $decoded=json_decode(wp_remote_retrieve_body($response),true);
+  if($httpStatus!==200){
+   $reason=is_array($decoded)&&is_string($decoded['error']??null)&&preg_match('/^[a-z0-9_]{1,64}$/D',$decoded['error'])?$decoded['error']:'rejected';
+   return array('valid'=>false,'reason'=>$reason==='native_update_required'?'native_update_required':'rejected','claims'=>null);
+  }
   $result=self::verify($decoded,array(
    'public_key'=>(string)$record['signing_public_key'],
    'key_id'=>(string)$record['signing_key_id'],

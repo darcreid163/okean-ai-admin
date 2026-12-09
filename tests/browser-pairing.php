@@ -1,7 +1,7 @@
 <?php
 // Production central/native pairing and MCP authentication; WordPress identity/HTTP are fixtures.
 declare(strict_types=1);
-define('ABSPATH',__DIR__.'/');define('OAI_VERSION','2.1.14');
+define('ABSPATH',__DIR__.'/');define('OAI_VERSION','2.1.20');
 use WPAICloudGateway\{Core,Store,Vault,Signer,Security,Pairing,Transport,PairingTransport,Fault};
 $origin='https://wpaiadmin.ru';$uid=42;$admin=true;$ssl=true;$options=[];$deleteFails=[];$httpOverride=null;$checks=0;
 function home_url($path=''){global $origin;return $origin.$path;}
@@ -33,7 +33,7 @@ class OAI_REST {public static function site(){return ['url'=>home_url('/')];}}
 function at($host,$user,callable $fn){global $origin,$uid;$old=[$origin,$uid];$origin=$host;$uid=$user;try{return $fn();}finally{[$origin,$uid]=$old;}}
 function check($ok,$message){global $checks;$checks++;if(!$ok)throw new RuntimeException($message);}
 function rejects(callable $fn,$reason){try{$fn();}catch(Fault $e){check($e->reason===$reason,'Wrong fault: '.$e->reason);return;}throw new RuntimeException('Expected '.$reason);}
-foreach(['Security','Transport','Store','QuotaPolicy','BatchAccounting','AbilitiesPolicy','Core','Skills','Unsplash','MediaPolicy','Gateway','Pairing'] as $file)require dirname(__DIR__).'/wp-ai-admin-cloud/src/'.$file.'.php';
+foreach(['Time','Diagnostics','Security','Transport','Store','QuotaPolicy','BatchAccounting','AbilitiesPolicy','Core','Skills','Unsplash','MediaPolicy','Gateway','Pairing'] as $file)require dirname(__DIR__).'/wp-ai-admin-cloud/src/'.$file.'.php';
 require dirname(__DIR__).'/includes/class-oai-gateway-pairing.php';require dirname(__DIR__).'/includes/class-oai-mcp.php';
 class BrowserTransport implements Transport,PairingTransport {
  public $wrongSite=false;public $lastToken='';
@@ -71,7 +71,7 @@ check(!str_contains(json_encode($options['https://okean.market']),$token),'Nativ
 $credential=null;foreach($options['https://okean.market'] as $key=>$value){if(str_starts_with($key,OAI_Gateway_Pairing::CREDENTIAL_PREFIX))$credential=$value;}
 check(is_array($credential)&&($credential['status_key']??'')===OAI_Gateway_Pairing::site_status_key($state,$verifier),'Native read key not derived from the PKCE verifier');
 check(($credential['usage_projection']??'')==='wpai-site-usage-v1'&&($credential['signing_public_key']??'')===$descriptor['signing_public_key'],'Native projection key binding lost');
-$usage=$core->siteUsage('https://okean.market',$credential['status_key'],$now);
+$usage=$core->siteUsage('https://okean.market',$credential['status_key'],$now,'2.1.20');
 check(($usage['contract']??'')==='wpai-site-usage-v1'&&($usage['site_id']??'')===$site['id'],'Cloud usage projection missing after pairing');
 check(!str_contains(json_encode($usage),$token),'Projection exposed the site token');
 $row=$store->row('SELECT * FROM '.$store->table('sites').' WHERE id=?',[$site['id']]);check(!str_contains($row['token_sealed'],$token),'Central token stored in plaintext');

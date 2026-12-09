@@ -28,7 +28,10 @@ $actual = array_keys($data['plans'] ?? array());
 sort($actual);
 $sortedExpected = $expected;
 sort($sortedExpected);
-$assert(($data['version'] ?? null) === 'tariffs-v5-20261123', 'active catalogue version must be tariffs-v5-20261123');
+$assert(($data['version'] ?? null) === 'tariffs-v5-20261207-moscow', 'active catalogue version must be tariffs-v5-20261207-moscow');
+$assert(($data['period'] ?? null) === 'per_plan_moscow', 'quota period mode must be Moscow calendar time');
+$assert(($data['timezone'] ?? null) === 'Europe/Moscow', 'quota timezone must be Europe/Moscow');
+$assert(($data['commerce']['billing_term'] ?? null) === 'calendar_month_moscow_or_calendar_year_moscow', 'subscription calendar terms must use Moscow time');
 $assert(($data['default_scheme'] ?? null) === 'tariffs_v3', 'tariffs_v3 must be the only default scheme');
 $assert($actual === $sortedExpected, 'active plan slugs must be exactly free, daily, pro, business, businesspro');
 $assert(array_keys($data['schemes'] ?? array()) === array('tariffs_v3'), 'active scheme map must contain only tariffs_v3');
@@ -37,10 +40,10 @@ $scheme = $data['schemes']['tariffs_v3'];
 foreach ($expected as $slug) {
     $assert(($data['plans'][$slug] ?? null) === $limits[$slug], "wrong daily quota for {$slug}");
     $assert(($data['names'][$slug] ?? null) === $names[$slug], "wrong display name for {$slug}");
-    $assert(($data['periods'][$slug] ?? null) === 'calendar_day_utc', "wrong top-level period for {$slug}");
+    $assert(($data['periods'][$slug] ?? null) === 'calendar_day_moscow', "wrong top-level period for {$slug}");
     $assert(($scheme['plans'][$slug] ?? null) === $limits[$slug], "wrong scheme quota for {$slug}");
     $assert(($scheme['names'][$slug] ?? null) === $names[$slug], "wrong scheme display name for {$slug}");
-    $assert(($scheme['periods'][$slug] ?? null) === 'calendar_day_utc', "wrong scheme period for {$slug}");
+    $assert(($scheme['periods'][$slug] ?? null) === 'calendar_day_moscow', "wrong scheme period for {$slug}");
     $assert(($scheme['prices_rub_month'][$slug] ?? null) === $monthly[$slug], "wrong monthly price for {$slug}");
     $assert(($scheme['quota_status'][$slug] ?? null) === 'approved', "quota is not approved for {$slug}");
 }
@@ -87,4 +90,4 @@ foreach ($nativeFiles as $nativeFile) {
 $nativeQuota = (string) file_get_contents(dirname(__DIR__) . '/includes/class-oai-quota.php');
 $assert(str_contains($nativeQuota, "'source'=>'cloud'"), 'Native quota projection must identify Cloud as its source');
 $assert(str_contains($nativeQuota, "'not_paired'"), 'Unpaired Native site must fail closed instead of assigning Free');
-echo "PASS: single active tariffs-v5 catalogue, exact five slugs, UTC quotas, approved prices and checkout mappings\n";
+echo "PASS: single active tariffs-v5 catalogue, exact five slugs, Moscow-time quotas, approved prices and checkout mappings\n";

@@ -256,6 +256,24 @@ try {
     }
     licCheck((int)$store->row('SELECT COUNT(*) AS n FROM '.$store->table('license_events').' WHERE license_id=?',[$businessId])['n']===count($events),'Event list was not stable');
 
+    /* ------------------------------------------ retired licence scheme cutover --- */
+
+    $migrationOwner='lic-retired-migration';
+    $core->ensureAccount($migrationOwner);
+    $core->setPlan($operator,$migrationOwner,'free',$now,QuotaPolicy::TARGET);
+    $migrationAccount=$store->row('SELECT license_id FROM '.$store->table('accounts').' WHERE owner=?',[$migrationOwner]);
+    $migrationId=(string)$migrationAccount['license_id'];
+    $store->execute('UPDATE '.$store->table('licenses').' SET quota_scheme=? WHERE id=?',[QuotaPolicy::LEGACY,$migrationId]);
+    $store->execute('UPDATE '.$store->table('accounts').' SET quota_scheme=? WHERE owner=?',[QuotaPolicy::LEGACY,$migrationOwner]);
+    $legacyLicence=$store->row('SELECT * FROM '.$store->table('licenses').' WHERE id=?',[$migrationId]);
+    $migratedLicence=Licenses::migrateRetiredScheme($store,$policy,$legacyLicence,$now+55);
+    licCheck($migratedLicence['quota_scheme']===QuotaPolicy::TARGET&&$migratedLicence['plan']==='free','Retired licence scheme was not moved to the active catalogue');
+    $migratedAccount=$store->row('SELECT plan,quota_scheme,license_id FROM '.$store->table('accounts').' WHERE owner=?',[$migrationOwner]);
+    licCheck($migratedAccount['quota_scheme']===QuotaPolicy::TARGET&&$migratedAccount['plan']==='free'&&$migratedAccount['license_id']===$migrationId,'Retired linked account projection was not migrated atomically');
+    licCheck((int)$store->row('SELECT COUNT(*) AS n FROM '.$store->table('license_events').' WHERE license_id=? AND event=?',[$migrationId,'quota_scheme_retired'])['n']===1,'Retired licence migration evidence was not recorded');
+    $again=Licenses::migrateRetiredScheme($store,$policy,$migratedLicence,$now+56);
+    licCheck($again['quota_scheme']===QuotaPolicy::TARGET&&(int)$store->row('SELECT COUNT(*) AS n FROM '.$store->table('license_events').' WHERE license_id=? AND event=?',[$migrationId,'quota_scheme_retired'])['n']===1,'Retired licence migration is not idempotent');
+
     /* --------------------------------------------------------------- expiry --- */
 
     $expiring=$core->issueLicense($operator,$ownerB,'business',$now,QuotaPolicy::TARGET,['expires_at'=>$now+120,'activation_limit'=>1]);

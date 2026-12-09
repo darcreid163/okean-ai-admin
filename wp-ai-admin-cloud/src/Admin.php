@@ -79,6 +79,31 @@ final class Admin {
         echo '<details><summary>Показать полный JSON диагностики</summary><pre style="white-space:pre-wrap;max-height:420px;overflow:auto">'.esc_html(wp_json_encode($report,JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES)).'</pre></details>';
         echo '</section>';
     }
+    /** Render a privacy-safe account/licence/quota diagnostic report. */
+    private static function accountDiagnosticPanel(array $report): void {
+        $labels=[
+            'server_runtime'=>'Серверные зависимости и таблицы','wordpress_permissions'=>'Права WordPress и доступ к сервису','account_exists'=>'Аккаунт существует','account_enabled'=>'Аккаунт не заблокирован',
+            'license_exists'=>'Лицензия найдена / корректен Free','license_active'=>'Лицензия активна',
+            'license_matches_account'=>'Тариф аккаунта совпадает с лицензией',
+            'quota_policy'=>'Политика квоты доступна','quota_balance'=>'Баланс квоты корректен',
+            'site_registration'=>'Регистрация сайта найдена','site_active'=>'Подключение сайта активно',
+        ];
+        echo '<section class="notice" style="margin:18px 0;padding:12px 16px"><h2>Диагностика аккаунта и лицензии</h2>';
+        echo '<p>Аккаунт: <code>'.esc_html((string)($report['owner']??'')).'</code> · Время МСК: <code>'.esc_html((string)($report['generated_at_moscow']??'')).'</code> · Только чтение: да</p>';
+        echo '<h3>Результаты проверок</h3><table class="widefat striped" style="max-width:1000px"><thead><tr><th>Проверка</th><th>Результат</th><th>Код</th></tr></thead><tbody>';
+        foreach((array)($report['checks']??[]) as $key=>$check) {
+            $passed=($check['passed']??false)===true;
+            echo '<tr><td>'.esc_html($labels[$key]??(string)$key).'</td><td>'.($passed?'<strong style="color:#16803c">OK</strong>':'<strong style="color:#b32d2e">ПРОБЛЕМА</strong>').'</td><td><code>'.esc_html((string)($check['code']??'unknown')).'</code></td></tr>';
+        }
+        echo '</tbody></table>';
+        foreach(['runtime'=>'Состояние сервера','permissions'=>'Права и доступ','account'=>'Аккаунт','license'=>'Лицензия','quota'=>'Квота','site'=>'Подключённый сайт','payments'=>'Платёжные записи'] as $key=>$label) {
+            if(!isset($report[$key])) continue;
+            echo '<h3>'.esc_html($label).'</h3><pre style="white-space:pre-wrap;max-height:240px;overflow:auto">'.esc_html(wp_json_encode($report[$key],JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES)).'</pre>';
+        }
+        echo '<p><strong>Итог:</strong> '.(!empty($report['passed'])?'Критические проверки пройдены':'Есть проверки с ошибками или предупреждениями').'. Никакие данные не изменялись, квота не расходовалась.</p>';
+        echo '</section>';
+    }
+
     public static function page(): void {
         if (!current_user_can('manage_options')) return;
         nocache_headers();
@@ -88,10 +113,10 @@ final class Admin {
                 if (!is_ssl()) throw new Fault('https_required',403);
                 $action=self::submitted('wpai_gateway_action');
                 check_admin_referer('wpai_gateway_'.$action,'wpai_gateway_nonce');
+                Diagnostics::record('info','admin','admin_action_started',$action);
                 if ($action==='enable') { WordPress::enable(); $output=['gateway'=>'enabled']; }
                 elseif ($action==='disable') {
-                    if (defined('WP_AI_CLOUD_ENABLED')) throw new Fault('gateway_mode_managed_in_wp_config',409);
-                    update_option('wpai_gateway_enabled',false,false); $output=['gateway'=>'disabled'];
+                    WordPress::disable(); $output=['gateway'=>'disabled'];
                 } else {
                     // Licence issuance/activation and daily quota reset are server-side
                     // operator tasks and remain available while public Gateway is off.
@@ -157,20 +182,32 @@ final class Admin {
                     } elseif ($action==='license_reactivate') {
                         if(self::submitted('license_confirm')!=='REACTIVATE') throw new Fault('license_reactivate_confirmation_required',409);
                         $output=$core->reactivateLicense((string)get_current_user_id(),self::submitted('license_id'),time());
+                    } elseif ($action==='diagnose_account') {
+                        $target=self::submitted('diagnostic_owner');
+                        if($target==='' || !preg_match('/^[0-9]{1,20}$/D',$target)) throw new Fault('invalid_diagnostic_owner');
+                        $site=self::submitted('diagnostic_site');
+                        $output=['account_report'=>$core->diagnoseAccount($target,time(),$site===''?null:$site)];
                     } elseif ($action==='diagnose_site') {
                         $site=self::submitted('site_id');
                         $owned=array_column($core->sites($owner),'id');
                         if(!in_array($site,$owned,true)) throw new Fault('invalid_site_selection',403);
                         $output=$core->diagnoseSiteConnection($owner,$site);
                         $output['credential']['vault_key_source']=Settings::keySource();
+                        $output['account_report']=$core->diagnoseAccount($owner,time(),$site);
                     } elseif ($action==='test') $output=self::smoke(self::submitted('gateway_token'),self::submitted('site_id'));
                     else throw new Fault('unknown_form_action');
                 }
-            } catch (Fault $e) { $output=['error'=>$e->reason]; }
+                Diagnostics::record('notice','admin','admin_action_succeeded',$action);
+            } catch (Fault $e) {
+                Diagnostics::record('warning','admin','admin_action_rejected',$e->reason);
+                $output=['error'=>$e->reason];
+            }
             catch (\Throwable $e) {
                 // Keep the admin response generic while recording a safe incident reference.
                 // Never log exception messages, stack traces, credentials, request payloads or SQL parameters.
-                $incident='wpai-'.str_replace('-','',wp_generate_uuid4());
+                $incident=Diagnostics::incident();
+                $failureCode='exception_'.strtolower((new \ReflectionClass($e))->getShortName()).'_'.basename($e->getFile()).':'.(int)$e->getLine();
+                Diagnostics::record('critical','admin','admin_action_failed',$failureCode);
                 $failedAction=isset($action)&&is_string($action)&&preg_match('/^[a-z_]{1,32}$/D',$action)?$action:'unknown';
                 $location=basename($e->getFile()).':'.$e->getLine();
                 error_log(sprintf('[WP AI Admin Cloud] admin_action_failure incident=%s action=%s type=%s code=%s location=%s',
@@ -178,10 +215,15 @@ final class Admin {
                 $output=['error'=>'gateway_service_unavailable','incident'=>$incident];
             }
         }
-        echo '<hr><h2>Gateway — тестовый режим</h2><p>Сервер '.(WordPress::configured()?'настроен':'выключен или требует настройки').'. MCP: <code>'.esc_html(Settings::endpoint()).'</code></p>';
-        echo '<p>Каждый зарегистрированный пользователь WordPress сразу получает серверную лицензию FREE и полный доступ к Gateway без бета-допуска: 50 действий в сутки UTC, без оплаты и ручного подтверждения. Платные тарифы активируются только после подтверждённой оплаты Robokassa либо ручной выдачи лицензии администратором Cloud Core. Дневные квоты: Daily — 500, Pro — 2 000, PRO+ — 5 000, PRO++ — 10 000 действий в сутки UTC. Native-плагин не может самостоятельно менять тариф, лицензию или квоту. Исторические аккаунты legacy_monthly_v1 сохраняют прежние месячные условия до отдельно авторизованного перевода. Cloud Core — единственный источник плана, лицензии и квоты. Ручной сброс дневной квоты доступен только администратору на стороне сервера; публичного REST/MCP-инструмента для сброса нет.</p>';
+        echo '<hr><h2>Cloud Gateway — рабочий режим</h2><p>Состояние: <strong>'.(WordPress::configured()?'ВКЛЮЧЁН':'НЕ РАБОТАЕТ / ТРЕБУЕТ НАСТРОЙКИ').'</strong> · MCP: <code>'.esc_html(Settings::endpoint()).'</code></p>';
+        echo '<h3>Центр диагностики аккаунта, лицензии и квот</h3><p>Введите ID пользователя Cloud Core. Проверка только читает данные: аккаунт, статус лицензии, соответствие тарифа, дневной баланс по Москве, регистрацию сайта и наличие платёжных записей. Секреты и ключи не выводятся.</p>';
+        self::form('diagnose_account','Запустить диагностику аккаунта','<p><label>ID пользователя Cloud Core<br><input name="diagnostic_owner" inputmode="numeric" pattern="[0-9]{1,20}" required autocomplete="off" size="24"></label></p><p><label>Необязательный site_id<br><input name="diagnostic_site" maxlength="80" autocomplete="off" size="48"></label></p>');
+        echo '<p>Каждый зарегистрированный пользователь WordPress сразу получает серверную лицензию FREE и полный доступ к Gateway без бета-допуска: 50 действий в сутки по московскому времени, без оплаты и ручного подтверждения. Платные тарифы активируются только после подтверждённой оплаты Robokassa либо ручной выдачи лицензии администратором Cloud Core. Дневные квоты: Daily — 500, Pro — 2 000, PRO+ — 5 000, PRO++ — 10 000 действий в сутки по московскому времени. Native-плагин не может самостоятельно менять тариф, лицензию или квоту. Исторические аккаунты legacy_monthly_v1 сохраняют прежние месячные лимиты до отдельно авторизованного перевода; границы периодов рассчитываются по московскому календарю. Cloud Core — единственный источник плана, лицензии и квоты. Ручной сброс дневной квоты доступен только администратору на стороне сервера; публичного REST/MCP-инструмента для сброса нет.</p>';
         if ($output!==null) {
-            if(isset($output['credential'],$output['upstream'])) self::diagnosticPanel($output);
+            if(isset($output['credential'],$output['upstream'])) {
+                self::diagnosticPanel($output);
+                if(isset($output['account_report'])) self::accountDiagnosticPanel($output['account_report']);
+            } elseif(isset($output['account_report'])) self::accountDiagnosticPanel($output['account_report']);
             else echo '<pre style="white-space:pre-wrap">'.esc_html(wp_json_encode($output,JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES)).'</pre>';
         }
         if ($secret!==null) {
@@ -194,15 +236,16 @@ final class Admin {
             }
         }
         echo '<p>Кабинет подключения сайтов: <a href="'.esc_url(home_url('/wpai-cloud/connect')).'">Открыть</a></p>';
-        if (!WordPress::configured()) {
-            self::form('enable','Включить тестовый gateway');
-            echo '<p>Ключи создаются автоматически и шифруются ключами AUTH_KEY / AUTH_SALT из wp-config.php. Сохраните резервную копию wp-config.php и базы вместе; изменение этих ключей требует предварительного переноса ключей gateway.</p>';
-            echo '<p>Публичный Gateway остаётся выключенным. Серверные операции с лицензиями и сброс дневной квоты доступны администратору отдельно; подключение сайтов и выдача Gateway-токенов активируются после включения Gateway.</p>';
+        if (WordPress::configured()) {
+            self::form('disable','Отключить публичный Gateway вручную');
+        } else {
+            self::form('enable','Включить рабочий Gateway');
+            echo '<p>При корректной конфигурации Gateway запускается автоматически и повторно проверяет запуск после временных ошибок. Ручное отключение сохраняется до следующего ручного включения. Ключи создаются и хранятся зашифрованно; резервную копию wp-config.php и базы необходимо хранить вместе.</p>';
         }
         try {
             $core=WordPress::operatorCore(); $owner=WordPress::operatorOwner(); $sites=$core->sites($owner);
             echo '<p>Лимит: <code>'.esc_html(wp_json_encode($core->usage($owner,time()))).'</code></p>';
-            echo '<h3>Ручной сброс дневной квоты</h3><p>Только администратор Cloud Core. Сбрасывает использованные действия выбранного аккаунта за текущие сутки UTC. Незавершённые резервы сохраняются; тариф, лицензия и месячные исторические балансы не меняются.</p>';
+            echo '<h3>Ручной сброс дневной квоты</h3><p>Только администратор Cloud Core. Сбрасывает использованные действия выбранного аккаунта за текущие сутки по Москве. Незавершённые резервы сохраняются; тариф, лицензия и месячные исторические балансы не меняются.</p>';
             self::form('quota_reset','Сбросить дневную квоту пользователя','<p><label>ID аккаунта пользователя<br><input name="quota_owner" maxlength="64" required autocomplete="off" size="32"></label></p><p><label>Подтверждение (введите RESET DAILY)<br><input name="quota_confirm" required autocomplete="off" pattern="RESET DAILY" size="24"></label></p>');
             $providerSites=get_user_meta((int)$owner,'wpai_cloud_provider_sites',true);if(!is_array($providerSites))$providerSites=[];
             if($sites){
@@ -222,7 +265,7 @@ final class Admin {
                 $id='<input type="hidden" name="site_id" value="'.esc_attr($site['id']).'">';
                 echo '<h3>'.esc_html($site['home']).'</h3><p>site_id: <code>'.esc_html($site['id']).'</code></p>';
                 self::form('issue','Получить токен gateway на 1 час',$id);
-                self::form('test','Проверить gateway через HTTPS',$id.'<p><label>Токен gateway<br><input type="password" name="gateway_token" autocomplete="new-password" size="70" required></label></p>');
+                self::form('test','Проверить рабочий Gateway через HTTPS',$id.'<p><label>Токен gateway<br><input type="password" name="gateway_token" autocomplete="new-password" size="70" required></label></p>');
                 self::form('diagnose_site','Диагностика подключения и MCP',$id.'<p>Read-only: проверка Vault, связи с сайтом и семи обязательных инструментов. Не расходует квоту и не изменяет сайт.</p>');
             }
             echo '<h3>Лицензии</h3>';
@@ -231,7 +274,7 @@ final class Admin {
             if($licenseRows){
                 echo '<table class="widefat striped" style="max-width:1100px"><thead><tr><th>ID</th><th>Аккаунт</th><th>Префикс</th><th>План</th><th>Схема</th><th>Статус</th><th>Активации</th><th>Действует до</th></tr></thead><tbody>';
                 foreach($licenseRows as $row){
-                    echo '<tr><td><code>'.esc_html($row['id']).'</code></td><td>'.esc_html($row['owner']===null?'— (не привязана)':$row['owner']).'</td><td><code>'.esc_html($row['key_prefix']).'…</code></td><td>'.esc_html($row['plan']).'</td><td>'.esc_html($row['quota_scheme']).'</td><td>'.esc_html($row['status']).'</td><td>'.(int)$row['activations'].'/'.(int)$row['activation_limit'].'</td><td>'.esc_html($row['expires_at']===null?'—':gmdate('Y-m-d H:i',$row['expires_at']).' UTC').'</td></tr>';
+                    echo '<tr><td><code>'.esc_html($row['id']).'</code></td><td>'.esc_html($row['owner']===null?'— (не привязана)':$row['owner']).'</td><td><code>'.esc_html($row['key_prefix']).'…</code></td><td>'.esc_html($row['plan']).'</td><td>'.esc_html($row['quota_scheme']).'</td><td>'.esc_html($row['status']).'</td><td>'.(int)$row['activations'].'/'.(int)$row['activation_limit'].'</td><td>'.esc_html($row['expires_at']===null?'—':Time::format((int)$row['expires_at'],'Y-m-d H:i').' МСК').'</td></tr>';
                 }
                 echo '</tbody></table><p>Показаны последние 50 лицензий, включая несвязанные. ID нужен для reissue, приостановки, возобновления и отзыва.</p>';
             } else echo '<p>Лицензий пока нет.</p>';
@@ -297,7 +340,7 @@ final class Admin {
                         $valid=$pending
                             ? (($data['limit']??null)===null && ($data['remaining']??null)===null && isset($data['used'],$data['reserved']))
                             : isset($data['limit'],$data['used'],$data['reserved'],$data['remaining']);
-                        if (!$valid || ($data['timezone']??'')!=='UTC') throw new Fault('gateway_usage_failed',502);
+                        if (!$valid || ($data['timezone']??'')!==Time::ZONE) throw new Fault('gateway_usage_failed',502);
                     }
                 }
             }

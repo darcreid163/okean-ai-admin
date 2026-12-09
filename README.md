@@ -6,7 +6,7 @@
 
 - Production wpaiadmin.ru (только read-only сверка): Native **2.1.18**, Cloud Core **0.3.13-dev**, WordPress 7.1.5, PHP 8.5.13, WooCommerce 11.3.1, Elementor 4.4.2, Woodmart Child 1.0.0.
 - Подтверждённая серверная entitlement-проекция: **PRO++ / businesspro**, 10 000 действий за календарный день UTC, схема tariffs_v3, политика tariffs-v3. На сайте Gateway включён, Cloud DB schema 4. Никакие production-миграции в ходе аудита не запускались.
-- Интеграционный кандидат: [PR #282](https://github.com/darcreid163/okean-ai-admin/pull/282), ветка integration/cloud-free-native-diagnostics-20261203, Native **2.1.19**, DB schema 25, Cloud Core **0.3.13-dev**, Gateway schema 4.
+- Интеграционный кандидат: [PR #288](https://github.com/darcreid163/okean-ai-admin/pull/288), ветка feature/cloud-core-diagnostics-module-20261207, Native **2.1.20**, DB schema 25, Cloud Core **0.3.13-dev**, Gateway schema 4.
 - PR #282 — Draft, не слит в main и не развернут. На 3 декабря 2026 автоматические Native, Cloud Core и Secret History Scan проверки, сборка артефактов и установка Native ZIP в disposable WordPress прошли успешно. Оставить Draft до ручной staging/live acceptance; точные SHA и ссылки на артефакты ведутся в Release Audit.
 - Последний интеграционный набор включает Cloud FREE provisioning, safe diagnostics, admin-only operator bootstrap, Native Cloud-only entitlement/quota authority, REST/MCP/Agent ограничения, WooCommerce rollback freshness и тесты совместимости миграции с действующим tariffs_v3 PRO++.
 - Точные SHA-256 PHP-файлов, установленных на production, не подтверждены: доступный удалённый интерфейс не разрешает читать исходники каталогов плагинов. Runtime diagnostics подтверждают поведение и версии, но не доказывают побайтовое совпадение исходников.

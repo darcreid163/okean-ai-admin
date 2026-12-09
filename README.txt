@@ -4,7 +4,7 @@ Tags: ai, mcp, woocommerce, elementor, gutenberg
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 8.2
-Stable tag: 2.1.19
+Stable tag: 2.1.20
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -123,6 +123,10 @@ For usage questions, use the plugin's WordPress.org support forum when available
 For security issues, follow the private reporting instructions in the project's SECURITY.md file: https://github.com/darcreid163/okean-ai-admin/blob/main/SECURITY.md
 
 == Changelog ==
+
+= 2.1.20 =
+* Quota accounting and paid calendar terms use Europe/Moscow.
+* Native operation, licence, pairing and diagnostics timestamps display in Moscow time.
 
 = 2.1.19 =
 * Security: make WP AI Admin Cloud the sole source of licence, tariff and quota authority; remove standalone Native Local Owner and local quota fallback.

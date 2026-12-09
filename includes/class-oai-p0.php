@@ -215,12 +215,32 @@ class OAI_P0 {
  }
  private static function menu_item_args($a){
   $type=sanitize_key((string)($a['type']??'custom'));if(!in_array($type,array('custom','post_type','taxonomy'),true))$type='custom';
+  $menu_id=absint($a['menu_id']??0);
+  // wp_get_nav_menu_items() omits draft sandbox artifacts on supported
+  // WordPress versions. Query the menu taxonomy directly so later items
+  // append after every existing item, including pending sandbox drafts.
+  $existing=$menu_id?get_posts(array(
+   'post_type'=>'nav_menu_item','post_status'=>array_keys(get_post_stati()),
+   'numberposts'=>-1,'fields'=>'ids',
+   'tax_query'=>array(array('taxonomy'=>'nav_menu','field'=>'term_id','terms'=>$menu_id)),
+   'orderby'=>'menu_order','order'=>'DESC'
+  )):array();
+  $next_position=1;
+  foreach((array)$existing as $existing_id){
+   $existing_post=get_post($existing_id);
+   if($existing_post)$next_position=max($next_position,(int)$existing_post->menu_order+1);
+  }
+  $requested_position=absint($a['position']??0);
+  // WordPress treats position 0 as automatic placement and can recompute a
+  // different menu_order when the sandbox draft is applied. Pin a stable,
+  // 1-based position before creating the artifact so apply/verify are exact.
+  $position=$requested_position>0?$requested_position:$next_position;
   return array(
    'menu-item-title'=>sanitize_text_field((string)($a['title']??'')),
    'menu-item-url'=>esc_url_raw((string)($a['url']??'')),
    'menu-item-type'=>$type,'menu-item-object'=>sanitize_key((string)($a['object']??'custom')),
    'menu-item-object-id'=>absint($a['object_id']??0),'menu-item-parent-id'=>absint($a['parent']??0),
-   'menu-item-position'=>absint($a['position']??0),'menu-item-status'=>'publish'
+   'menu-item-position'=>$position,'menu-item-status'=>'publish'
   );
  }
  public static function menu_add_item($a){
@@ -232,7 +252,12 @@ class OAI_P0 {
    return new WP_Error('oai_menu_item_request_key','Invalid menu item idempotency_key',array('status'=>400));
   $ready=OAI_DB::intent_autocommit();if(is_wp_error($ready))return $ready;
   $actor=get_current_user_id();
-  $payload_fingerprint=OAI_Creation_Intent::fingerprint(array('menu-item-v1',$menu_id,$args));
+  // Auto-position is server-derived state, not caller intent. Exclude it
+  // from the retry fingerprint so an identical retry remains pending after
+  // earlier items have changed the next available position.
+  $fingerprint_args=$args;
+  if(!array_key_exists('position',$a)||absint($a['position'])===0)$fingerprint_args['menu-item-position']=0;
+  $payload_fingerprint=OAI_Creation_Intent::fingerprint(array('menu-item-v1',$menu_id,$fingerprint_args));
   if(!is_string($payload_fingerprint))return new WP_Error('oai_menu_item_intent','Cannot encode menu item creation intent',array('status'=>503));
   // A nonempty retry key is bound to one payload, even when menu target
   // changes. Keyless legacy calls remain scoped to menu and canonical item.

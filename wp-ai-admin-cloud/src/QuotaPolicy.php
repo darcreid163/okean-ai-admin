@@ -7,8 +7,8 @@ final class QuotaPolicy {
     public const LEGACY='legacy_monthly_v1';
     public const CURRENT='tariffs_v2';
     public const TARGET='tariffs_v3';
-    public const MONTH='calendar_month_utc';
-    public const DAY='calendar_day_utc';
+    public const MONTH='calendar_month_moscow';
+    public const DAY='calendar_day_moscow';
     public const QUOTA_APPROVED='approved';
     public const QUOTA_PENDING='requires_owner_approval';
     public static function validate(array $policy): void {
@@ -19,7 +19,7 @@ final class QuotaPolicy {
             $defined=is_array($policy['schemes']??null)?$policy['schemes']:[];
             if (!is_string($default) || ($default!==self::LEGACY && $default!==self::CURRENT && !isset($defined[$default]))) throw new Fault('invalid_quota_policy',503);
         }
-        if (($policy['period']??'')!=='per_plan_utc') throw new Fault('invalid_quota_policy',503);
+        if (($policy['period']??'')!=='per_plan_moscow') throw new Fault('invalid_quota_policy',503);
         self::limits($policy['plans']??[],['free','daily','pro','business','businesspro']);
         if (!is_array($policy['periods']??null)) throw new Fault('invalid_quota_policy',503);
         foreach (['free'=>self::DAY,'daily'=>self::DAY,'pro'=>self::DAY,'business'=>self::DAY,'businesspro'=>self::DAY] as $plan=>$period) if (($policy['periods'][$plan]??null)!==$period) throw new Fault('invalid_quota_policy',503);
@@ -133,7 +133,7 @@ final class QuotaPolicy {
         return array_key_exists($plan,(array)($policy['schemes'][$scheme]['plans']??[]));
     }
     /**
-     * Owner decision 16.11.2026: every tariff is counted per UTC day and the
+     * Owner decision 07.12.2026: every tariff is counted per Moscow civil day and the
      * retired monthly plans are no longer offered. This map transfers a stored
      * retired plan slug to the closest final daily plan without lowering the
      * entitlement (each target daily limit is >= the replaced monthly limit).
@@ -185,11 +185,24 @@ final class QuotaPolicy {
         ];
     }
     public static function window(array $terms,int $now): array {
-        $year=(int)gmdate('Y',$now);$month=(int)gmdate('n',$now);$day=(int)gmdate('j',$now);
+        $zone=new \DateTimeZone('Europe/Moscow');
+        $utc=new \DateTimeZone('UTC');
+        $local=(new \DateTimeImmutable('@'.$now))->setTimezone($zone);
         $daily=$terms['period_kind']===self::DAY;
-        $start=gmmktime(0,0,0,$month,$daily?$day:1,$year);
-        $end=$daily?$start+86400:gmmktime(0,0,0,$month+1,1,$year);
-        return ['period'=>gmdate($daily?'Y-m-d':'Y-m',$now),'period_start_utc'=>gmdate('Y-m-d\TH:i:s\Z',$start),'period_end_utc'=>gmdate('Y-m-d\TH:i:s\Z',$end),'next_period_at'=>$end];
+        $startLocal=$daily
+            ? $local->setTime(0,0,0)
+            : $local->setDate((int)$local->format('Y'),(int)$local->format('n'),1)->setTime(0,0,0);
+        $endLocal=$daily
+            ? $startLocal->modify('+1 day')
+            : $startLocal->modify('first day of next month');
+        $start=$startLocal->setTimezone($utc);
+        $end=$endLocal->setTimezone($utc);
+        return [
+            'period'=>$local->format($daily?'Y-m-d':'Y-m'),
+            'period_start_utc'=>$start->format('Y-m-d\\TH:i:s\\Z'),
+            'period_end_utc'=>$end->format('Y-m-d\\TH:i:s\\Z'),
+            'next_period_at'=>$end->getTimestamp(),
+        ];
     }
     public static function exhausted(array $terms): string { return $terms['period_kind']===self::DAY?'daily_quota_exhausted':'monthly_quota_exhausted'; }
 }

@@ -139,11 +139,11 @@ final class Surface {
             if(is_array($site)&&is_string($site['id']??null)&&is_string($site['home']??null)) $siteNames[$site['id']]=$site['home'];
         }
         $states=['succeeded'=>'Успешно','failed'=>'Ошибка','uncertain'=>'Требует сверки','dispatching'=>'В обработке'];
-        echo '<table style="width:100%;border-collapse:collapse"><thead><tr><th>Дата (UTC)</th><th>Сайт</th><th>Действие</th><th>Статус</th><th>Списано</th></tr></thead><tbody>';
+        echo '<table style="width:100%;border-collapse:collapse"><thead><tr><th>Дата (МСК)</th><th>Сайт</th><th>Действие</th><th>Статус</th><th>Списано</th></tr></thead><tbody>';
         foreach($history as $row) {
             if(!is_array($row)) continue;
             $created=(int)($row['created_at']??0);
-            $date=$created>0?gmdate('Y-m-d H:i:s',$created).' UTC':'—';
+            $date=$created>0?(new \DateTimeImmutable('@'.$created))->setTimezone(new \DateTimeZone('Europe/Moscow'))->format('d.m.Y H:i').' МСК':'—';
             $siteId=is_string($row['site_id']??null)?$row['site_id']:'';
             $siteName=$siteNames[$siteId]??'Отключённый сайт';
             $tool=is_string($row['tool']??null)?$row['tool']:'—';
@@ -191,7 +191,8 @@ final class Surface {
         $remainingLabel=$usage['remaining']===null?'—':(string)(int)$usage['remaining'];
         echo '<h2>Обзор аккаунта</h2><p>Один аккаунт и один тариф для всех подключённых сайтов. Действия списываются из общего лимита аккаунта.</p><p>Тариф: <strong>'.esc_html(strtoupper($usage['plan'])).'</strong> · Лимит: '.esc_html($limitLabel).' · Использовано: '.(int)$usage['used'].' · В обработке: '.(int)$usage['reserved'].' · Осталось: '.esc_html($remainingLabel).'</p><p>Подключено сайтов: <strong>'.count($sites).'</strong>. В тестовом режиме доступно до '.Core::MAX_SITES.' регистраций на аккаунт; отдельная подписка для каждого сайта не требуется.</p>';
         $periodLabel=$usage['period_kind']===QuotaPolicy::DAY?'сутки':'месяц';
-        echo '<p>Период учёта: '.esc_html($periodLabel).' (UTC). Следующий период: '.esc_html($usage['period_end_utc']).'. Неиспользованные действия не переносятся.</p>';
+        $periodEnd=(new \DateTimeImmutable((string)$usage['period_end_utc']))->setTimezone(new \DateTimeZone('Europe/Moscow'))->format('d.m.Y H:i').' МСК';
+        echo '<p>Период учёта: '.esc_html($periodLabel).' (МСК). Следующий период: '.esc_html($periodEnd).'. Неиспользованные действия не переносятся.</p>';
         if ($usage['legacy_terms']) echo '<p>Сохранены прежние месячные условия. Перевод на новый тариф выполняется отдельно.</p>';
         if($sites){
             echo '<h2>Мои сайты</h2><table style="width:100%;border-collapse:collapse"><thead><tr><th>Сайт</th><th>Подключение</th><th>Действие</th></tr></thead><tbody>';
@@ -221,6 +222,18 @@ final class Surface {
     }
     private static function consent(string $owner,Core $core): void {
         $input=wp_unslash($_GET);$oauth=WordPress::oauth();$auth=$oauth->authorization($input);
+        // The form POST is same-origin, but the OAuth authorization response
+        // redirects the browser to the registered client callback. CSP
+        // form-action also governs that redirect, so allow only the exact
+        // callback origin validated by OAuth::authorization(), never a wildcard.
+        $callbackParts=parse_url($auth['redirect_uri']);
+        if(!is_array($callbackParts)||!isset($callbackParts['scheme'],$callbackParts['host']))throw new Fault('invalid_redirect_uri');
+        $callbackScheme=strtolower((string)$callbackParts['scheme']);
+        $callbackHost=strtolower((string)$callbackParts['host']);
+        if(!in_array($callbackScheme,['https','http'],true)||!preg_match('/^(?:[a-z0-9.-]+|\\[[0-9a-f:.]+\\])$/D',$callbackHost))throw new Fault('invalid_redirect_uri');
+        $callbackPort=isset($callbackParts['port'])?':'.(int)$callbackParts['port']:'';
+        $callbackOrigin=$callbackScheme.'://'.$callbackHost.$callbackPort;
+        header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; form-action 'self' ".$callbackOrigin."; frame-ancestors 'none'; base-uri 'none'");
         $action='wpai_consent_'.hash('sha256',Security::canonical($auth));
         if(($_SERVER['REQUEST_METHOD']??'GET')==='POST') {
             check_admin_referer($action,'wpai_nonce');
@@ -232,12 +245,32 @@ final class Surface {
             }
             // Registered callback was validated exactly; no redirect to arbitrary request input.
             $redirect=$auth['redirect_uri'].(str_contains($auth['redirect_uri'],'?')?'&':'?').http_build_query($parameters,'','&',PHP_QUERY_RFC3986);
-            self::navigate($redirect);return;
+            // OAuth requires a real HTTP redirect to the already-registered,
+            // exactly validated client callback. A meta-refresh is not a
+            // reliable OAuth response for embedded browsers/ChatGPT and can
+            // leave the client waiting after consent has been granted.
+            ob_end_clean();
+            wp_redirect($redirect,303,'WP AI Admin');
+            exit;
         }
         echo '<h2>Разрешить подключение?</h2><p>Клиент: <strong>'.esc_html($auth['client_name']).'</strong> (название указано клиентом).</p><p>Возврат: <code>'.esc_html($auth['redirect_uri']).'</code></p><p>Права: <code>'.esc_html(implode(' ',$auth['scopes'])).'</code>. Записи проходят sandbox и подтверждение в WordPress.</p>';
         $sites=$core->sites($owner);
         if(!$sites){echo '<p>Сначала <a href="'.esc_url(home_url('/wpai-cloud/connect')).'">подключите свой сайт</a>, затем повторите подключение ИИ.</p>';return;}
-        echo '<form method="post">';wp_nonce_field($action,'wpai_nonce');
+        // Keep the consent POST target explicit and rebuild its query only
+        // from the already-validated authorization request. This preserves the
+        // OAuth parameters required when the POST revalidates client/state/PKCE.
+        $formQuery=[
+            'client_id'=>$auth['client_id'],
+            'redirect_uri'=>$auth['redirect_uri'],
+            'response_type'=>'code',
+            'scope'=>implode(' ',$auth['scopes']),
+            'state'=>$auth['state'],
+            'code_challenge'=>$auth['challenge'],
+            'code_challenge_method'=>'S256',
+            'resource'=>$auth['resource']
+        ];
+        $formAction=add_query_arg($formQuery,'/wpai-cloud/oauth/authorize');
+        echo '<form method="post" action="'.esc_url($formAction).'">';wp_nonce_field($action,'wpai_nonce');
         foreach($sites as $s)echo '<label><input type="checkbox" name="sites[]" value="'.esc_attr($s['id']).'"> '.esc_html($s['home']).'</label>';
         echo '<button name="decision" value="allow">Разрешить выбранные сайты</button> <button name="decision" value="deny">Отказать</button></form>';
     }
