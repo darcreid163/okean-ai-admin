@@ -137,11 +137,33 @@ async function ready(url) {
       window.__freshOAuthCsp=window.__freshOAuthCsp||[];
       window.__freshOAuthCsp.push({blockedURI:event.blockedURI,effectiveDirective:event.effectiveDirective,originalPolicy:event.originalPolicy});
     }));
-    await freshOAuthPage.goto(central+'/wpai-cloud/oauth/authorize');
+    const freshTrace=[];
+    freshOAuthPage.on('request',request=>{if(request.method()==='POST')freshTrace.push({event:'request',url:request.url(),method:request.method(),headers:request.headers()});});
+    freshOAuthPage.on('requestfailed',request=>freshTrace.push({event:'requestfailed',url:request.url(),method:request.method(),failure:request.failure()?.errorText}));
+    freshOAuthPage.on('console',message=>freshTrace.push({event:'console',type:message.type(),text:message.text()}));
+    freshOAuthPage.on('pageerror',error=>freshTrace.push({event:'pageerror',message:error.message}));
+    const freshDocumentResponse=await freshOAuthPage.goto(central+'/wpai-cloud/oauth/authorize');
+    const freshResponseHeaders=await freshDocumentResponse.headersArray();
     for (const field of await freshOAuthPage.locator('input[name="sites[]"]').all()) await field.check();
     const freshCallbackPromise=freshOAuthPage.waitForResponse(response=>response.url().startsWith(native+'/oauth-client/callback?'),{timeout:10000});
     await freshOAuthPage.getByRole('button',{name:'Разрешить выбранные сайты',exact:true}).click({noWaitAfter:true});
-    const freshCallback=await freshCallbackPromise;
+    let freshCallback;
+    try { freshCallback=await freshCallbackPromise; }
+    catch(error) {
+      const freshState=await freshOAuthPage.evaluate(()=>({
+        url:location.href,origin:location.origin,windowOrigin:window.origin,domain:document.domain,
+        ancestorOrigins:Array.from(location.ancestorOrigins||[]),frameElement:Boolean(window.frameElement),
+        referrer:document.referrer,isSecureContext:window.isSecureContext,documentURL:document.URL,
+        form:document.querySelector('form')?.outerHTML,
+        formActionAttribute:document.querySelector('form')?.getAttribute('action'),
+        formAction:document.querySelector('form')?.action,formTarget:document.querySelector('form')?.target,
+        cspViolations:window.__freshOAuthCsp||[]
+      }));
+      console.error('Fresh-tab OAuth CSP failure:',JSON.stringify({
+        message:error.message,state:freshState,headers:freshResponseHeaders,trace:freshTrace
+      },null,2));
+      throw error;
+    }
     verify(freshCallback.status()===200,'Fresh-tab OAuth callback did not return HTTP 200');
     verify(freshOAuthViolations.length===0,'Fresh-tab OAuth consent triggered CSP violation');
     console.log('Fresh-tab OAuth control:',JSON.stringify({
