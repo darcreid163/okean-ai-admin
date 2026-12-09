@@ -207,6 +207,29 @@ if($phase==='seed') {
     cloudUpgradeAssert(file_put_contents($snapshot,Security::canonical($state))!==false,'Cannot persist private fixture snapshot');
 } else {
     $state=json_decode(file_get_contents($snapshot),true,512,JSON_THROW_ON_ERROR);
+    if(WPAI_CLOUD_VERSION==='0.3.11') {
+        cloudUpgradeCloudSchema(false);
+        cloudUpgradeAssert(cloudUpgradeSame(cloudUpgradeCloudPlanSnapshot(),$state['cloud_plan_snapshot']),'Historical Cloud plan rows changed during restore');
+    } else {
+        cloudUpgradeCloudSchema(true);
+        $currentCloudPlans=cloudUpgradeCloudPlanSnapshot();
+        $legacyKeys=array_column($state['cloud_plan_snapshot']['versions'],'version_key');
+        $legacyPlanSlugs=array_column($state['cloud_plan_snapshot']['plans'],'slug');
+        $legacyVersions=array_values(array_filter($currentCloudPlans['versions'],static fn($row)=>in_array($row['version_key'],$legacyKeys,true)));
+        $legacyPlans=array_values(array_filter($currentCloudPlans['plans'],static fn($row)=>in_array($row['slug'],$legacyPlanSlugs,true)));
+        cloudUpgradeAssert(cloudUpgradeSame($legacyVersions,$state['cloud_plan_snapshot']['versions']),'Legacy plan-version rows changed during schema v1→v2 migration');
+        cloudUpgradeAssert(cloudUpgradeSame($legacyPlans,$state['cloud_plan_snapshot']['plans']),'Legacy plan rows changed during schema v1→v2 migration');
+        $v3=$wpdb->get_results("SELECT p.slug,v.version_key,v.scheme,v.quota_status,v.monthly_actions FROM ".$wpdb->prefix."wpai_plans p INNER JOIN ".$wpdb->prefix."wpai_plan_versions v ON v.plan_id=p.id WHERE v.scheme='tariffs_v3' ORDER BY p.slug",ARRAY_A);
+        $actual=[];foreach($v3 as $row)$actual[$row['slug']]=$row;
+        $expectedV3=['free'=>50,'daily'=>500,'pro'=>2000,'business'=>5000,'businesspro'=>10000];
+        $actualSlugs=array_keys($actual);$expectedSlugs=array_keys($expectedV3);sort($actualSlugs,SORT_STRING);sort($expectedSlugs,SORT_STRING);
+        cloudUpgradeAssert($actualSlugs===$expectedSlugs,'Tariff-v3 seed does not contain exactly five canonical plan rows');
+        foreach($expectedV3 as $slug=>$quota) cloudUpgradeAssert(($actual[$slug]['version_key']??'')===strtoupper($slug).'_V5' && ($actual[$slug]['quota_status']??'')==='approved' && (int)($actual[$slug]['monthly_actions']??-1)===$quota,'Tariff-v3 seed mismatch for '.$slug);
+        $legacyMeta=$wpdb->get_results("SELECT version_key,scheme,quota_status FROM ".$wpdb->prefix."wpai_plan_versions WHERE version_key IN ('FREE_V1','PRO_V1','POWER_V1','AGENCY_V1','SCALE_V1') ORDER BY version_key",ARRAY_A);
+        cloudUpgradeAssert(count($legacyMeta)===5,'Legacy plan-version metadata rows were removed');
+        foreach($legacyMeta as $row) cloudUpgradeAssert(($row['scheme']??'')==='legacy_monthly_v1' && ($row['quota_status']??'')==='approved','Legacy plan-version defaults were not preserved for '.$row['version_key']);
+        cloudUpgradeCloudRestContract();
+    }
     $retained=['balances','sites','tokens','requests','batch_steps','oauth_clients','oauth_codes','oauth_grants','oauth_refresh','oauth_access'];
     // The daily cutover changes the account and audit rows only; all retained
     // payment-independent ledgers, credentials, sites and OAuth rows stay exact.
