@@ -9,6 +9,7 @@ final class CreationIntentMcpRequest {
  private $body;
  public function __construct($body){$this->body=$body;}
  public function get_json_params(){return $this->body;}
+ public function get_body(){return wp_json_encode($this->body);}
 }
 function ciRestAliasCreate($title,array $data){
  $request=new WP_REST_Request('POST','/okean-ai/v1/elementor/create-page');
