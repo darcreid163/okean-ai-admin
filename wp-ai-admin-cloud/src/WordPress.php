@@ -324,7 +324,7 @@ final class WordPress {
         $pricesApproved=false;
         $paidPlans=false;
         try {
-            $policy=Settings::catalogPolicy();
+            $policy=Settings::policy();
             $free=$policy['plans']['free']??[];
             $freeActions=(int)($free['limit']??0);
             $freePeriod=(string)($free['period']??'');
@@ -334,7 +334,7 @@ final class WordPress {
         $licenseEngine=class_exists(Licenses::class)&&method_exists(Core::class,'siteActivateLicense');
         $freeReady=$configured&&$licenseEngine&&$freeActions===50&&$freePeriod==='daily';
         $paidReady=$configured&&$licenseEngine&&$pricesApproved&&$paidPlans;
-        $billingReady=$configured&&class_exists(WooCommercePayments::class)&&class_exists(\WC_Order::class)
+        $billingReady=$configured&&$pricesApproved&&$paidPlans&&class_exists(WooCommercePayments::class)&&class_exists(\WC_Order::class)
             &&function_exists('robokassa_payment_get_callback_password')
             &&function_exists('robokassa_payment_is_valid_callback_signature');
         return [
