@@ -5,8 +5,8 @@ define('ABSPATH',__DIR__.'/');
 class WP_Error {public function __construct(public $code,private $message,public $data=[]){}public function get_error_message(){return $this->message;}}
 function is_wp_error($r){return $r instanceof WP_Error;}
 function is_ssl(){return !isset($_GET['fixture_http']);}
-function is_user_logged_in(){return true;}
-function current_user_can($cap){return !isset($_GET['fixture_reader']);}
+function is_user_logged_in(){return !isset($_GET['fixture_logged_out']);}
+function current_user_can($cap){return !isset($_GET['fixture_reader'])&&!isset($_GET['fixture_logged_out']);}
 function get_current_user_id(){return 7;}
 function home_url($p=''){return 'https://okean.market'.$p;}
 function untrailingslashit($s){return rtrim($s,'/');}
