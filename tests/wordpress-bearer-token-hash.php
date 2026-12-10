@@ -1,6 +1,8 @@
 <?php
 if (!defined('ABSPATH')) exit;
 function cloud_only_assert($ok,$message){if(!$ok)throw new RuntimeException($message);}
+// Simulate a historical installation before the one-time cutover marker was written.
+delete_option('oai_native_auth_cutover_v1');
 $legacy='legacy-local-bearer-secret-'.wp_generate_password(24,false,false);
 update_option('oai_bearer_token',$legacy,false);
 update_option('oai_bearer_token_hash',hash('sha256',$legacy),false);

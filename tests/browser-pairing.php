@@ -87,6 +87,8 @@ $stateRetry=begin('https://okean.market');$codeRetry=approve('https://okean.mark
 $state2=begin('https://wpaiadmin.ru');$code2=approve('https://wpaiadmin.ru',$state2);$site2=$pairing->complete('42',$state2,$code2,$now);
 check(count($core->sites('42'))===2&&$site2['id']!==$site['id'],'Two-site registration failed');
 $access=$core->mint('42',[$site['id'],$site2['id']],['mcp:read','mcp:write'],$now);$actor=$core->authenticate($access['access_token'],$now);
+try{$catalog=$core->catalog($actor,$site['id'],$now);}catch(Fault $e){throw new RuntimeException('Signed Native catalog dispatch failed: '.$e->reason);}
+check(in_array('wp.get_site',array_column($catalog,'name'),true),'Native MCP catalog omitted wp.get_site');
 foreach([$site,$site2] as $s){$r=$core->call($actor,$s['id'],'wp.get_site',[],'read-'.$s['id'],$now);check($r['state']==='succeeded','Read dispatch failed');$json=str_replace('\\/','/',json_encode($r,JSON_UNESCAPED_SLASHES));check(str_contains($json,$s['home']),'Read crossed site boundary');}
 $state3=begin('https://okean.market');$code3=approve('https://okean.market',$state3);$again=$pairing->complete('42',$state3,$code3,$now);check($again['id']===$site['id']&&count($core->sites('42'))===2,'Reconnect duplicated site');
 $freshToken=$transport->lastToken;$state3Pending=get_option('wpai_pair_request_'.hash('sha256',$state3));$state3Verifier=$vault->open($state3Pending['verifier'],'pairing:'.$state3);$core->disconnect('42',$site['id'],$now);
