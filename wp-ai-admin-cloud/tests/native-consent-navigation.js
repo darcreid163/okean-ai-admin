@@ -2,7 +2,7 @@
 // Cloud-owned connect initiation; Native proves the authenticated WP admin session and returns a one-use code.
 const assert=require('node:assert/strict'),net=require('node:net'),path=require('node:path'),fs=require('node:fs'),os=require('node:os');
 const {spawn}=require('node:child_process'),{chromium}=require('playwright');
-let checks=0,refererMode='cloud';
+let checks=0;
 function verify(ok,message){assert(ok,message);checks++;}
 async function port(){const s=net.createServer();await new Promise(r=>s.listen(0,'127.0.0.1',r));const p=s.address().port;await new Promise(r=>s.close(r));return p;}
 (async()=>{
@@ -16,16 +16,7 @@ async function port(){const s=net.createServer();await new Promise(r=>s.listen(0
    const req=route.request(),u=new URL(req.url());verify(u.pathname==='/wpai-cloud/pair/callback','Callback target changed');callbacks.push({query:Object.fromEntries(u.searchParams),method:req.method(),referer:req.headers().referer});
    await route.fulfill({status:200,contentType:'text/html',body:'<!doctype html><h1>Cloud callback reached</h1>'});
   });
-  await context.route(origin+'/**',async route=>{
-   const req=route.request(),u=new URL(req.url());
-   if(u.pathname==='/wp-admin/admin-post.php'&&req.method()==='GET'){
-    const headers={...req.headers()};delete headers.referer;
-    if(refererMode==='cloud')headers.referer='https://wpaiadmin.ru/';
-    else if(refererMode==='evil')headers.referer='https://attacker.example/';
-    await route.continue({headers});
-   }else await route.continue();
-  });
-  const page=await context.newPage(),url=origin+'/wp-admin/admin-post.php?action=oai_gateway_pair&state='+'s'.repeat(43);
+  const page=await context.newPage(),url=origin+'/wp-admin/admin-post.php?action=oai_gateway_pair&state='+'s'.repeat(43)+'&fixture_referer=cloud';
   let response=await page.goto(url);await page.waitForURL('https://wpaiadmin.ru/wpai-cloud/pair/callback?*',{timeout:5000});
   verify(callbacks.length===1&&callbacks[0].method==='GET','Cloud callback not reached with GET');
   const cb=callbacks[0];verify(cb.query.state==='s'.repeat(43)&&/^[A-Za-z0-9_-]{43}$/.test(cb.query.code),'One-use code/state not returned');
@@ -33,9 +24,8 @@ async function port(){const s=net.createServer();await new Promise(r=>s.listen(0
   const options=await (await fetch('http://127.0.0.1:'+p+'/fixture-options')).json();
   verify(options.codes===1&&options.credentials===0&&options.mcp_enabled===false&&options.browser_states===1,'Pairing must not create credentials or restore local MCP toggle');
   response=await page.goto(url);verify(response.status()===409,'Browser pairing state was reusable');
-  refererMode='none';response=await page.goto(url.replace('s'.repeat(43),'a'.repeat(43)));verify(response.status()===403,'Missing Cloud referrer was accepted');
-  refererMode='evil';response=await page.goto(url.replace('s'.repeat(43),'b'.repeat(43)));verify(response.status()===403,'Untrusted referrer was accepted');
-  refererMode='cloud';
+  response=await page.goto(url.replace('s'.repeat(43),'a'.repeat(43)).replace('&fixture_referer=cloud',''));verify(response.status()===403,'Missing Cloud referrer was accepted');
+  response=await page.goto(url.replace('s'.repeat(43),'b'.repeat(43)).replace('fixture_referer=cloud','fixture_referer=evil'));verify(response.status()===403,'Untrusted referrer was accepted');
   for(const suffix of ['&fixture_reader=1','&fixture_logged_out=1','&fixture_http=1','&fixture_wrong_home=1']){
    response=await page.goto(url+suffix);verify(response.status()===(suffix.includes('wrong_home')?400:403),'Invalid permission/HTTPS/descriptor accepted');
   }
