@@ -14,6 +14,9 @@ $pairOption=OAI_Gateway_Pairing::CREDENTIAL_PREFIX.hash('sha256',$pairToken);
 $pairRecord=['user_id'=>(int)get_current_user_id(),'site_url'=>untrailingslashit(home_url('/')),'created_at'=>$now,'status_key'=>'synthetic-upgrade-status-key'];
 update_option($pairOption,$pairRecord,false);
 
+// Rewind only the one-time cutover marker to model an actual pre-cutover database.
+// Plugin bootstrap already ran the migration before this fixture injects legacy credentials.
+delete_option('oai_native_auth_cutover_v1');
 $legacy='legacy-upgrade-local-token-'.wp_generate_password(20,false,false);
 update_option('oai_bearer_token',$legacy,false);
 update_option('oai_bearer_token_hash',hash('sha256',$legacy),false);
