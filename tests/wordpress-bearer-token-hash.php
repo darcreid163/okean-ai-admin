@@ -20,5 +20,7 @@ cloud_only_assert(OAI_REST::perm($request)===false,'Local Bearer token must not 
 $request->set_header('Authorization','Basic '.base64_encode('admin:application-password'));
 cloud_only_assert(OAI_REST::perm($request)===false,'WordPress Application Password must not provide a direct AI/technical API path');
 $request->remove_header('Authorization');
+unset($_SERVER['HTTP_AUTHORIZATION'],$_SERVER['REDIRECT_HTTP_AUTHORIZATION'],$_SERVER['PHP_AUTH_USER'],$_SERVER['PHP_AUTH_PW']);
+wp_set_current_user(1);
 cloud_only_assert(OAI_REST::perm($request)===true,'A logged-in site administrator must retain wp-admin REST access for manual administration');
 echo "Cloud-only REST authorization: PASS\n";
