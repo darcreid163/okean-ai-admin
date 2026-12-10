@@ -22,6 +22,7 @@ $options=[
     'oai_mcp_token_hash'=>str_repeat('b',64),
     'oai_mcp_token'=>'legacy-mcp',
     'oai_oauth_schema_version'=>'4',
+    'oai_mcp_enabled'=>'1',
 ];
 function get_option($key,$default=false){global $options;return array_key_exists($key,$options)?$options[$key]:$default;}
 function delete_option($key){global $options;$exists=array_key_exists($key,$options);unset($options[$key]);return $exists;}
@@ -34,7 +35,7 @@ if(!$failed instanceof WP_Error||$failed->code!=='oai_native_auth_migration_fail
 if(get_option('oai_native_auth_cutover_v1','')==='1')throw new RuntimeException('Failed migration must not set completion marker');
 $first=OAI_DB::migrate_token();
 if($first!==true||get_option('oai_native_auth_cutover_v1')!=='1')throw new RuntimeException('Successful migration did not set completion marker');
-foreach(['oai_bearer_token','oai_bearer_token_hash','oai_api_token','oai_bearer_user_id','oai_mcp_token_hash','oai_mcp_token','oai_oauth_schema_version'] as $key){
+foreach(['oai_bearer_token','oai_bearer_token_hash','oai_api_token','oai_bearer_user_id','oai_mcp_token_hash','oai_mcp_token','oai_oauth_schema_version','oai_mcp_enabled'] as $key){
     if(get_option($key,null)!==null)throw new RuntimeException('Legacy credential survived migration: '.$key);
 }
 if(count($wpdb->queries)!==2)throw new RuntimeException('Expected one failed and one successful table-retirement query');
