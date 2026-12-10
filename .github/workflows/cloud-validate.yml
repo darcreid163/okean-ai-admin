@@ -119,7 +119,7 @@ jobs:
           echo "NODE_PATH=$RUNNER_TEMP/wpai-browser-runner/node_modules" >> "$GITHUB_ENV"
       - name: Actual Cloud two-origin pairing and OAuth navigation
         run: node wp-ai-admin-cloud/tests/browser-navigation.js
-      - name: Actual Native consent allow, deny, manual and security boundaries
+      - name: Actual Native Cloud-origin ownership proof and local-consent removal
         run: node wp-ai-admin-cloud/tests/native-consent-navigation.js
 
   wordpress-upgrade:
