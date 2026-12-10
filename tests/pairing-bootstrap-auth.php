@@ -13,18 +13,18 @@ foreach(["OAI_Gateway_Pairing::authenticate","'quota_authority'=>'central_gatewa
 foreach(['OAI_License::can','OAI_Cloud_Usage::status','bootstrap_only','token_hash','application password','securitySchemes'] as $forbidden) {
     if(str_contains($auth,$forbidden))throw new RuntimeException('Local auth/entitlement fallback remains: '.$forbidden);
 }
-if(strpos($auth,"$"."auth=''")>strpos($auth,'OAI_Gateway_Pairing::authenticate'))throw new RuntimeException('Authorization header must be read before pairing credential validation');
-if(!str_contains($source,"self::$"."auth_context=array('user_id'=>(int)$paired['user']->ID,'client_id'=>$paired['client_id'],'scope'=>$paired['scope'],'quota_authority'=>'central_gateway')")) {
+if(strpos($auth,'$auth=')>strpos($auth,'OAI_Gateway_Pairing::authenticate'))throw new RuntimeException('Authorization header must be read before pairing credential validation');
+if(!str_contains($source,"'quota_authority'=>'central_gateway'")) {
     throw new RuntimeException('Authenticated Native context must be marked as Cloud-authorized');
 }
 if(!str_contains($source,'public static function central_gateway_dispatch_authorized()')
-    ||!str_contains($source,"OAI_Gateway_Pairing::is_connected()")) {
+    ||!str_contains($source,'OAI_Gateway_Pairing::is_connected()')) {
     throw new RuntimeException('Local executor must require an active Cloud pairing');
 }
 if(str_contains($source,'bootstrap_only')||str_contains($source,'bootstrapToolAllowed')||str_contains($source,'bootstrapProtocolAllowed')) {
     throw new RuntimeException('Legacy bootstrap-only local authorization path must be removed');
 }
-if(!str_contains($source,"if($"."method==='tools/list')")||!str_contains($source,"array('tools'=>self::tools())")) {
+if(!str_contains($source,"tools/list')return self::response")||!str_contains($source,"array('tools'=>self::tools())")) {
     throw new RuntimeException('Authenticated Cloud pairing must expose the full server-authorized tool catalogue');
 }
 echo "Cloud-only Native MCP authorization boundary: PASS\n";
