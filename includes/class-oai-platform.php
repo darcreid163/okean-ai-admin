@@ -71,9 +71,8 @@ class OAI_Platform {
    'upgrade_contract'=>array(
     'site_identity_persistent'=>true,
     'installation_identity_persistent'=>true,
-    'cloud_core_oauth_only'=>true,
-    'native_oauth_routes_disabled'=>true,
-    'native_pairing_credentials_preserved'=>true,
+    'oauth_schema_in_place'=>true,
+    'oauth_tokens_not_reset_by_plugin_upgrade'=>true,
     'test_automation_build_bound'=>true,
     'ai_lifecycle_build_bound'=>true
    ),
@@ -117,9 +116,9 @@ class OAI_Platform {
   $add('identity.installation_id',self::installation_id()!=='',array('installation_id'=>self::installation_id()));
   $add('database.connection',isset($wpdb)&&$wpdb->dbh,array('prefix'=>isset($wpdb)?$wpdb->prefix:null));
   $add('wordpress.rest',function_exists('register_rest_route'));
-  $main_auth_source=(string)@file_get_contents(OAI_DIR.'okean-ai-admin.php');
-  $mcp_auth_source=(string)@file_get_contents(OAI_DIR.'includes/class-oai-mcp.php');
-  $add('native.oauth_routes_disabled',strpos($main_auth_source,'OAI_MCP_OAuth')===false&&strpos($mcp_auth_source,'OAI_MCP_OAuth')===false&&strpos($main_auth_source,'class-oai-mcp-oauth.php')===false);
+  $oauth_schema_version=class_exists('OAI_MCP_OAuth')?(int)OAI_MCP_OAuth::SCHEMA_VERSION:0;
+  $installed_oauth_schema_version=(int)get_option('oai_oauth_schema_version',0);
+  $add('oauth.schema_version',$oauth_schema_version>0&&$installed_oauth_schema_version===$oauth_schema_version,array('expected_schema_version'=>$oauth_schema_version,'installed_schema_version'=>$installed_oauth_schema_version));
   $release=self::release_profile();
   $add('commercial.release_profile',
    defined('OAI_VERSION')&&version_compare(OAI_VERSION,'2.1.0','>=')
@@ -161,7 +160,15 @@ class OAI_Platform {
    &&strpos($ta_source,"'allowed_post_ids'=>array()")!==false
    &&strpos($ta_source,"'action_count'=>0")!==false
   );
-  $add('commercial.cloud_core_auth_only',strpos($main_auth_source,'OAI_MCP_OAuth')===false&&strpos($admin_source,'OAI_MCP_OAuth')===false&&strpos($mcp_auth_source,'OAI_License::can')===false,array('native_oauth_disabled'=>true,'local_entitlement_checks_disabled'=>strpos($mcp_auth_source,'OAI_License::can')===false));
+  $oauth_tables_ok=true;
+  if(class_exists('OAI_MCP_OAuth')){
+   foreach(array(OAI_MCP_OAuth::clients_table(),OAI_MCP_OAuth::codes_table(),OAI_MCP_OAuth::tokens_table()) as $table){
+    $found=$wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s',$table));
+    if((string)$found!==$table)$oauth_tables_ok=false;
+   }
+  }else $oauth_tables_ok=false;
+  $oauth_schema_ready=$oauth_tables_ok&&$oauth_schema_version>0&&$installed_oauth_schema_version===$oauth_schema_version;
+  $add('commercial.oauth_schema_ready',$oauth_schema_ready,array('schema_version'=>$installed_oauth_schema_version,'expected_schema_version'=>$oauth_schema_version,'tables_ready'=>$oauth_tables_ok));
   $admin_source=(string)@file_get_contents(OAI_DIR.'includes/class-oai-admin.php');
   $generic_test_defaults=class_exists('OAI_Test_Automation')
    &&OAI_Test_Automation::FILE_PREFIX==='wp-ai-admin-tests/'
@@ -174,13 +181,12 @@ class OAI_Platform {
    &&OAI_Admin::OPERATIONS_PER_PAGE===25
    &&OAI_Admin::ACTION_TABLE_LIMIT===50
    &&method_exists('OAI_Admin','page')
-   &&strpos($admin_source,'OAI_Gateway_Pairing::connections_url()')!==false
-   &&strpos($admin_source,'OAI_MCP_OAuth')===false;
+   &&strpos($admin_source,'oai_disconnect_all')!==false;
   $add('commercial.admin_ui_contract',$admin_ui_ok,array(
    'operations_per_page'=>class_exists('OAI_Admin')?OAI_Admin::OPERATIONS_PER_PAGE:null,
    'action_table_limit'=>class_exists('OAI_Admin')?OAI_Admin::ACTION_TABLE_LIMIT:null,
    'page_handler'=>class_exists('OAI_Admin')&&method_exists('OAI_Admin','page'),
-   'server_managed_connections'=>strpos($admin_source,'OAI_Gateway_Pairing::connections_url()')!==false
+   'disconnect_action'=>strpos($admin_source,'oai_disconnect_all')!==false
   ));
   $add('control_plane.entitlement_verifier',class_exists('OAI_Control_Plane')&&OAI_Control_Plane::CONTRACT_VERSION===1&&method_exists('OAI_Control_Plane','verify'),array('sodium_available'=>function_exists('sodium_crypto_sign_verify_detached'),'remote_enforcement'=>false));
   $caps=OAI_Capabilities::available();

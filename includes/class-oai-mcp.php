@@ -82,14 +82,13 @@ class OAI_MCP {
    && OAI_Gateway_Pairing::is_connected();
  }
  public static function permission($req){ return true; }
- private static function unauthorized($id,$err){ $message=is_wp_error($err)?$err->get_error_message():'Authorization required'; $r=self::response($id,null,array('code'=>-32001,'message'=>$message)); $r->set_status(401); $r->header('WWW-Authenticate','Bearer resource_metadata="'.esc_url_raw(home_url('/.well-known/oauth-protected-resource')).'", scope="mcp:read mcp:write"'); return $r; }
+ private static function unauthorized($id,$err){ $message=is_wp_error($err)?$err->get_error_message():'Cloud Gateway authorization required'; $r=self::response($id,null,array('code'=>-32001,'message'=>$message)); $r->set_status(401); return $r; }
  private static function has_scope($scope){
   $scope_tokens=preg_split('/\s+/',trim((string)(self::$auth_context['scope']??'')));
   return in_array($scope,$scope_tokens,true);
  }
  private static function scope_error($id,$scope){
-  $meta=array('mcp/www_authenticate'=>'Bearer resource_metadata="'.esc_url_raw(home_url('/.well-known/oauth-protected-resource')).'", scope="'.esc_attr($scope).'"');
-  return self::response($id,null,array('code'=>-32010,'message'=>'OAuth scope required: '.$scope,'_meta'=>$meta));
+  return self::response($id,null,array('code'=>-32010,'message'=>'Cloud Gateway grant lacks required scope: '.$scope));
  }
  private static function tool_requires_write($name,$args){
   if(in_array($name,array('woodmart_update_setting_sandbox','wp_option_update_sandbox','system_regression_run','system_regression_matrix','system_operations_cleanup','batch_create','batch_resume','batch_pause','batch_retry','batch_cancel','batch_rollback','gutenberg_patch','content_patch','woocommerce_patch','woocommerce_update_product_sandbox','woocommerce_update_order_sandbox','woocommerce_create_product_sandbox','woocommerce_create_coupon_sandbox','woocommerce_update_coupon_sandbox','media_upload_sandbox','media_import_url_sandbox','media_update_alt_sandbox','media_update_title_sandbox','media_set_featured_sandbox','menu_create_sandbox','menu_add_item_sandbox','menu_remove_item_sandbox','menu_move_item_sandbox','menu_assign_location_sandbox','elementor_patch_container_settings','elementor_patch_page_layout','elementor_create_draft','elementor_patch_widget','elementor_patch_fragment','elementor_patch_settings','file_write_sandbox','wordpress_create_draft','wordpress_update_sandbox','operation_reject','operation_approve','operation_apply','operation_rollback'),true)) return true;

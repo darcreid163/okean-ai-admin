@@ -82,6 +82,7 @@ class OAI_REST {
   register_rest_route($n,'/woodmart/setting-sandbox',array('methods'=>'POST','callback'=>array('OAI_Woodmart','sandbox'))+$args);
   register_rest_route($n,'/status',array('methods'=>'GET','callback'=>array(__CLASS__,'status'))+$args);
   register_rest_route($n,'/mcp/status',array('methods'=>'GET','callback'=>array('OAI_MCP','info'))+$args);
+  register_rest_route($n,'/mcp/token',array('methods'=>'POST','callback'=>array('OAI_MCP','admin_generate_token'))+$args);
   register_rest_route($n,'/license/status',array('methods'=>'GET','callback'=>array(__CLASS__,'license_status'))+$args);
   register_rest_route($n,'/auth/status',array('methods'=>'GET','callback'=>array(__CLASS__,'auth_status'))+$args);
   register_rest_route($n,'/agent/intent',array('methods'=>'POST','callback'=>array(__CLASS__,'intent_normalize'))+$args);
