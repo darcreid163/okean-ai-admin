@@ -21,7 +21,7 @@ add_action('before_woocommerce_init', function(){
 });
 define('OAI_VERSION','2.1.21');
 define('OAI_BUILD_ID','2.1.21-cloud-auth-cutover-20261210');
-define('OAI_DB_VERSION',25);
+define('OAI_DB_VERSION',26);
 define('OAI_MCP_VERSION','2025-06-18');
 define('OAI_COPYRIGHT','Авторские права Андриянов Н.Г.');
 define('OAI_RELEASE_CHANNEL','commercial_beta');

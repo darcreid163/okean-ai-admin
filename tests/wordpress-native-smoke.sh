@@ -54,7 +54,7 @@ if ! wp_test plugin is-active okean-ai-admin; then
   wp_test plugin list >&2 || true
   exit 1
 fi
-wp_test eval 'if (!defined("OAI_DB_VERSION") || OAI_DB_VERSION < 25 || !class_exists("OAI_Quota")) { throw new RuntimeException("Current Native bootstrap/schema 25 did not load"); } echo "PASS: Native bootstrap/schema loaded\\n";'
+wp_test eval 'if (!defined("OAI_DB_VERSION") || OAI_DB_VERSION < 26 || !class_exists("OAI_Quota")) { throw new RuntimeException("Current Native bootstrap/schema 26 did not load"); } echo "PASS: Native bootstrap/schema loaded\\n";'
 # Disposable Local Owner fixture must not grant a local entitlement or quota without signed Cloud authority.
 OAI_DISPOSABLE_WP_TEST=1 wp_test eval-file "$GITHUB_WORKSPACE/tests/wordpress-local-owner-quota.php"
 # Run the complete live Native self-test against the freshly installed current schema.
@@ -75,7 +75,6 @@ OAI_DISPOSABLE_WP_TEST=1 wp_test eval-file "$GITHUB_WORKSPACE/tests/wordpress-ab
 # File snapshots distinguish missing targets from existing files that exceed read limits.
 OAI_DISPOSABLE_WP_TEST=1 wp_test eval-file "$GITHUB_WORKSPACE/tests/wordpress-file-snapshot.php"
 OAI_DISPOSABLE_WP_TEST=1 wp_test eval-file "$GITHUB_WORKSPACE/tests/wordpress-file-lifecycle.php"
-# OAuth registration bounds, retention and atomic global capacity under concurrent requests.
 # Disposable site only: exercise the additive Native 23 -> 25 schema migration,
 # preserving Cloud pairing identity and pending sandbox operations while retiring local credentials.
 wp_test eval-file "$GITHUB_WORKSPACE/tests/wordpress-quota-upgrade-23-24.php"
