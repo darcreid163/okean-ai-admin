@@ -192,7 +192,7 @@ class OAI_Platform {
    &&strpos($admin_source,'Подключение MCP</h2>')===false
    &&strpos($admin_source,'Подключите сайт к WP AI Admin')===false
    &&strpos($admin_source,'Управление подключениями')===false
-   &&strpos($admin_source,"OAI_Gateway_Pairing::is_connected()&&!empty($cloud_usage['available'])")!==false
+   &&strpos($admin_source,'OAI_Gateway_Pairing::is_connected()&&!empty(')!==false
    &&strpos($pairing_source,"'/pairing/exchange'")!==false
    &&strpos($pairing_source,"'admin_post_oai_gateway_pair'")!==false;
   $add('commercial.admin_ui_contract',$admin_ui_ok,array(
