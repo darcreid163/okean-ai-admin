@@ -77,6 +77,8 @@ $static_options=[
  'oai_oauth_pruned_at'=>1234567890,
  'oai_gateway_active_credential_hash'=>str_repeat('f',64),
  'oai_gateway_paired'=>1,
+ 'oai_native_auth_cutover_v1'=>'1',
+ 'oai_native_mcp_toggle_retired_v1'=>'1',
 ];
 foreach($static_options as $key=>$value)update_option($key,$value,false);
 update_option('oai_third_party_sentinel','must-survive',false);
