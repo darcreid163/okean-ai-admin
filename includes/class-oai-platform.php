@@ -161,6 +161,7 @@ class OAI_Platform {
    &&strpos($ta_source,"'allowed_post_ids'=>array()")!==false
    &&strpos($ta_source,"'action_count'=>0")!==false
   );
+  $admin_source=(string)@file_get_contents(OAI_DIR.'includes/class-oai-admin.php');
   $add('commercial.cloud_core_auth_only',strpos($main_auth_source,'OAI_MCP_OAuth')===false&&strpos($admin_source,'OAI_MCP_OAuth')===false&&strpos($mcp_auth_source,'OAI_License::can')===false,array('native_oauth_disabled'=>true,'local_entitlement_checks_disabled'=>strpos($mcp_auth_source,'OAI_License::can')===false));
   $admin_source=(string)@file_get_contents(OAI_DIR.'includes/class-oai-admin.php');
   $generic_test_defaults=class_exists('OAI_Test_Automation')
