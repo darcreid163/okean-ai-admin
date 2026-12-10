@@ -82,7 +82,7 @@ function runRobokassaPaymentsTests(\WPAICloudGateway\Store $store,\WPAICloudGate
     $deliveryVault=new \WPAICloudGateway\Vault(str_repeat('z',32));
     $revealed=\WPAICloudGateway\LicenseDelivery::reveal($store,$deliveryVault,(string)$order->get_id(),$owner,time());
     robokassaPaymentCheck(preg_match(\WPAICloudGateway\Licenses::KEY_PATTERN,$revealed)===1,'one-time reveal must return the generated key');
-    $siteHome='https://robokassa-activation-'.$transactionSeed.'.example.test';
+    $siteHome='https://robokassa-activation-'.$transactionSeed.'.example.com';
     $siteStatusKey=hash('sha256','site-status-'.$transactionSeed);
     $site=$core->connect($owner,$siteHome,'fixture-site-token-'.$transactionSeed,$now,false,hash('sha256',$siteStatusKey));
     $activation=$core->siteActivateLicense($siteHome,$siteStatusKey,$revealed,time());
@@ -106,7 +106,7 @@ function runRobokassaPaymentsTests(\WPAICloudGateway\Store $store,\WPAICloudGate
     robokassaPaymentCheck((int)$second['expires_at']>(int)$first['expires_at'],'same-plan renewal must extend from the existing expiry');
     $secondBeforeActivation=$store->row('SELECT plan,license_id FROM '.$store->table('accounts').' WHERE owner=?',[$owner]);
     robokassaPaymentCheck($secondBeforeActivation['plan']==='pro'&&$secondBeforeActivation['license_id']===$first['license_id'],'renewal purchase must leave the current entitlement in place until the new key is entered');
-    $secondDeliveryKey=\\WPAICloudGateway\\LicenseDelivery::reveal($store,new \\WPAICloudGateway\\Vault(str_repeat('z',32)),(string)$renewal->get_id(),$owner,time());
+    $secondDeliveryKey=\WPAICloudGateway\LicenseDelivery::reveal($store,new \WPAICloudGateway\Vault(str_repeat('z',32)),(string)$renewal->get_id(),$owner,time());
     $secondActivation=$core->siteActivateLicense($siteHome,$siteStatusKey,$secondDeliveryKey,time());
     robokassaPaymentCheck($secondActivation['activated']===true&&$secondActivation['idempotent']===false,'renewal key must activate through the paired site');
     $secondCurrent=$store->row('SELECT plan,license_id FROM '.$store->table('accounts').' WHERE owner=?',[$owner]);
@@ -134,7 +134,7 @@ function runRobokassaPaymentsTests(\WPAICloudGateway\Store $store,\WPAICloudGate
     // Partial refunds are recorded but must never reduce or revoke the active plan.
     $thirdOrder=new WC_Order($baseOrderId+5,991,[new WC_Order_Item_Product(296,'WPAI-PRO-1M',1499)],1499.0,'RUB','robokassa','rk-op-'.$transactionSeed.'-third');
     $third=\WPAICloudGateway\WooCommercePayments::settle($store,$policy,$thirdOrder,new \WPAICloudGateway\Vault(str_repeat('z',32)));
-    $thirdKey=\\WPAICloudGateway\\LicenseDelivery::reveal($store,new \\WPAICloudGateway\\Vault(str_repeat('z',32)),(string)$thirdOrder->get_id(),$owner,time());
+    $thirdKey=\WPAICloudGateway\LicenseDelivery::reveal($store,new \WPAICloudGateway\Vault(str_repeat('z',32)),(string)$thirdOrder->get_id(),$owner,time());
     $thirdActivation=$core->siteActivateLicense($siteHome,$siteStatusKey,$thirdKey,time());
     robokassaPaymentCheck($thirdActivation['activated']===true,'third paid key must activate before partial-refund tests');
     $partial=\WPAICloudGateway\WooCommercePayments::refund($store,$policy,$thirdOrder,'rk_refund_partial_'.$transactionSeed,300.0,false);
