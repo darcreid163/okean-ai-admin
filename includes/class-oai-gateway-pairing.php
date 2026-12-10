@@ -256,21 +256,19 @@ class OAI_Gateway_Pairing {
   if(!current_user_can('manage_options')||!is_string($hash)||!preg_match('/^[a-f0-9]{64}$/D',$hash))return self::fail('oai_pair_revoke_denied',403);
   $key=self::CREDENTIAL_PREFIX.$hash;$r=get_option($key,null);
   if(!is_array($r)||(int)$r['user_id']!==get_current_user_id())return self::fail('oai_pair_revoke_denied',403);
+  $activeHash=get_option(self::ACTIVE_CREDENTIAL_OPTION,null);
+  $isActive=$activeHash===$hash;
+  // Fence the active key before deleting any retry material. If cleanup fails,
+  // the site stays disconnected rather than retaining a usable signer.
+  if($isActive)update_option(self::ACTIVE_CREDENTIAL_OPTION,'revoked',false);
   $exchangeKey=is_string($r['pair_exchange_key']??null)?$r['pair_exchange_key']:'';
   if(preg_match('/^oai_pair_exchange_[a-f0-9]{64}$/D',$exchangeKey)){
    $codeKey='oai_pair_code_'.substr($exchangeKey,strlen('oai_pair_exchange_'));
    if(is_array(get_option($codeKey,null))&&!delete_option($codeKey))return self::fail('oai_pair_exchange_revoke_failed',503);
    if(is_array(get_option($exchangeKey,null))&&!delete_option($exchangeKey))return self::fail('oai_pair_exchange_revoke_failed',503);
   }
-  $activeHash=get_option(self::ACTIVE_CREDENTIAL_OPTION,null);
-  if($activeHash===$hash)update_option(self::ACTIVE_CREDENTIAL_OPTION,'revoked',false);
   delete_option($key);delete_option('oai_cloud_usage_'.substr($hash,0,32));
-  if(preg_match('/^oai_pair_exchange_[a-f0-9]{64}$/D',$exchangeKey)){
-   $codeKey='oai_pair_code_'.substr($exchangeKey,strlen('oai_pair_exchange_'));
-   if(is_array(get_option($codeKey,null))&&!delete_option($codeKey))return self::fail('oai_pair_exchange_revoke_failed',503);
-   if(is_array(get_option($exchangeKey,null))&&!delete_option($exchangeKey))return self::fail('oai_pair_exchange_revoke_failed',503);
-  }
-  if($activeHash===$hash||!self::has_credentials()){delete_option(self::CONNECTED_OPTION);self::$connected=false;}
+  if($isActive||!self::has_credentials()){delete_option(self::CONNECTED_OPTION);self::$connected=false;}
   return true;
  }
  public static function cleanup($key){

@@ -42,9 +42,11 @@ class BrowserTransport implements Transport,PairingTransport {
   return at($home,7,function()use($action,$p){global $now;if($action==='capabilities')return ['protocol'=>'wpai-browser-pairing-v1','site_url'=>$this->wrongSite?'https://mismatch.example':untrailingslashit(home_url('/'))];$r=OAI_Gateway_Pairing::exchange($p,$now);if(is_wp_error($r))throw new Fault($r->code,401);$this->lastToken=$r['token'];if($this->dropNextPairingResponse){$this->dropNextPairingResponse=false;throw new Fault('upstream_outcome_unknown',502);}return $r;});
  }
  public function rpc(string $home,string $token,array $p):array {
-  return at($home,7,function()use($token,$p,$home){global $now;$body=Security::canonical($p);$actor=OAI_Gateway_Pairing::authenticate($token,$body,$now);if(!$actor)throw new Fault('upstream_outcome_unknown',502);
-   if(($p['params']['name']??'')==='system_manifest')return ['jsonrpc'=>'2.0','id'=>$p['id'],'result'=>['content'=>[['type'=>'text','text'=>json_encode(['plugin_name'=>'WP AI Admin','site_id'=>'site-'.hash('sha256',$home),'installation_id'=>'inst-'.hash('sha256',$home),'release'=>['production_defaults'=>['direct_live_writes'=>false]]])]]]];
-   if($p['method']==='tools/list')return ['jsonrpc'=>'2.0','id'=>$p['id'],'result'=>['tools'=>[['name'=>'wp.get_site','inputSchema'=>['type'=>'object']]]]];
+  return at($home,7,function()use($token,$p,$home){global $now;$body=Security::canonical($p);
+   if(($p['params']['name']??'')==='system_manifest'){
+    $actor=OAI_Gateway_Pairing::authenticate($token,$body,$now);if(!$actor)throw new Fault('upstream_outcome_unknown',502);
+    return ['jsonrpc'=>'2.0','id'=>$p['id'],'result'=>['content'=>[['type'=>'text','text'=>json_encode(['plugin_name'=>'WP AI Admin','site_id'=>'site-'.hash('sha256',$home),'installation_id'=>'inst-'.hash('sha256',$home),'release'=>['production_defaults'=>['direct_live_writes'=>false]]])]]]];
+   }
    $_SERVER['HTTP_AUTHORIZATION']='Bearer '.$token;$req=new class($p,$body){public function __construct(private $p,private $body){}public function get_json_params(){return $this->p;}public function get_body(){return $this->body;}};$r=OAI_MCP::handle($req);return $r->data;
   });
  }
