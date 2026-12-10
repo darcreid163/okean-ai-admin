@@ -25,7 +25,7 @@ $legacyOauthTables=[
     $wpdb->prefix.'oai_oauth_tokens'
 ];
 $tables=[OAI_DB::table()];
-$options=['oai_site_id','oai_installation_id','oai_mcp_enabled','oai_mcp_token_hash','oai_oauth_schema_version','oai_native_auth_cutover_v1','oai_license','oai_bearer_token','oai_api_token','oai_bearer_token_hash','oai_bearer_user_id','oai_gateway_active_credential_hash','oai_gateway_paired',$pairCredentialOption,'wpai_upgrade_sentinel'];
+$options=['oai_site_id','oai_installation_id','oai_mcp_enabled','oai_mcp_token_hash','oai_oauth_schema_version','oai_native_auth_cutover_v1','oai_native_mcp_toggle_retired_v1','oai_license','oai_bearer_token','oai_api_token','oai_bearer_token_hash','oai_bearer_user_id','oai_gateway_active_credential_hash','oai_gateway_paired',$pairCredentialOption,'wpai_upgrade_sentinel'];
 if (!class_exists('OAI_DB') || !defined('OAI_VERSION')) {
     throw new RuntimeException('Native bootstrap classes are unavailable in upgrade phase '.$phase.'; active_plugins='.wp_json_encode((array)get_option('active_plugins',array())).'; plugin_file='.realpath(WP_PLUGIN_DIR.'/okean-ai-admin/okean-ai-admin.php'));
 }
@@ -66,6 +66,7 @@ if ($phase==='seed') {
     if($phase!=='restored'){
         foreach(['oai_bearer_token','oai_api_token','oai_bearer_token_hash','oai_bearer_user_id','oai_mcp_token_hash','oai_oauth_schema_version','oai_mcp_enabled'] as $retired)$expected_options[$retired]=null;
         $expected_options['oai_native_auth_cutover_v1']='1';
+        $expected_options['oai_native_mcp_toggle_retired_v1']='1';
         nativeRestoreAssert(get_option('oai_native_auth_cutover_v1')==='1','One-time Native auth cutover marker missing');
         nativeRestoreAssert(!class_exists('OAI_MCP_OAuth'),'Native local OAuth class must be absent after upgrade');
         foreach($legacyOauthTables as $table){
