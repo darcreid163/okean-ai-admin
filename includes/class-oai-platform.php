@@ -164,6 +164,10 @@ class OAI_Platform {
   $admin_source=(string)@file_get_contents(OAI_DIR.'includes/class-oai-admin.php');
   $pairing_source=(string)@file_get_contents(OAI_DIR.'includes/class-oai-gateway-pairing.php');
   $add('commercial.cloud_core_auth_only',strpos($main_auth_source,'OAI_MCP_OAuth')===false&&strpos($admin_source,'OAI_MCP_OAuth')===false&&strpos($mcp_auth_source,'OAI_License::can')===false,array('native_oauth_disabled'=>true,'local_entitlement_checks_disabled'=>strpos($mcp_auth_source,'OAI_License::can')===false));
+  $native_mcp_cloud_authority=strpos($mcp_auth_source,'oai_mcp_enabled')===false
+   &&strpos($mcp_auth_source,'OAI_Gateway_Pairing::authenticate(')!==false
+   &&strpos($mcp_auth_source,'OAI_Gateway_Pairing::is_connected()')!==false;
+  $add('commercial.native_mcp_has_no_local_enable_toggle',$native_mcp_cloud_authority,array('local_toggle_absent'=>strpos($mcp_auth_source,'oai_mcp_enabled')===false,'cloud_pairing_authentication'=>strpos($mcp_auth_source,'OAI_Gateway_Pairing::authenticate(')!==false,'connection_status_from_pairing'=>strpos($mcp_auth_source,'OAI_Gateway_Pairing::is_connected()')!==false));
   $admin_source=(string)@file_get_contents(OAI_DIR.'includes/class-oai-admin.php');
   $generic_test_defaults=class_exists('OAI_Test_Automation')
    &&OAI_Test_Automation::FILE_PREFIX==='wp-ai-admin-tests/'
