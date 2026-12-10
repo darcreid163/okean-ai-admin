@@ -36,7 +36,7 @@ async function port(){const s=net.createServer();await new Promise(r=>s.listen(0
   refererMode='none';response=await page.goto(url.replace('s'.repeat(43),'a'.repeat(43)));verify(response.status()===403,'Missing Cloud referrer was accepted');
   refererMode='evil';response=await page.goto(url.replace('s'.repeat(43),'b'.repeat(43)));verify(response.status()===403,'Untrusted referrer was accepted');
   refererMode='cloud';
-  for(const suffix of ['&fixture_reader=1','&fixture_http=1','&fixture_wrong_home=1']){
+  for(const suffix of ['&fixture_reader=1','&fixture_logged_out=1','&fixture_http=1','&fixture_wrong_home=1']){
    response=await page.goto(url+suffix);verify(response.status()===(suffix.includes('wrong_home')?400:403),'Invalid permission/HTTPS/descriptor accepted');
   }
   response=await page.goto(origin+'/wp-admin/admin-post.php?action=oai_gateway_pair&state=invalid');verify(response.status()===400,'Invalid state accepted');
