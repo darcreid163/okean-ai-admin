@@ -155,12 +155,26 @@ class OAI_DB {
   // This is a one-time upgrade migration, not a per-request cleanup job.
   // maybe_upgrade() runs on every WordPress request; without this marker it
   // would execute DROP TABLE IF EXISTS four times on every page load.
+  // Retire the UI toggle independently from the older auth migration marker.
+  // Some sites may already have completed the bearer/OAuth cutover before this
+  // option was added to the retirement list; the separate marker guarantees
+  // those installations also lose the obsolete local MCP switch.
+  $toggle_marker='oai_native_mcp_toggle_retired_v1';
+  if(get_option($toggle_marker,'')!=='1'){
+   if(get_option('oai_mcp_enabled',null)!==null&&!delete_option('oai_mcp_enabled')&&get_option('oai_mcp_enabled',null)!==null){
+    return new WP_Error('oai_native_mcp_toggle_migration_failed','Could not retire the obsolete local MCP enable toggle; migration will retry on the next request.',array('status'=>503));
+   }
+   if(!add_option($toggle_marker,'1','',false)&&get_option($toggle_marker,'')!=='1'){
+    return new WP_Error('oai_native_mcp_toggle_marker_failed','Could not persist the Native MCP toggle retirement marker.',array('status'=>503));
+   }
+  }
+
   $marker='oai_native_auth_cutover_v1';
   if(get_option($marker,'')==='1')return true;
 
   // Retire the former site-local REST bearer identity. It is not a Cloud
   // pairing credential and must never be accepted as an authorization source.
-  foreach(array('oai_bearer_token_hash','oai_bearer_token','oai_api_token','oai_bearer_user_id','oai_mcp_token_hash','oai_mcp_token','oai_mcp_token_user_id','oai_mcp_enabled') as $option)delete_option($option);
+  foreach(array('oai_bearer_token_hash','oai_bearer_token','oai_api_token','oai_bearer_user_id','oai_mcp_token_hash','oai_mcp_token','oai_mcp_token_user_id') as $option)delete_option($option);
   delete_option('oai_oauth_schema_version');
 
   global $wpdb;
