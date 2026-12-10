@@ -149,16 +149,31 @@ class OAI_DB {
   $wpdb->query("DELETE FROM $table WHERE state IN ('succeeded','failed') AND created_at < UTC_TIMESTAMP() - INTERVAL 90 DAY");
  }
  public static function migrate_token(){
+  // This is a one-time upgrade migration, not a per-request cleanup job.
+  // maybe_upgrade() runs on every WordPress request; without this marker it
+  // would execute DROP TABLE IF EXISTS four times on every page load.
+  $marker='oai_native_auth_cutover_v1';
+  if(get_option($marker,'')==='1')return true;
+
   // Retire the former site-local REST bearer identity. It is not a Cloud
   // pairing credential and must never be accepted as an authorization source.
   foreach(array('oai_bearer_token_hash','oai_bearer_token','oai_api_token','oai_bearer_user_id','oai_mcp_token_hash','oai_mcp_token') as $option)delete_option($option);
   delete_option('oai_oauth_schema_version');
+
   global $wpdb;
   // Drop only the retired Native-local OAuth tables. Cloud Core's OAuth
   // registry lives in its separate server database and is never touched here.
+  $tables=array();
   foreach(array('oai_oauth_clients','oai_oauth_registry','oai_oauth_codes','oai_oauth_tokens') as $suffix){
-   $table=$wpdb->prefix.$suffix;
-   $wpdb->query('DROP TABLE IF EXISTS '.$wpdb->prefix.$suffix);
+   $tables[]='`'.$wpdb->prefix.$suffix.'`';
+  }
+  if($wpdb->query('DROP TABLE IF EXISTS '.implode(',',$tables))===false){
+   return new WP_Error('oai_native_auth_migration_failed','Could not retire legacy Native OAuth tables; migration will retry on the next request.',array('status'=>503));
+  }
+  // Write the marker only after all retired credentials and tables are gone.
+  // add_option is atomic; a concurrent request may win with the same value.
+  if(!add_option($marker,'1','',false)&&get_option($marker,'')!=='1'){
+   return new WP_Error('oai_native_auth_migration_marker_failed','Could not persist Native authorization migration marker.',array('status'=>503));
   }
   return true;
  }

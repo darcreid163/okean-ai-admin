@@ -60,6 +60,8 @@ if ($phase==='seed') {
     $expected_options=$expected['options'];
     if($phase!=='restored'){
         foreach(['oai_bearer_token','oai_api_token','oai_bearer_token_hash','oai_bearer_user_id','oai_mcp_token_hash','oai_oauth_schema_version'] as $retired)$expected_options[$retired]=null;
+        $expected_options['oai_native_auth_cutover_v1']='1';
+        nativeRestoreAssert(get_option('oai_native_auth_cutover_v1')==='1','One-time Native auth cutover marker missing');
         nativeRestoreAssert(!class_exists('OAI_MCP_OAuth'),'Native local OAuth class must be absent after upgrade');
         foreach($legacyOauthTables as $table){
             $found=$wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s',$wpdb->esc_like($table)));
