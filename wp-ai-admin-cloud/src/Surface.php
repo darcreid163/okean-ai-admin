@@ -191,7 +191,7 @@ final class Surface {
         $activeSites=max(0,(int)($usage['active_sites']??count($sites)));
         $siteLimitLabel=$siteLimit>0?(string)$siteLimit:'не установлен';
         $siteState=!empty($usage['sites_over_limit'])?'Лимит подключённых сайтов превышен.':'Лимит подключений соответствует тарифу.';
-        echo '<h2>Обзор аккаунта</h2><p>Один аккаунт и один тариф для всех подключённых сайтов. Действия списываются из общего лимита аккаунта.</p><p>Тариф: <strong>'.esc_html(strtoupper($usage['plan'])).'</strong> · Лимит: '.esc_html($limitLabel).' · Использовано: '.(int)$usage['used'].' · В обработке: '.(int)$usage['reserved'].' · Осталось: '.esc_html($remainingLabel).'</p><p>Подключено сайтов: <strong>'.(int)$activeSites.' из '.esc_html($siteLimitLabel).'</strong>. '.esc_html($siteState).'</p>
+        echo '<h2>Обзор аккаунта</h2><p>Один аккаунт и один тариф для всех подключённых сайтов. Действия списываются из общего лимита аккаунта.</p><p>Тариф: <strong>'.esc_html(strtoupper($usage['plan'])).'</strong> · Лимит: '.esc_html($limitLabel).' · Использовано: '.(int)$usage['used'].' · В обработке: '.(int)$usage['reserved'].' · Осталось: '.esc_html($remainingLabel).'</p><p>Подключено сайтов: <strong>'.(int)$activeSites.' из '.esc_html($siteLimitLabel).'</strong>. '.esc_html($siteState).'</p>';
         $periodLabel=$usage['period_kind']===QuotaPolicy::DAY?'сутки':'месяц';
         $periodEnd=(new \DateTimeImmutable((string)$usage['period_end_utc']))->setTimezone(new \DateTimeZone('Europe/Moscow'))->format('d.m.Y H:i').' МСК';
         echo '<p>Период учёта: '.esc_html($periodLabel).' (МСК). Следующий период: '.esc_html($periodEnd).'. Неиспользованные действия не переносятся.</p>';
