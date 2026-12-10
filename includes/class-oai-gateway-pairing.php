@@ -314,8 +314,5 @@ class OAI_Gateway_Pairing {
   $url=add_query_arg(array('state'=>$state,'code'=>$code),self::CALLBACK);
   header('Location: '.$url,true,303);exit;
  }
- private static function browser_headers(){
-  nocache_headers();header('Content-Type: text/html; charset=utf-8');header('X-Content-Type-Options: nosniff');header('X-Frame-Options: DENY');header('Referrer-Policy: no-referrer');header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
- }
 
 }
