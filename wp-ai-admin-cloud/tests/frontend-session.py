@@ -102,7 +102,8 @@ class FrontendSession(unittest.TestCase):
         status, _, body = self.request('/wpai-cloud/connect', 'wordpress_logged_in_fixture=validated-session; fixture_access=blocked')
         self.assertEqual(status, 200)
         self.assertIn('Подключить автоматически', body)
-        self.assertIn('name="site_token"', body)
+        self.assertNotIn('name="site_token"', body)
+        self.assertNotIn('В тестовом режиме доступно', body)
         self.assertNotIn('пока не открыт', body)
 
     def test_gateway_off_is_explained(self):
@@ -130,7 +131,8 @@ class FrontendSession(unittest.TestCase):
         status, _, body = self.request('/wpai-cloud/connect', 'wordpress_logged_in_fixture=validated-session')
         self.assertEqual(status, 200)
         self.assertIn('Подключить автоматически', body)
-        self.assertLess(body.index('value="automatic"'), body.index('name="site_token"'))
+        self.assertIn('value="automatic"', body)
+        self.assertNotIn('name="site_token"', body)
 
     def test_second_domain_commits_document_before_navigation(self):
         status, headers, body = self.request('/wpai-cloud/connect', 'wordpress_logged_in_fixture=validated-session', urllib.parse.urlencode({'home':'https://okean.market','connect_mode':'automatic','wpai_nonce':'fixture-nonce'}).encode())
@@ -148,7 +150,7 @@ class FrontendSession(unittest.TestCase):
         self.assertIn('Один аккаунт и один тариф', body)
         self.assertIn('<strong>PRO</strong>', body)
         self.assertIn('Осталось: 1992', body)
-        self.assertIn('Подключено сайтов: <strong>2</strong>', body)
+        self.assertIn('Подключено сайтов: <strong>2 из ', body)
         self.assertIn('owned-site', body)
         self.assertIn('second-site', body)
 
@@ -183,7 +185,7 @@ class FrontendSession(unittest.TestCase):
         status, headers, body = self.request('/wpai-cloud/connect', 'wordpress_logged_in_fixture=validated-session', urllib.parse.urlencode({'home':'https://okean.market','connect_mode':'check','wpai_nonce':'fixture-nonce'}).encode())
         self.assertEqual(status, 200)
         self.assertIn('Связь с сайтом подтверждена', body)
-        self.assertIn('Подключено сайтов: <strong>1</strong>', body)
+        self.assertIn('Подключено сайтов: <strong>1 из ', body)
         self.assertNotIn('Location', headers)
         self.assertNotIn('http-equiv="refresh"', body)
 
