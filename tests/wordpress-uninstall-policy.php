@@ -48,7 +48,12 @@ function uninstallPolicyRun(bool $with_guard): string {
 }
 
 OAI_DB::install();
-OAI_MCP_OAuth::install();
+// Recreate retired OAuth tables as historical schema fixtures. The Native
+// OAuth implementation is intentionally absent from the current plugin.
+foreach(['oai_oauth_clients','oai_oauth_codes','oai_oauth_tokens'] as $legacySuffix){
+ $legacyTable=$wpdb->prefix.$legacySuffix;
+ $wpdb->query('CREATE TABLE IF NOT EXISTS '.$legacyTable.' (id bigint(20) unsigned NOT NULL AUTO_INCREMENT, PRIMARY KEY (id)) ENGINE=InnoDB');
+}
 $table_suffixes=['oai_operations','oai_audit_log','oai_quota_usage','oai_quota_events','oai_oauth_clients','oai_oauth_codes','oai_oauth_tokens'];
 $tables=[];
 foreach($table_suffixes as $suffix){$tables[]=$wpdb->prefix.$suffix;uninstallPolicyAssert(uninstallPolicyTableExists($wpdb->prefix.$suffix),'Missing fixture table '.$suffix);}
