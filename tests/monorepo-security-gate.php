@@ -6,10 +6,12 @@
 declare(strict_types=1);
 $root=dirname(__DIR__);$issues=[];$php=static fn(string $f)=>is_file($root.'/'.$f)?file_get_contents($root.'/'.$f):'';
 $n=$php('okean-ai-admin.php');$c=$php('wp-ai-admin-cloud/wp-ai-admin-cloud.php');
-$nativeOauth=$php('includes/class-oai-mcp-oauth.php');$cloudOauth=$php('wp-ai-admin-cloud/src/OAuth.php');
-if(str_contains($nativeOauth,'offline_access')||str_contains($nativeOauth,'refresh_token'))$issues[]='Native OAuth must not advertise offline_access or issue/accept refresh tokens';
+$nativeOauth=$php('includes/class-oai-mcp-oauth.php');$cloudOauth=$php('wp-ai-admin-cloud/src/OAuth.php');$nativeMcp=$php('includes/class-oai-mcp.php');$nativeAdmin=$php('includes/class-oai-admin.php');
+if(is_file($root.'/includes/class-oai-mcp-oauth.php')||str_contains($n,'class-oai-mcp-oauth.php')||str_contains($n,'OAI_MCP_OAuth'))$issues[]='Native local OAuth implementation and routes must be absent';
+if(str_contains($nativeMcp,'OAI_MCP_OAuth')||str_contains($nativeMcp,'OAI_License::can')||str_contains($nativeMcp,'run_metered')||str_contains($nativeMcp,'securitySchemes'))$issues[]='Native MCP must accept only Cloud pairing and must not enforce local quota/licence/OAuth';
+if(str_contains($nativeAdmin,'OAI_MCP_OAuth')||str_contains($nativeAdmin,'oai_mcp_toggle')||str_contains($nativeAdmin,'oai_disconnect_all'))$issues[]='Native admin must not expose local OAuth or access toggles';
 if(str_contains($cloudOauth,'offline_access')||str_contains($cloudOauth,'refresh_token'))$issues[]='Cloud OAuth must not advertise offline_access or issue/accept refresh tokens';
-if(!str_contains($n,"define('OAI_VERSION','2.1.20')"))$issues[]='Native must be 2.1.20';
+if(!str_contains($n,"define('OAI_VERSION','2.1.21')"))$issues[]='Native must be 2.1.21 Cloud-only authorization candidate';
 if(!str_contains($c,"define('WPAI_CLOUD_VERSION', '0.3.13-dev')"))$issues[]='Unreleased Cloud candidate must be 0.3.13-dev; archived 0.3.11 remains immutable';
 if(!is_file($root.'/wp-ai-admin-cloud/config/plans.json'))$issues[]='Cloud quota policy missing';
 if(is_dir($root.'/wp-ai-cloud'))$issues[]='duplicate legacy gateway directory';
@@ -48,4 +50,4 @@ foreach(['style.css','theme.json','readme.md'] as $path){
     if(empty($guard['ok']))$issues[]='file guard rejected non-executable target: '.$path;
 }
 if($issues){fwrite(STDERR,"MONOREPO SECURITY GATE FAILED\n".implode("\n",$issues)."\n");exit(1);}
-echo "PASS: single Native 2.1.20 / Cloud 0.3.13-dev candidate; executable file targets denied; no old gateway, archive or secret signatures\n";
+echo "PASS: Native 2.1.21 Cloud-only auth / Cloud 0.3.13-dev candidate; local OAuth absent; executable file targets denied; no old gateway, archive or secret signatures\n";
