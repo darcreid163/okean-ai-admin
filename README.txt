@@ -84,11 +84,11 @@ Supported operations retain a before-state for conflict-checked rollback. Rollba
 
 = Which AI assistants can connect? =
 
-WP AI Admin exposes an MCP connection for compatible clients. The client must support the authentication and connection method configured for your site. Availability may also depend on the client's product, plan and settings.
+Native does not provide a standalone local MCP/OAuth connection screen. Pairing is initiated and managed in the WP AI Admin Cloud cabinet. The Native MCP REST endpoint remains an internal transport for Cloud Core and accepts only short-lived, signed Cloud Core site assertions. Compatible AI clients connect through the Cloud cabinet; availability may also depend on the client's product, plan and settings.
 
 = Do I need WP AI Admin Cloud? =
 
-Direct Native MCP/OAuth access is limited to read-only tools. Billable MCP/Agent actions and all Native MCP writes must go through an active WP AI Admin Cloud Gateway connection so the server can authorize and account for usage. The Cloud service is the source of truth for licences, plans and quotas; an unpaired or unverified Native site has no local tariff fallback.
+Native-local MCP/OAuth authorization and token issuance are retired. All AI requests, including reads and writes, are brokered by WP AI Admin Cloud, which authenticates the account and site, applies permissions, and accounts for usage. The Cloud service is the sole source of truth for licences, plans and quotas; an unpaired, disconnected or unverified Native site has no local tariff or authorization fallback.
 
 = Are WooCommerce and Elementor required? =
 
@@ -114,7 +114,7 @@ The plugin stores operation records and audit data required for verification and
 
 == Uninstall and data retention ==
 
-By default, uninstall preserves local operation history, audit records, OAuth connections, pairing identity and license settings. To remove plugin-owned data, an administrator must explicitly enable the uninstall deletion option in the dashboard before deleting the plugin. Deactivation and upgrades do not delete this data. WordPress pages, products, media, users and other plugins' data are not removed. On Multisite, consent is checked separately for each site.
+By default, uninstall preserves local operation history, audit records, Cloud pairing identity and license settings. Native-local OAuth clients, authorization codes and tokens are retired and are not retained. To remove plugin-owned data, an administrator must explicitly enable the uninstall deletion option in the dashboard before deleting the plugin. Deactivation and upgrades do not delete this data. WordPress pages, products, media, users and other plugins' data are not removed. On Multisite, consent is checked separately for each site.
 
 == Support ==
 
