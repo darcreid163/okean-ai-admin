@@ -16,4 +16,4 @@ Cloud OAuth grants and PKCE state remain server-side; Native site identity and s
 Browser pairing: fixed wpaiadmin.ru gateway, S256, one-use code, Cloud-signed per-request assertions, revocable site credentials; pairing proves site ownership only
 Control Plane: verification foundation; Cloud Core owns account, FREE bootstrap, paid entitlements, quota, licences and MCP authorization; Native retains only site-local sandbox/approval safety
 
-Critical cutover 2.1.21 / Cloud Core 0.3.13-dev: implementation and CI verification in progress on critical/server-authoritative-auth-12h-20261210; not approved for production deployment until all Native and Cloud CI jobs pass.
+Critical cutover 2.1.21 / Cloud Core 0.3.13-dev: implementation and CI verification in progress on critical/cloud-core-auth-cutover-20261210; not approved for production deployment until all Native and Cloud CI jobs pass.
