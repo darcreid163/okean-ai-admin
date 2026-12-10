@@ -306,7 +306,9 @@ final class WordPress {
     public static function serverAccountEligible(string $owner): bool {
         if(!Settings::enabled())return false;
         try {
-            self::core()->assertActiveAccount($owner,false,time());
+            $core=self::core();
+            $core->ensureAccount($owner);
+            $core->assertActiveAccount($owner,false,time());
             return true;
         } catch (\Throwable $e) {
             return false;

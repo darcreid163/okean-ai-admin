@@ -145,12 +145,9 @@ final class Core {
     }
     private function account(string $owner,bool $lock=false,?int $now=null): array {
         $now=$now??time();
-        // Every account lookup first reconciles the server-owned licence record.
-        // This provisions FREE for new users and prevents an old local plan slug
-        // from granting paid access without a Cloud-issued licence.
-        $this->ensureAccount($owner);
         $a=$this->store->row('SELECT * FROM '.$this->store->table('accounts').' WHERE owner=?'.($lock?$this->store->lock():''),[$owner]);
         if (!$a || (int)$a['disabled']!==0) throw new Fault('account_unavailable',403);
+        if (!array_key_exists('license_id',$a)) throw new Fault('license_schema_required',503);
         if (!empty($a['license_id'])) {
             $a=Licenses::syncAccount($this->store,$this->policy,$owner,$now,$a);
         } else {
@@ -321,6 +318,9 @@ final class Core {
         if (!preg_match('/^wpai_cloud_[A-Za-z0-9_-]{43}$/D',$token)) throw new Fault('bearer_required',401);
         $row=$this->store->row('SELECT * FROM '.$this->store->table('tokens').' WHERE hash=? AND revoked=0 AND expires_at>?',[hash('sha256',$token),$now]);
         if (!$row) throw new Fault('invalid_or_expired_token',401);
+        // The token hash has now established the owner; reconcile FREE/licence
+        // state outside any transaction before checking the active account.
+        $this->ensureAccount((string)$row['owner']);
         $this->account($row['owner'],false,$now);
         $this->throttle($row['owner'],'mcp_http',$now,120);
         return ['owner'=>$row['owner'],'scopes'=>json_decode($row['scopes'],true,8,JSON_THROW_ON_ERROR),'site_ids'=>json_decode($row['site_ids'],true,8,JSON_THROW_ON_ERROR),'token_hash'=>$row['hash']];
