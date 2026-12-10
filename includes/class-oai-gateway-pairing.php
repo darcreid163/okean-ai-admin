@@ -130,7 +130,6 @@ class OAI_Gateway_Pairing {
   $record=array('user_id'=>get_current_user_id(),'state'=>$r['state'],'challenge'=>$r['challenge'],'account_id'=>$r['account_id'],'account_label'=>$r['account_label'],'signing_public_key'=>$r['signing_public_key'],'signing_key_id'=>$r['signing_key_id'],'usage_projection'=>$r['usage_projection'],'expires'=>min($r['expires'],$now+120));
   if(!add_option($key,$record,'',false))return self::fail('oai_pair_conflict',409);
   wp_schedule_single_event($record['expires'],'oai_gateway_pair_cleanup',array($key));
-  update_option('oai_mcp_enabled',true,false);
   return $code;
  }
  public static function exchange($p,$now){
