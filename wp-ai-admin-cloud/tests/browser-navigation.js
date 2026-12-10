@@ -149,7 +149,7 @@ async function ready(url, matches) {
       await page.getByRole('button',{name:'Подключить сайт',exact:true}).click({noWaitAfter:true});
       await page.waitForURL(central+'/wpai-cloud/connect?connected=1',{timeout:5000});
       verify((await page.content()).includes('second-site'), 'Second site not shown after callback');
-      verify((await page.content()).includes('Подключено сайтов: <strong>2</strong>'), 'Multi-site account count wrong');
+      verify((await page.content()).includes('Подключено сайтов: <strong>2 из '), 'Multi-site account count or tariff site limit wrong');
       verify((await page.content()).includes('Осталось: 1992'), 'Shared account balance missing');
       const dashboard = await page.content();
       verify(dashboard.includes('История действий'), 'Account action history section missing');
