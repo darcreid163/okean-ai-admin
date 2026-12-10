@@ -191,7 +191,7 @@ class OAI_Admin {
   $quota_pending=$server_ready&&(($projection['quota_status']??'approved')!=='approved');
   $local_quota=OAI_Quota::status();
   $uninstall_data=get_option('oai_delete_data_on_uninstall','0')==='1';
-  $connected=class_exists('OAI_Gateway_Pairing')&&OAI_Gateway_Pairing::is_connected();
+  $connected=class_exists('OAI_Gateway_Pairing')&&OAI_Gateway_Pairing::is_connected()&&!empty($cloud_usage['available']);
   $account_label=trim((string)($cloud_usage['account_label']??''));
   $plan_label=$server_ready?trim((string)($projection['plan_label']??'')):'';
   if($plan_label==='')$plan_label=$server_ready?ucfirst((string)($projection['plan']??'')):'Тариф не подтверждён сервером';
