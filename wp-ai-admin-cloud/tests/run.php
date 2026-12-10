@@ -10,6 +10,28 @@ $longPrefixStore=new WPAICloudGateway\Store(new PDO('sqlite::memory:'),str_repea
 check(strlen(trim($longPrefixStore->table('license_activations'),chr(96)))===64,'Maximum valid table prefix must keep MySQL table identifiers within 64 characters');
 rejects(fn()=>new WPAICloudGateway\Store(new PDO('sqlite::memory:'),str_repeat('p',46)),'invalid_table_prefix');
 $now=1790942400; // fixed UTC fixture, independent of WordPress/site timezone
+// Cloud-to-Native dispatch assertions are one-use, request-bound and expire after 60 seconds.
+$siteAuthKeys=sodium_crypto_sign_keypair();
+$siteAuthSecret=sodium_crypto_sign_secretkey($siteAuthKeys);
+$siteAuthSigner=new Signer($siteAuthSecret);
+$siteAuthRequest=['jsonrpc'=>'2.0','id'=>'signed-site-auth','method'=>'tools/list'];
+$siteAuthToken=$siteAuthSigner->siteAuthorization('1','https://site-a.example.com','reg_'.str_repeat('a',32),'mcp:read',$siteAuthRequest,$now);
+check(str_starts_with($siteAuthToken,'wpai_site_'),'Cloud did not issue a signed Native delegation token');
+$siteAuthParts=explode('.',substr($siteAuthToken,strlen('wpai_site_')),2);
+check(count($siteAuthParts)===2,'Signed Native delegation token is malformed');
+$siteAuthPayload=base64_decode(strtr($siteAuthParts[0],'-_','+/').str_repeat('=',(4-strlen($siteAuthParts[0])%4)%4),true);
+$siteAuthSignature=base64_decode(strtr($siteAuthParts[1],'-_','+/').str_repeat('=',(4-strlen($siteAuthParts[1])%4)%4),true);
+$siteAuthClaims=json_decode((string)$siteAuthPayload,true);
+check(is_array($siteAuthClaims)&&$siteAuthClaims['owner']==='1'&&$siteAuthClaims['site_id']==='reg_'.str_repeat('a',32)&&$siteAuthClaims['scope']==='mcp:read','Signed Native delegation claims lost owner/site/scope binding');
+check(($siteAuthClaims['expires_at']??0)-($siteAuthClaims['issued_at']??0)===60,'Signed Native delegation is not limited to 60 seconds');
+check(($siteAuthClaims['request_hash']??'')===hash('sha256',Security::canonical($siteAuthRequest)),'Signed Native delegation is not bound to the exact RPC body');
+check(($siteAuthClaims['key_id']??'')===$siteAuthSigner->keyId()&&is_string($siteAuthSignature)&&sodium_crypto_sign_verify_detached($siteAuthSignature,"OAI-SITE-AUTH-V1\\n".$siteAuthParts[0],sodium_crypto_sign_publickey_from_secretkey($siteAuthSecret)),'Native delegation signature/key ID verification failed');
+$pairProof=$siteAuthSigner->siteAuthorization('1','https://site-a.example.com',null,'mcp:read',$siteAuthRequest,$now,'pairing_proof');
+$pairProofParts=explode('.',substr($pairProof,strlen('wpai_site_')),2);
+$pairProofPayload=base64_decode(strtr($pairProofParts[0],'-_','+/').str_repeat('=',(4-strlen($pairProofParts[0])%4)%4),true);
+$pairProofClaims=json_decode((string)$pairProofPayload,true);
+check(($pairProofClaims['purpose']??'')==='pairing_proof'&&($pairProofClaims['site_id']??'not-null')===null,'Initial site ownership proof must be distinct from a registered-site dispatch');
+rejects(fn()=>$siteAuthSigner->siteAuthorization('1','https://site-a.example.com',null,'mcp:read',$siteAuthRequest,$now,'dispatch'),'invalid_site_authorization');
 $database=sys_get_temp_dir().'/wpai-cloud-'.bin2hex(random_bytes(8)).'.sqlite';
 $store=fixtureStore($database); $store->migrate();
 if (getenv('TEST_MYSQL_DSN')) foreach(['audit','requests','tokens','sites','balances','accounts','rate'] as $name) $store->execute('DELETE FROM '.$store->table($name));
