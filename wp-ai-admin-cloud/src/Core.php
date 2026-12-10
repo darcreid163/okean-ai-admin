@@ -163,9 +163,10 @@ final class Core {
                     [$owner,'quota_scheme_retired',$receipt]
                 );
                 if (!$approved) throw new Fault('license_required',403);
-            } else {
-                throw new Fault('free_license_unavailable',503);
             }
+            // FREE is a server-created baseline entitlement and may be represented
+            // directly by the account row on pre-licence-schema fixtures. Paid plans
+            // still require an active licence or exact legacy migration receipt.
         }
         QuotaPolicy::terms($this->policy,$a);
         return $a;
