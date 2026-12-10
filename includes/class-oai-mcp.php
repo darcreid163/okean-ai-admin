@@ -60,7 +60,7 @@ class OAI_MCP {
   }
   return new WP_Error('oai_human_approval_required','Human wp-admin '.$action.' is required. Enable AI Lifecycle Control for this authenticated administrator to authorize AI lifecycle actions.',array('status'=>403,'ai_lifecycle_enabled'=>false,'human_approval_required'=>true));
  }
- private static function auth(){
+ private static function auth($requestBody=''){
   if(!get_option('oai_mcp_enabled',false))return new WP_Error('oai_mcp_disabled','MCP is disabled for this site',array('status'=>403));
   $auth='';
   if(isset($_SERVER['HTTP_AUTHORIZATION']))$auth=trim((string)wp_unslash($_SERVER['HTTP_AUTHORIZATION']));
@@ -68,9 +68,9 @@ class OAI_MCP {
   if($auth===''||stripos($auth,'bearer ')!==0)return new WP_Error('oai_mcp_auth_required','A Cloud Gateway paired-site credential is required',array('status'=>401));
   $parts=preg_split('/\\s+/',trim($auth));
   if(count($parts)!==2||strtolower($parts[0])!=='bearer')return new WP_Error('oai_mcp_auth','Invalid Cloud Gateway authorization',array('status'=>401));
-  $paired=class_exists('OAI_Gateway_Pairing')?OAI_Gateway_Pairing::authenticate($parts[1]):false;
+  $paired=class_exists('OAI_Gateway_Pairing')?OAI_Gateway_Pairing::authenticate($parts[1],$requestBody):false;
   if(!$paired)return new WP_Error('oai_mcp_auth','Only the Cloud Core paired-site credential is accepted',array('status'=>401));
-  self::$auth_context=array('user_id'=>(int)$paired['user']->ID,'client_id'=>$paired['client_id'],'scope'=>$paired['scope'],'quota_authority'=>'central_gateway');
+  self::$auth_context=array('user_id'=>(int)$paired['user']->ID,'client_id'=>$paired['client_id'],'scope'=>$paired['scope'],'quota_authority'=>'central_gateway','site_id'=>(string)($paired['site_id']??''),'assertion_purpose'=>(string)($paired['purpose']??''));
   wp_set_current_user((int)$paired['user']->ID);
   return OAI_Rate_Limit::check('mcp',120,60);
  }
@@ -78,6 +78,7 @@ class OAI_MCP {
  public static function central_gateway_dispatch_authorized(){
   return (self::$auth_context['quota_authority']??'')==='central_gateway'
    && !empty(self::$auth_context['user_id'])
+   && !empty(self::$auth_context['site_id'])
    && class_exists('OAI_Gateway_Pairing')
    && OAI_Gateway_Pairing::is_connected();
  }
@@ -101,8 +102,8 @@ class OAI_MCP {
   if(class_exists('OAI_Gateway_Pairing')&&OAI_Gateway_Pairing::is_connected()&&class_exists('OAI_Cloud_Usage'))OAI_Cloud_Usage::status(true,false);
  }
  public static function handle($req){
-  $auth=self::auth();if(is_wp_error($auth))return self::unauthorized(($req->get_json_params()['id']??null),$auth);
   $body=$req->get_json_params();if(!is_array($body))return self::response(null,null,array('code'=>-32600,'message'=>'Invalid Request'));
+  $auth=self::auth((string)$req->get_body());if(is_wp_error($auth))return self::unauthorized(($body['id']??null),$auth);
   $id=$body['id']??null;$method=(string)($body['method']??'');$params=is_array($body['params']??null)?$body['params']:array();
   if($method==='initialize'){return self::response($id,array('protocolVersion'=>OAI_MCP_VERSION,'capabilities'=>array('tools'=>array('listChanged'=>false),'resources'=>array('subscribe'=>false,'listChanged'=>false),'prompts'=>array('listChanged'=>false)),'serverInfo'=>array('name'=>'okean-ai-admin','version'=>OAI_VERSION,'vendor'=>'Андриянов Н.Г.')));}
   if($method==='notifications/initialized'){

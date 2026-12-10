@@ -117,7 +117,7 @@ final class Signer {
         $claims=[
             'audience'=>'wpai-admin-native','contract_version'=>1,'expires_at'=>$now+60,
             'issued_at'=>$now,'issuer'=>'okean-cloud-gateway','jti'=>Security::b64(random_bytes(16)),
-            'owner'=>$owner,'purpose'=>$purpose,'request_hash'=>hash('sha256',Security::canonical($request)),
+            'key_id'=>$this->keyId(),'owner'=>$owner,'purpose'=>$purpose,'request_hash'=>hash('sha256',Security::canonical($request)),
             'scope'=>$scope,'site_id'=>$siteId,'site_url'=>$siteUrl,
         ];
         $payload=Security::b64(Security::canonical($claims));

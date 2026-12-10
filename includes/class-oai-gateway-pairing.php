@@ -6,12 +6,14 @@ class OAI_Gateway_Pairing {
  const CALLBACK='https://wpaiadmin.ru/wpai-cloud/pair/callback';
  const CREDENTIAL_PREFIX='oai_pair_credential_';
  const CONNECTED_OPTION='oai_gateway_paired';
+ const ACTIVE_CREDENTIAL_OPTION='oai_gateway_active_credential_hash';
  private static $connected=null;
  public static function boot(){
   add_action('admin_post_oai_gateway_pair',array(__CLASS__,'authorize'));
   add_action('admin_post_nopriv_oai_gateway_pair',array(__CLASS__,'authorize'));
   add_action('rest_api_init',array(__CLASS__,'routes'));
   add_action('oai_gateway_pair_cleanup',array(__CLASS__,'cleanup'),10,1);
+  add_action('oai_gateway_assertion_cleanup',array(__CLASS__,'cleanup_assertion'),10,1);
  }
  public static function routes(){
   register_rest_route('okean-ai/v1','/pairing/capabilities',array('methods'=>'GET','permission_callback'=>'__return_true','callback'=>function(){return new WP_REST_Response(array('protocol'=>'wpai-browser-pairing-v1','plugin_version'=>OAI_VERSION,'site_url'=>untrailingslashit(home_url('/'))),200,array('Cache-Control'=>'no-store'));}));
@@ -104,6 +106,7 @@ class OAI_Gateway_Pairing {
   if(!is_array($existing)||(int)($existing['user_id']??0)!==(int)$done['user_id']
     ||($existing['site_url']??'')!==$done['site_url']
     ||($existing['account_id']??'')!==$done['account_id'])return self::fail('oai_pair_exchange_conflict',409);
+  update_option(self::ACTIVE_CREDENTIAL_OPTION,hash('sha256',$token),false);
   update_option(self::CONNECTED_OPTION,1,false);
   return array('token'=>$token,'site_url'=>$done['site_url']);
  }
@@ -172,12 +175,74 @@ class OAI_Gateway_Pairing {
   if(is_wp_error($value))return $value;
   return new WP_REST_Response($value,200,array('Cache-Control'=>'no-store','Pragma'=>'no-cache','X-Content-Type-Options'=>'nosniff'));
  }
- public static function authenticate($token,$now=null){
-  if(!is_string($token)||!preg_match('/^oai_pair_[A-Za-z0-9_-]{43}$/D',$token))return false;
-  $now=$now===null?time():$now;$hash=hash('sha256',$token);$key=self::CREDENTIAL_PREFIX.$hash;$r=get_option($key,null);
-  if(!is_array($r))return false;
-  $user=get_user_by('id',$r['user_id']??0);if(!$user||!user_can($user,'manage_options'))return false;
-  return array('user'=>$user,'client_id'=>'gateway_'.substr($hash,0,32),'scope'=>'mcp:read mcp:write');
+ private static function unb64($value){
+  if(!is_string($value)||!preg_match('/^[A-Za-z0-9_-]+$/D',$value))return false;
+  return base64_decode(strtr($value,'-_','+/').str_repeat('=',(4-strlen($value)%4)%4),true);
+ }
+ private static function active_credential(){
+  $hash=get_option(self::ACTIVE_CREDENTIAL_OPTION,'');
+  if(is_string($hash)&&preg_match('/^[a-f0-9]{64}$/D',$hash)){
+   $r=get_option(self::CREDENTIAL_PREFIX.$hash,null);
+   if(is_array($r)&&($r['site_url']??'')===untrailingslashit(home_url('/'))&&self::valid_public_key($r['signing_public_key']??null))return array($hash,$r);
+  }
+  global $wpdb;
+  if(!is_object($wpdb)||!isset($wpdb->options)||!method_exists($wpdb,'get_col'))return array(null,null);
+  $like=$wpdb->esc_like(self::CREDENTIAL_PREFIX).'%';
+  $names=$wpdb->get_col($wpdb->prepare("SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s ORDER BY option_id DESC LIMIT 1000",$like));
+  $bestHash=null;$best=null;$bestCreated=-1;
+  foreach((array)$names as $name){
+   if(!is_string($name)||!str_starts_with($name,self::CREDENTIAL_PREFIX))continue;
+   $candidate=substr($name,strlen(self::CREDENTIAL_PREFIX));
+   if(!preg_match('/^[a-f0-9]{64}$/D',$candidate))continue;
+   $record=get_option($name,null);
+   if(!is_array($record)||($record['site_url']??'')!==untrailingslashit(home_url('/'))||!self::valid_public_key($record['signing_public_key']??null))continue;
+   $created=(int)($record['created_at']??0);
+   if($created>$bestCreated){$bestCreated=$created;$bestHash=$candidate;$best=$record;}
+  }
+  if($bestHash!==null)update_option(self::ACTIVE_CREDENTIAL_OPTION,$bestHash,false);
+  return array($bestHash,$best);
+ }
+ public static function authenticate($token,$requestBody='',$now=null){
+  if(!is_string($token)||!preg_match('/^wpai_site_([A-Za-z0-9_-]{40,4096})\\.([A-Za-z0-9_-]{86})$/D',$token,$m)||!is_string($requestBody))return false;
+  $now=$now===null?time():$now;
+  $payload=self::unb64($m[1]);$signature=self::unb64($m[2]);
+  if($payload===false||$signature===false||strlen($signature)!==SODIUM_CRYPTO_SIGN_BYTES)return false;
+  $claims=json_decode($payload,true,16);
+  if(!is_array($claims)||!is_string($claims['key_id']??null)||!is_string($claims['issuer']??null)||$claims['issuer']!=='okean-cloud-gateway'
+   ||($claims['audience']??'')!=='wpai-admin-native'||($claims['contract_version']??null)!==1
+   ||!is_int($claims['issued_at']??null)||!is_int($claims['expires_at']??null)
+   ||$claims['issued_at']>$now+30||$claims['issued_at']<$now-90
+   ||$claims['expires_at']<=$now||$claims['expires_at']>$claims['issued_at']+90
+   ||!is_string($claims['owner']??null)||!preg_match('/^[1-9][0-9]{0,19}$/D',$claims['owner'])
+   ||!is_string($claims['site_url']??null)||$claims['site_url']!==untrailingslashit(home_url('/'))
+   ||!in_array($claims['scope']??null,array('mcp:read','mcp:write'),true)
+   ||!in_array($claims['purpose']??null,array('dispatch','pairing_proof'),true)
+   ||!is_string($claims['request_hash']??null)||!preg_match('/^[a-f0-9]{64}$/D',$claims['request_hash'])
+   ||!hash_equals($claims['request_hash'],hash('sha256',$requestBody))
+   ||!is_string($claims['jti']??null)||!preg_match('/^[A-Za-z0-9_-]{22}$/D',$claims['jti']))return false;
+  $siteId=$claims['site_id']??null;
+  if(($claims['purpose']==='dispatch'&&(!is_string($siteId)||!preg_match('/^reg_[a-f0-9]{32}$/D',$siteId)))
+   ||($claims['purpose']==='pairing_proof'&&$siteId!==null))return false;
+  [$hash,$record]=self::active_credential();
+  if(!is_array($record)||($record['account_id']??'')!==$claims['owner'])return false;
+  $public=self::unb64($record['signing_public_key']??'');
+  if($public===false||strlen($public)!==SODIUM_CRYPTO_SIGN_PUBLICKEYBYTES
+   ||!hash_equals((string)$record['signing_key_id'],$claims['key_id'])
+   ||!hash_equals(substr(hash('sha256',$public),0,16),$claims['key_id'])
+   ||!sodium_crypto_sign_verify_detached($signature,"OAI-SITE-AUTH-V1\\n".$m[1],$public))return false;
+  $user=get_user_by('id',$record['user_id']??0);
+  if(!$user||!user_can($user,'manage_options'))return false;
+  $replayKey='oai_site_assertion_'.$claims['jti'];
+  $existing=get_option($replayKey,null);
+  if(is_numeric($existing)&&(int)$existing<=$now)delete_option($replayKey);
+  if(!add_option($replayKey,(int)$claims['expires_at'],'',false))return false;
+  wp_schedule_single_event((int)$claims['expires_at'],'oai_gateway_assertion_cleanup',array($replayKey));
+  return array('user'=>$user,'client_id'=>'cloud_core','scope'=>$claims['scope'],'site_id'=>$siteId,'purpose'=>$claims['purpose'],'credential_hash'=>$hash);
+ }
+ public static function cleanup_assertion($key){
+  if(!is_string($key)||!preg_match('/^oai_site_assertion_[A-Za-z0-9_-]{22}$/D',$key))return;
+  $expires=get_option($key,null);
+  if(is_numeric($expires)&&(int)$expires<=time())delete_option($key);
  }
  public static function revoke($hash){
   if(!current_user_can('manage_options')||!is_string($hash)||!preg_match('/^[a-f0-9]{64}$/D',$hash))return self::fail('oai_pair_revoke_denied',403);
@@ -189,7 +254,7 @@ class OAI_Gateway_Pairing {
    if(is_array(get_option($codeKey,null))&&!delete_option($codeKey))return self::fail('oai_pair_exchange_revoke_failed',503);
    if(is_array(get_option($exchangeKey,null))&&!delete_option($exchangeKey))return self::fail('oai_pair_exchange_revoke_failed',503);
   }
-  delete_option($key);delete_option('oai_cloud_usage_'.substr($hash,0,32));
+  delete_option($key);if(get_option(self::ACTIVE_CREDENTIAL_OPTION,'')===$hash)delete_option(self::ACTIVE_CREDENTIAL_OPTION);delete_option('oai_cloud_usage_'.substr($hash,0,32));
   if(!self::has_credentials()){delete_option(self::CONNECTED_OPTION);self::$connected=false;}
   return true;
  }
