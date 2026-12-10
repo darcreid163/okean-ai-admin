@@ -86,6 +86,7 @@ $dynamic_options=[
  'oai_pair_code_'.str_repeat('a',64)=>['state'=>'fixture'],
  'oai_pair_credential_'.str_repeat('b',64)=>['token'=>'fixture'],
  'oai_pair_exchange_'.str_repeat('f',64)=>['token_ciphertext'=>'sealed-fixture'],
+ 'oai_pair_browser_state_'.str_repeat('9',64)=>['expires'=>time()+600],
  'oai_site_assertion_'.str_repeat('e',32)=>time()+60,
  'oai_operation_lease_999999'=>['token_hash'=>'fixture'],
  'oai_media_creation_'.str_repeat('c',64)=>['claim'=>'fixture'],
@@ -102,6 +103,8 @@ $transients=['oai_rl_fixture','oai_cimd_fixture','oai_oauth_login_fixture','oai_
 foreach($transients as $key)set_transient($key,'fixture',600);
 $pair_code='oai_pair_code_'.str_repeat('a',64);
 wp_schedule_single_event(time()+3600,'oai_gateway_pair_cleanup',array($pair_code));
+$browser_state='oai_pair_browser_state_'.str_repeat('9',64);
+wp_schedule_single_event(time()+600,'oai_gateway_pair_cleanup',array($browser_state));
 $assertion_key='oai_site_assertion_'.str_repeat('e',32);
 wp_schedule_single_event(time()+60,'oai_gateway_assertion_cleanup',array($assertion_key));
 $post_id=wp_insert_post(['post_title'=>'WP AI Admin uninstall sentinel','post_type'=>'page','post_status'=>'draft'],true);
