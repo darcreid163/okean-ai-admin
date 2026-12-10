@@ -13,7 +13,9 @@ async function port(){const s=net.createServer();await new Promise(r=>s.listen(0
   let ready=false;for(let i=0;i<100;i++){try{await fetch('http://127.0.0.1:'+p+'/fixture-options');ready=true;break;}catch{await new Promise(r=>setTimeout(r,30));}}assert(ready,'PHP fixture failed');
   browser=await chromium.launch({headless:true,args:['--no-sandbox']});const context=await browser.newContext();let callbacks=[];
   await context.route('https://wpaiadmin.ru/**',async route=>{
-   const req=route.request(),u=new URL(req.url());verify(u.pathname==='/wpai-cloud/pair/callback','Callback target changed');callbacks.push({query:Object.fromEntries(u.searchParams),method:req.method(),referer:req.headers().referer});
+   const req=route.request(),u=new URL(req.url());
+   if(u.pathname!=='/wpai-cloud/pair/callback'){await route.fulfill({status:404,contentType:'text/plain',body:'Unexpected external navigation'});return;}
+   callbacks.push({query:Object.fromEntries(u.searchParams),method:req.method(),referer:req.headers().referer});
    await route.fulfill({status:200,contentType:'text/html',body:'<!doctype html><h1>Cloud callback reached</h1>'});
   });
   const page=await context.newPage(),url=origin+'/wp-admin/admin-post.php?action=oai_gateway_pair&state='+'s'.repeat(43)+'&fixture_referer=cloud';
