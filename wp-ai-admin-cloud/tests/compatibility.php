@@ -217,9 +217,9 @@ check(WPAICloudGateway\Surface::authorizationMetadata()['issuer']==='https://wpa
 check(WPAICloudGateway\Surface::resourceMetadata()['resource']==='https://wpaiadmin.ru/mcp','Wrong public audience');
 check(WPAICloudGateway\Surface::routeKind('/mcp')==='mcp' && str_contains(WPAICloudGateway\Surface::challenge(),'oauth-protected-resource/mcp'),'Alias/discovery challenge missing');
 $admin=false;check(WPAICloudGateway\Settings::eligible('42'),'Valid migrated server entitlement must remain eligible for a subscriber');
-update_option('wpai_gateway_beta_users',[43],false);check(!WPAICloudGateway\Settings::eligible('43'),'Legacy beta whitelist must not grant access without a server entitlement');
+update_option('wpai_gateway_beta_users',[43],false);check(WPAICloudGateway\Settings::eligible('43'),'Every registered account must receive server FREE independently of the legacy beta whitelist');
 check(WordPress::provisioningPermission()===true,'Registered subscriber with a valid server entitlement must retain provisioning access');
-update_option('wpai_gateway_beta_users',[],false);check(!WPAICloudGateway\Settings::eligible('43'),'Removing beta metadata must not change missing-entitlement eligibility');$admin=true;
+update_option('wpai_gateway_beta_users',[],false);check(WPAICloudGateway\Settings::eligible('43'),'Removing legacy beta metadata must not revoke the server-assigned FREE entitlement');$admin=true;
 $endpointRequests=[];$loopbackBad=false;
 function wp_remote_post($url,$args) {
     global $endpointRequests,$loopbackBad;
