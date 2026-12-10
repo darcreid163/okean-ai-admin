@@ -87,7 +87,7 @@ class OAI_License {
 
  /** Test-only feature fixture; it never creates a plan, quota or licence record. */
  public static function activate_local_owner($user_id=0){
-  if(!self::disposable_test_allowed())return new WP_Error('oai_local_entitlements_disabled','Local licences are disabled outside explicitly opted-in disposable localhost tests',array('status'=>403));
+  if(!self::disposable_test_allowed())return new WP_Error('oai_local_entitlements_disabled','Local licences are disabled outside explicitly opted-in disposable WP-CLI tests',array('status'=>403));
   $userId=absint($user_id?:get_current_user_id());
   if(!$userId||$userId!==get_current_user_id()||!user_can($userId,'manage_options'))return new WP_Error('oai_test_fixture_forbidden','Disposable test fixture must belong to the current administrator',array('status'=>403));
   self::$disposable_test_user=$userId;
@@ -95,7 +95,7 @@ class OAI_License {
  }
 
  public static function deactivate_local_owner(){
-  if(!self::disposable_test_allowed())return new WP_Error('oai_local_entitlements_disabled','Local licence management is disabled outside disposable localhost tests',array('status'=>403));
+  if(!self::disposable_test_allowed())return new WP_Error('oai_local_entitlements_disabled','Local licence management is disabled outside disposable WP-CLI tests',array('status'=>403));
   self::$disposable_test_user=0;
   return true;
  }
