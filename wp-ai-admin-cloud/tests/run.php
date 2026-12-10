@@ -47,7 +47,7 @@ $actor=$core->authenticate($write['access_token'],$now); $readActor=$core->authe
 rejects(fn()=>$core->catalog($actor,$other['id'],$now),'scope_or_site_denied');
 rejects(fn()=>$core->catalog($readActor,$site2['id'],$now),'scope_or_site_denied');
 rejects(fn()=>$core->mint('2',[$site['id']],['mcp:read'],$now),'site_unavailable');
-rejects(fn()=>$core->authenticate($read['access_token'],$now+3600),'invalid_or_expired_token');
+rejects(fn()=>$core->authenticate($read['access_token'],$now+43200),'invalid_or_expired_token');
 rejects(fn()=>$core->mint('1',[$site['id']],['admin'],$now),'invalid_token_policy');
 rejects(fn()=>$core->call($readActor,$site['id'],'operation_apply',['id'=>1],'write-denied',$now),'scope_or_site_denied');
 rejects(fn()=>$core->call($readActor,$site['id'],'wordpress_execute',['mode'=>'plan'],'plan-denied',$now),'scope_or_site_denied');

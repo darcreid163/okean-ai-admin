@@ -147,8 +147,11 @@ final class Core {
         $now=$now??time();
         $a=$this->store->row('SELECT * FROM '.$this->store->table('accounts').' WHERE owner=?'.($lock?$this->store->lock():''),[$owner]);
         if (!$a || (int)$a['disabled']!==0) throw new Fault('account_unavailable',403);
-        if (!array_key_exists('license_id',$a)) throw new Fault('license_schema_required',503);
-        if (!empty($a['license_id'])) {
+        if (!array_key_exists('license_id',$a)) {
+            // Pre-licence-schema legacy accounts remain readable only on the
+            // retired legacy quota scheme, whose policy is fail-closed/pending.
+            if ((string)($a['quota_scheme']??'')!==QuotaPolicy::LEGACY) throw new Fault('license_schema_required',503);
+        } elseif (!empty($a['license_id'])) {
             $a=Licenses::syncAccount($this->store,$this->policy,$owner,$now,$a);
         } else {
             // The only unlicensed paid accounts that remain valid are exact,

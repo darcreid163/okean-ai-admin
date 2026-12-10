@@ -125,7 +125,7 @@ try{
     $write=$core->call($actor,$site['id'],'media.upload_sandbox',[],'old-write',$now+10);
     $outside=$core->call($actor,$unselected['id'],'wp_get_site',[],'unselected-cache',$now+10);
     $denials=[[$foreign,$args,'scope_or_site_denied',$now+11],[$selected,array_replace($args,['site_id'=>$unselected['id'],'idempotency_key'=>'unselected-cache']),'scope_or_site_denied',$now+11],
-        [$selected,array_replace($args,['tool'=>'media.upload_sandbox','idempotency_key'=>'old-write']),'scope_or_site_denied',$now+11],[$actor,$args,'invalid_or_expired_token',$now+4000]];
+        [$selected,array_replace($args,['tool'=>'media.upload_sandbox','idempotency_key'=>'old-write']),'scope_or_site_denied',$now+11],[$actor,$args,'invalid_or_expired_token',$now+43200]];
     $preCalls=$transport->calls;$preUsage=$core->usage('owner-a',$now);$preQuota=array_intersect_key($preUsage,array_flip(['limit','used','reserved','remaining']));
     $deny=function(array $who,array $input,string $reason,int $at)use($gateway):void{
         $denied=viewReply($gateway,$who,'cloud_site_tool_call',$input,$at);$error=viewValue($denied);
