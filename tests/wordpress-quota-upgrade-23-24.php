@@ -39,7 +39,13 @@ upgrade_cloud_assert((int)$wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM '.
 $quotaTable=OAI_DB::quota_table();
 $quotaFound=$wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s',$wpdb->esc_like($quotaTable)));
 upgrade_cloud_assert((string)$quotaFound===$quotaTable,'Quota diagnostic table not restored; expected='.$quotaTable.' found='.(string)$quotaFound.' db_version='.(string)get_option('oai_db_version','missing').' target_version='.(string)OAI_DB_VERSION.' last_error='.(string)$wpdb->last_error.' last_query='.(string)$wpdb->last_query);
-upgrade_cloud_assert($wpdb->get_var("SHOW TABLES LIKE '".OAI_DB::rate_limits_table()."'")===OAI_DB::table('rate_limits'),'Rate-limit table not restored');
+$rateTable=OAI_DB::rate_limits_table();
+$rateFound=$wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s',$wpdb->esc_like($rateTable)));
+$rateIndexes=$wpdb->get_results("SHOW INDEX FROM `".esc_sql($rateTable)."`",ARRAY_A);
+$ratePrimary=array_values(array_filter(is_array($rateIndexes)?$rateIndexes:array(),static fn($row)=>(string)($row['Key_name']??'')==='PRIMARY'));
+usort($ratePrimary,static fn($a,$b)=>(int)$a['Seq_in_index']<=>(int)$b['Seq_in_index']);
+$ratePrimaryColumns=array_map(static fn($row)=>(string)$row['Column_name'],$ratePrimary);
+upgrade_cloud_assert((string)$rateFound===$rateTable,'Rate-limit table not restored; expected='.$rateTable.' found='.(string)$rateFound.' db_version='.(string)get_option('oai_db_version','missing').' target_version='.(string)OAI_DB_VERSION.' primary='.wp_json_encode($ratePrimaryColumns).' last_error='.(string)$wpdb->last_error.' last_query='.(string)$wpdb->last_query);
 OAI_DB::maybe_upgrade();
 upgrade_cloud_assert(get_option($pairOption) === $pairRecord,'Repeated upgrade changed Cloud pairing credential');
 delete_option($pairOption);
