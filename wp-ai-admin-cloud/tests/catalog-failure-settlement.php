@@ -31,7 +31,7 @@ $transport=new class implements Transport {
     }
 };
 $policy=json_decode(file_get_contents(dirname(__DIR__).'/config/plans.json'),true);$policy['plans']['free']=3;
-$core=new Core($store,new Vault(str_repeat('k',32)),$transport,$policy,new \\WPAICloudGateway\\Signer(sodium_crypto_sign_secretkey(sodium_crypto_sign_keypair())));
+$core=new Core($store,new Vault(str_repeat('k',32)),$transport,$policy,new \WPAICloudGateway\Signer(sodium_crypto_sign_secretkey(sodium_crypto_sign_keypair())));
 $now=strtotime('2026-10-22T12:00:00Z');
 try{
     $core->ensureAccount('owner-a');$core->ensureAccount('owner-b');
