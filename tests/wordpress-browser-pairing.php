@@ -7,7 +7,7 @@ global $pair_checks;$pair_checks=0;wp_set_current_user(1);$_SERVER['HTTPS']='on'
 $old_home=get_option('home');$old_siteurl=get_option('siteurl');update_option('home','https://wpaiadmin.ru');update_option('siteurl','https://wpaiadmin.ru');
 $subscriber=wp_create_user('pair-fixture-subscriber-'.wp_generate_password(8,false,false),'disposable-password','pair-fixture@example.test');
 if(is_wp_error($subscriber))throw new RuntimeException('Pairing fixture user setup failed');
-foreach(['Security','Transport','Store','Licenses','QuotaPolicy','BatchAccounting','AbilitiesPolicy','Core','Gateway','Pairing'] as $component)require_once dirname(__DIR__).'/wp-ai-admin-cloud/src/'.$component.'.php';
+foreach(['Time','Security','Transport','Store','Licenses','QuotaPolicy','BatchAccounting','AbilitiesPolicy','Core','Gateway','Pairing'] as $component)require_once dirname(__DIR__).'/wp-ai-admin-cloud/src/'.$component.'.php';
 class RealWpPairTransport implements Transport,PairingTransport {
  public $lastToken='';
  public function pairing(string $home,string $action,array $data=[]):array {
