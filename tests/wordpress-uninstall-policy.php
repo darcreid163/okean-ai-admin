@@ -75,6 +75,7 @@ $static_options=[
  'oai_site_id'=>'fixture-site-id',
  'oai_test_automation'=>['enabled'=>true],
  'oai_oauth_pruned_at'=>1234567890,
+ 'oai_gateway_active_credential_hash'=>str_repeat('f',64),
 ];
 foreach($static_options as $key=>$value)update_option($key,$value,false);
 update_option('oai_third_party_sentinel','must-survive',false);
@@ -83,6 +84,8 @@ delete_option('oai_delete_data_on_uninstall');
 $dynamic_options=[
  'oai_pair_code_'.str_repeat('a',64)=>['state'=>'fixture'],
  'oai_pair_credential_'.str_repeat('b',64)=>['token'=>'fixture'],
+ 'oai_pair_exchange_'.str_repeat('f',64)=>['token_ciphertext'=>'sealed-fixture'],
+ 'oai_site_assertion_'.str_repeat('e',32)=>time()+60,
  'oai_operation_lease_999999'=>['token_hash'=>'fixture'],
  'oai_media_creation_'.str_repeat('c',64)=>['claim'=>'fixture'],
  'oai_cloud_usage_'.str_repeat('d',32)=>['used'=>1],
@@ -98,6 +101,8 @@ $transients=['oai_rl_fixture','oai_cimd_fixture','oai_oauth_login_fixture','oai_
 foreach($transients as $key)set_transient($key,'fixture',600);
 $pair_code='oai_pair_code_'.str_repeat('a',64);
 wp_schedule_single_event(time()+3600,'oai_gateway_pair_cleanup',array($pair_code));
+$assertion_key='oai_site_assertion_'.str_repeat('e',32);
+wp_schedule_single_event(time()+60,'oai_gateway_assertion_cleanup',array($assertion_key));
 $post_id=wp_insert_post(['post_title'=>'WP AI Admin uninstall sentinel','post_type'=>'page','post_status'=>'draft'],true);
 uninstallPolicyAssert(!is_wp_error($post_id)&&$post_id>0,'Unable to create page sentinel');
 
@@ -139,7 +144,11 @@ foreach($transients as $key){
     uninstallPolicyAssert(!uninstallPolicyOptionExists('_transient_timeout_'.$key),'Opt-in left transient timeout '.$key);
 }
 $cron=uninstallPolicyOptionValue('cron');$cron_found=false;
-foreach((array)$cron as $timestamp=>$hooks)if(isset($hooks['oai_gateway_pair_cleanup']))$cron_found=true;
+foreach((array)$cron as $timestamp=>$hooks){
+ if(isset($hooks['oai_gateway_pair_cleanup']))$cron_found=true;
+ if(isset($hooks['oai_gateway_assertion_cleanup']))$assertion_cron_found=true;
+}
 uninstallPolicyAssert(!$cron_found,'Opt-in left pairing cleanup cron event');
+uninstallPolicyAssert(empty($assertion_cron_found),'Opt-in left signed assertion cleanup cron event');
 
 echo "PASS: uninstall guard, missing/malformed opt-in preservation, explicit cleanup allowlist, unrelated content/table/option preservation, transient and cron cleanup verified".PHP_EOL;
