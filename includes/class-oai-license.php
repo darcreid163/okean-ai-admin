@@ -20,11 +20,14 @@ class OAI_License {
   return class_exists('OAI_Cloud_Usage')?OAI_Cloud_Usage::status(false,false):array('state'=>'unknown','projection'=>null,'reason'=>'projection_unavailable','checked_at'=>0);
  }
 
- /** A narrowly scoped feature-only fixture for disposable localhost WP-CLI tests. */
+ /** A narrowly scoped feature-only fixture for disposable WP-CLI tests.
+  * Reserved .test hosts are allowed so signed HTTPS transport contracts can
+  * be exercised without weakening production site-identity validation.
+  */
  private static function disposable_test_allowed(){
   if(!defined('WP_CLI')||!WP_CLI||getenv('OAI_DISPOSABLE_WP_TEST')!=='1'||!function_exists('current_user_can')||!current_user_can('manage_options'))return false;
-  $host=(string)parse_url(home_url('/'),PHP_URL_HOST);
-  return in_array(strtolower($host),array('localhost','127.0.0.1','::1'),true);
+  $host=strtolower((string)parse_url(home_url('/'),PHP_URL_HOST));
+  return in_array($host,array('localhost','127.0.0.1','::1'),true)||str_ends_with($host,'.test');
  }
 
  private static function valid_cloud_entitlement($projection){
