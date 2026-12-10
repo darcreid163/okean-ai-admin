@@ -46,7 +46,7 @@ final class CloudUpgradeTransport implements Transport {
             &&($claims['audience']??'')==='wpai-admin-native'
             &&($claims['expires_at']??0)-($claims['issued_at']??0)===60,'Cloud Core site assertion binding/TTL invalid');
         if(($claims['purpose']??'')==='pairing_proof') {
-            cloudUpgradeAssert(($claims['site_id']??'not-null')===null
+            cloudUpgradeAssert(array_key_exists('site_id',$claims)&&$claims['site_id']===null
                 &&($request['params']['name']??'')==='system_manifest','Pairing proof was not limited to system_manifest');
         } else {
             cloudUpgradeAssert(($claims['purpose']??'')==='dispatch'
