@@ -33,6 +33,7 @@ $wpdb->failNextDrop=true;
 $failed=OAI_DB::migrate_token();
 if(!$failed instanceof WP_Error||$failed->code!=='oai_native_auth_migration_failed')throw new RuntimeException('Failed table retirement must fail closed');
 if(get_option('oai_native_auth_cutover_v1','')==='1')throw new RuntimeException('Failed migration must not set completion marker');
+if(get_option('oai_mcp_enabled',null)!==null||get_option('oai_native_mcp_toggle_retired_v1')!=='1')throw new RuntimeException('Independent local MCP toggle retirement did not complete before OAuth DDL retry');
 $first=OAI_DB::migrate_token();
 if($first!==true||get_option('oai_native_auth_cutover_v1')!=='1')throw new RuntimeException('Successful migration did not set completion marker');
 foreach(['oai_bearer_token','oai_bearer_token_hash','oai_api_token','oai_bearer_user_id','oai_mcp_token_hash','oai_mcp_token','oai_oauth_schema_version','oai_mcp_enabled'] as $key){
@@ -41,5 +42,9 @@ foreach(['oai_bearer_token','oai_bearer_token_hash','oai_api_token','oai_bearer_
 if(count($wpdb->queries)!==2)throw new RuntimeException('Expected one failed and one successful table-retirement query');
 $second=OAI_DB::migrate_token();
 if($second!==true||count($wpdb->queries)!==2)throw new RuntimeException('Migration performed destructive DDL again after completion');
+// Simulate an older candidate that already set the auth marker but retained the old UI toggle.
+$options['oai_mcp_enabled']='1';delete_option('oai_native_mcp_toggle_retired_v1');
+$third=OAI_DB::migrate_token();
+if($third!==true||get_option('oai_mcp_enabled',null)!==null||get_option('oai_native_mcp_toggle_retired_v1')!=='1'||count($wpdb->queries)!==2)throw new RuntimeException('Existing auth marker prevented independent MCP toggle retirement');
 if(!str_contains($wpdb->queries[1],'DROP TABLE IF EXISTS')||substr_count($wpdb->queries[1],chr(96).'wp_oai_')!==4)throw new RuntimeException('Migration did not retire exactly four Native-local OAuth tables');
 echo "PASS: Native auth cutover retries after failure and runs destructive DDL only once\n";
