@@ -19,7 +19,7 @@ async function port(){const s=net.createServer();await new Promise(r=>s.listen(0
    await route.fulfill({status:200,contentType:'text/html',body:'<!doctype html><h1>Cloud callback reached</h1>'});
   });
   const page=await context.newPage(),url=origin+'/wp-admin/admin-post.php?action=oai_gateway_pair&state='+'s'.repeat(43)+'&fixture_referer=cloud';
-  let response=await page.goto(url);await page.waitForURL('https://wpaiadmin.ru/wpai-cloud/pair/callback?*',{timeout:5000});
+  let response=await page.goto(url);if(!page.url().startsWith('https://wpaiadmin.ru/wpai-cloud/pair/callback?'))throw new Error('Native pairing did not hand off to Cloud: status='+response.status()+' body='+await page.content());await page.waitForURL('https://wpaiadmin.ru/wpai-cloud/pair/callback?*',{timeout:5000});
   verify(callbacks.length===1&&callbacks[0].method==='GET','Cloud callback not reached with GET');
   const cb=callbacks[0];verify(cb.query.state==='s'.repeat(43)&&/^[A-Za-z0-9_-]{43}$/.test(cb.query.code),'One-use code/state not returned');
   verify(!cb.query.token&&!cb.query.verifier&&!cb.referer,'Durable secret or referrer leaked to Cloud callback');
