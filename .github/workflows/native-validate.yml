@@ -86,6 +86,8 @@ jobs:
         run: php tests/mcp-result-contract.php
       - name: Browser pairing and site usage projection contract (Issue #135)
         run: php tests/browser-pairing.php
+      - name: Native auth cutover migration is one-time and retryable
+        run: php tests/native-auth-cutover.php
       - name: Cloud pairing bootstrap entitlement boundary
         run: php tests/pairing-bootstrap-auth.php
       - name: Self-test catalog and privacy contract
