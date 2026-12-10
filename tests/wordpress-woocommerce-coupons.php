@@ -41,12 +41,12 @@ function wooCpn_mcp(string $unused,string $name,array $arguments) {
         'jsonrpc'=>'2.0','id'=>$request_id,'method'=>'tools/call',
         'params'=>array('name'=>$name,'arguments'=>$arguments),
     );
-    $body=\\WPAICloudGateway\\Security::canonical($rpc);
+    $body=\WPAICloudGateway\Security::canonical($rpc);
     $scope=in_array($name,array('woocommerce.create_coupon_sandbox','woocommerce.update_coupon_sandbox'),true)?'mcp:write':'mcp:read';
     $signer=$GLOBALS['woo_cpn_signer']??null;
     $site_url=(string)($GLOBALS['woo_cpn_site_url']??'');
     $site_id=(string)($GLOBALS['woo_cpn_site_id']??'');
-    if(!$signer instanceof \\WPAICloudGateway\\Signer)throw new RuntimeException('Cloud signer fixture is unavailable');
+    if(!$signer instanceof \WPAICloudGateway\Signer)throw new RuntimeException('Cloud signer fixture is unavailable');
     $assertion=$signer->siteAuthorization('1',$site_url,$site_id,$scope,$rpc,time(),'dispatch');
     $_SERVER['HTTP_AUTHORIZATION']='Bearer '.$assertion;
     $request=new WP_REST_Request('POST','/okean-ai/v1/mcp');
@@ -70,7 +70,7 @@ $old_connected_pair=get_option(OAI_Gateway_Pairing::CONNECTED_OPTION,null);
 $woo_cpn_site_url='https://coupon.example.test';
 update_option('home',$woo_cpn_site_url,false);update_option('siteurl',$woo_cpn_site_url,false);
 $woo_cpn_keys=sodium_crypto_sign_keypair();
-$GLOBALS['woo_cpn_signer']=new \\WPAICloudGateway\\Signer(sodium_crypto_sign_secretkey($woo_cpn_keys));
+$GLOBALS['woo_cpn_signer']=new \WPAICloudGateway\Signer(sodium_crypto_sign_secretkey($woo_cpn_keys));
 $GLOBALS['woo_cpn_site_url']=$woo_cpn_site_url;
 $GLOBALS['woo_cpn_site_id']='reg_'.bin2hex(random_bytes(16));
 $product_id=0;$category_id=0;$coupon_a=0;$coupon_b=0;$limited=0;$role='';$pair_option=null;
