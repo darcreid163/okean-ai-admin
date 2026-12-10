@@ -309,6 +309,7 @@ final class WooCommercePayments {
 
             $license=Licenses::issue($store,$policy,self::OPERATOR,$owner,(string)$offer['plan'],'tariffs_v3',$now,[
                 'starts_at'=>$now,'expires_at'=>$expiresAt,'source'=>Licenses::SOURCE_AUTOMATIC,
+                'status'=>Licenses::UNUSED,
                 'activation_limit'=>(int)($offer['sites']??1),
                 'comment'=>'WooCommerce order #'.$order->get_id().' / Robokassa'
             ]);
@@ -371,8 +372,15 @@ final class WooCommercePayments {
             if ($isActuallyFull) {
                 $account=$store->row('SELECT license_id FROM '.$store->table('accounts').' WHERE owner=?'.$store->lock(),[$owner]);
                 $licenseId=(string)($payment['license_id']??'');
-                if ($account && $licenseId!=='' && (string)($account['license_id']??'')===$licenseId) {
-                    $license=$store->row('SELECT status FROM '.$store->table('licenses').' WHERE id=? AND owner=?'.$store->lock(),[$licenseId,$owner]);
+                $license=$licenseId!==''?$store->row('SELECT status FROM '.$store->table('licenses').' WHERE id=? AND owner=?'.$store->lock(),[$licenseId,$owner]):null;
+                if ($license && (string)$license['status']===Licenses::UNUSED) {
+                    // A paid but not yet activated key is still bound to this
+                    // purchaser. Revoke it on refund without touching the
+                    // account's existing Free or paid entitlement.
+                    Licenses::revoke($store,$policy,self::OPERATOR,$licenseId,$now);
+                    $outcome='license_revoked';
+                    $revoked=true;
+                } elseif ($account && $licenseId!=='' && (string)($account['license_id']??'')===$licenseId) {
                     if ($license && in_array((string)$license['status'],[Licenses::ACTIVE,Licenses::SUSPENDED],true)) {
                         Licenses::revoke($store,$policy,self::OPERATOR,$licenseId,$now);
                         $outcome='license_revoked';
@@ -381,8 +389,8 @@ final class WooCommercePayments {
                         $outcome='stale_payment_refund';
                     }
                 } else {
-                    // A later renewal or another purchase now owns the account.
-                    // Never revoke that newer entitlement because an older order was refunded.
+                    // A later activated purchase still owns the account. Never
+                    // revoke that newer entitlement because an older order was refunded.
                     $outcome='stale_payment_refund';
                 }
                 $store->execute('UPDATE '.$store->table('commerce_payments').' SET status=? WHERE gateway_order_id=?',['refunded',(string)$order->get_id()]);

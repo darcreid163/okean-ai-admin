@@ -81,7 +81,7 @@ final class Licenses {
         // an unlinked licence, so operators issue active and then suspend.
         if ($owner===null) {
             if (!in_array($status,[self::UNUSED,self::SUSPENDED],true)) throw new Fault('invalid_license_status');
-        } elseif ($status!==self::ACTIVE) throw new Fault('invalid_license_status');
+        } elseif (!in_array($status,[self::ACTIVE,self::UNUSED],true)) throw new Fault('invalid_license_status');
         if ($owner!==null&&$startsAt>$now) throw new Fault('invalid_license_dates');
 
         $key=self::key(); $id=self::id(); $hash=hash('sha256',$key); $prefix=self::prefix($key);
@@ -92,7 +92,10 @@ final class Licenses {
             }
             $store->execute('INSERT INTO '.$store->table('licenses').' (id,key_hash,key_prefix,owner,plan,quota_scheme,status,activation_limit,activations,issued_at,starts_at,expires_at,activated_at,revoked_at,replaced_by,replaces,comment,issued_by,source,sequence) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',[$id,$hash,$prefix,$owner,$plan,$scheme,$status,$activationLimit,0,$now,$startsAt,$expiresAt,$status===self::ACTIVE?$now:null,null,null,null,$comment,$operator,$source,1]);
             self::event($store,$id,$owner??'','issued',$operator,['plan'=>$plan,'scheme'=>$scheme,'source'=>$source,'status'=>$status,'activation_limit'=>$activationLimit],$now);
-            if ($owner!==null) {
+            // A paid key may be pre-bound to its purchaser but remain UNUSED
+            // until the customer enters it on a paired Native site. Only ACTIVE
+            // bound licences replace the account entitlement at issue time.
+            if ($owner!==null && $status===self::ACTIVE) {
                 self::retireCurrent($store,$owner,$id,$now);
                 self::applyAccount($store,$owner,$plan,$scheme,$id,true);
                 self::event($store,$id,$owner,'plan_applied',$operator,['plan'=>$plan,'scheme'=>$scheme],$now);
