@@ -158,11 +158,13 @@ function runRobokassaPaymentsTests(\WPAICloudGateway\Store $store,\WPAICloudGate
     $partialTwo=\WPAICloudGateway\WooCommercePayments::refund($store,$policy,$fourthOrder,'rk_refund_part2_'.$transactionSeed,1198.75,true);
     robokassaPaymentCheck($partialTwo['refund_kind']==='partial' && !$partialTwo['entitlement_revoked'],'pending earlier refund means the later callback is not yet cumulatively full');
     $partialOne=\WPAICloudGateway\WooCommercePayments::refund($store,$policy,$fourthOrder,'rk_refund_part1_'.$transactionSeed,300.25,false);
-    robokassaPaymentCheck($partialOne['refund_kind']==='full' && $partialOne['entitlement_revoked'],'cumulative confirmed refunds must revoke after reaching paid total');
+    robokassaPaymentCheck($partialOne['refund_kind']==='full' && $partialOne['outcome']==='pending_license_revoked' && $partialOne['license_revoked']===true && $partialOne['entitlement_revoked']===false,'cumulative full refund must revoke an unused key without revoking the active account entitlement');
     $fourthLicense=$store->row('SELECT status FROM '.$store->table('licenses').' WHERE id=?',[$fourth['license_id']]);
     robokassaPaymentCheck($fourthLicense['status']==='revoked','out-of-order partial completion did not revoke current licence');
     $accountAfterPendingRefund=$store->row('SELECT plan,license_id FROM '.$store->table('accounts').' WHERE owner=?',[$owner]);
     robokassaPaymentCheck($accountAfterPendingRefund['plan']==='pro'&&$accountAfterPendingRefund['license_id']===$third['license_id'],'refunding an unused pending key must not revoke the already active account plan');
+    $pendingRefundReplay=\WPAICloudGateway\WooCommercePayments::refund($store,$policy,$fourthOrder,'rk_refund_part1_'.$transactionSeed,300.25,false);
+    robokassaPaymentCheck($pendingRefundReplay['idempotent']===true&&$pendingRefundReplay['license_revoked']===true&&$pendingRefundReplay['entitlement_revoked']===false,'replayed pending-key refund must remain idempotent without claiming an account entitlement was revoked');
 
     // Read-only reconciliation must detect no inconsistencies in the valid
     // fixture set and must not mutate either payment or refund ledgers.

@@ -346,7 +346,7 @@ final class WooCommercePayments {
             $existing=$store->row('SELECT * FROM '.$store->table('commerce_refunds').' WHERE request_id=?'.$store->lock(),[$requestId]);
             if ($existing) {
                 if ($existing['gateway_order_id']!==(string)$order->get_id() || !hash_equals((string)$existing['payload_hash'],$payloadHash)) throw new Fault('refund_replay_conflict',409);
-                return ['recorded'=>true,'idempotent'=>true,'refund_kind'=>$existing['refund_kind'],'outcome'=>$existing['outcome'],'entitlement_revoked'=>$existing['outcome']==='license_revoked'];
+                return ['recorded'=>true,'idempotent'=>true,'refund_kind'=>$existing['refund_kind'],'outcome'=>$existing['outcome'],'entitlement_revoked'=>$existing['outcome']==='license_revoked','license_revoked'=>in_array($existing['outcome'],['license_revoked','pending_license_revoked'],true)];
             }
 
             // Determine a full refund from the cumulative confirmed amount, not
@@ -369,6 +369,7 @@ final class WooCommercePayments {
             $kind=$isActuallyFull?'full':'partial';
             $outcome='partial_recorded';
             $revoked=false;
+            $licenseRevoked=false;
             if ($isActuallyFull) {
                 $account=$store->row('SELECT license_id FROM '.$store->table('accounts').' WHERE owner=?'.$store->lock(),[$owner]);
                 $licenseId=(string)($payment['license_id']??'');
@@ -378,13 +379,14 @@ final class WooCommercePayments {
                     // purchaser. Revoke it on refund without touching the
                     // account's existing Free or paid entitlement.
                     Licenses::revoke($store,$policy,self::OPERATOR,$licenseId,$now);
-                    $outcome='license_revoked';
-                    $revoked=true;
+                    $outcome='pending_license_revoked';
+                    $licenseRevoked=true;
                 } elseif ($account && $licenseId!=='' && (string)($account['license_id']??'')===$licenseId) {
                     if ($license && in_array((string)$license['status'],[Licenses::ACTIVE,Licenses::SUSPENDED],true)) {
                         Licenses::revoke($store,$policy,self::OPERATOR,$licenseId,$now);
                         $outcome='license_revoked';
                         $revoked=true;
+                        $licenseRevoked=true;
                     } else {
                         $outcome='stale_payment_refund';
                     }
@@ -403,7 +405,7 @@ final class WooCommercePayments {
             $store->execute('INSERT INTO '.$store->table('commerce_refunds').' (request_id,gateway_order_id,owner,license_id,amount_kopecks,refund_kind,outcome,payload_hash,created_at) VALUES (?,?,?,?,?,?,?,?,?)',[
                 $requestId,(string)$order->get_id(),$owner,(string)($payment['license_id']??''),$amountKopecks,$kind,$outcome,$payloadHash,$now
             ]);
-            return ['recorded'=>true,'idempotent'=>false,'refund_kind'=>$kind,'outcome'=>$outcome,'entitlement_revoked'=>$revoked];
+            return ['recorded'=>true,'idempotent'=>false,'refund_kind'=>$kind,'outcome'=>$outcome,'entitlement_revoked'=>$revoked,'license_revoked'=>$licenseRevoked];
         });
     }
 
