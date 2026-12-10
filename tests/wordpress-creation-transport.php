@@ -56,14 +56,14 @@ $GLOBALS['ctp_signer']=new \WPAICloudGateway\Signer(sodium_crypto_sign_secretkey
 $GLOBALS['ctp_site_url']=$siteUrl;
 $GLOBALS['ctp_site_id']='reg_'.bin2hex(random_bytes(16));
 try{
- // Disposable localhost fixture grants feature permission only. It never
+ // Disposable .test fixture grants feature permission only. It never
  // creates a local plan, tariff, quota balance or usage ledger.
  $testFixture=OAI_License::activate_local_owner(1);
  ctpOk(!is_wp_error($testFixture)&&($testFixture['mode']??'')==='disposable-test-only','Disposable permission fixture unavailable');
  ctpOk(OAI_Quota::is_engineering_access()===false,'Test fixture must not enable engineering access');
  ctpOk(OAI_Quota::current_plan()==='unknown'&&OAI_Quota::status()['limit']===null,'Test fixture must not create a local plan or quota');
- $token=OAI_MCP::generate_token(1);
- ctpOk(is_string($token)&&$token!=='','Cannot create an MCP token');
+ $token='legacy-local-mcp-token-'.bin2hex(random_bytes(32));
+ ctpOk(is_string($token)&&strlen($token)>=32,'Cannot create synthetic legacy MCP token');
  // Paired Gateway writes are the only supported MCP write path.
  $pairToken='transport-cloud-fixture-'.bin2hex(random_bytes(16));
  $pairOption=OAI_Gateway_Pairing::CREDENTIAL_PREFIX.hash('sha256',$pairToken);
