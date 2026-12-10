@@ -2,7 +2,7 @@
 /**
  * Plugin Name: WP AI Admin
  * Description: Universal AI Admin for WordPress with sandbox, diff, preview, approval, verification, rollback, Elementor, WooCommerce, Gutenberg, files and MCP.
- * Version: 2.1.20
+ * Version: 2.1.21
  * Requires at least: 6.4
  * Requires PHP: 8.2
  * Tested up to: 7.1
@@ -19,8 +19,8 @@ add_action('before_woocommerce_init', function(){
   \Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility('custom_order_tables', __FILE__, true);
  }
 });
-define('OAI_VERSION','2.1.20');
-define('OAI_BUILD_ID','2.1.20-moscow-time-20261207');
+define('OAI_VERSION','2.1.21');
+define('OAI_BUILD_ID','2.1.21-cloud-auth-cutover-20261210');
 define('OAI_DB_VERSION',25);
 define('OAI_MCP_VERSION','2025-06-18');
 define('OAI_COPYRIGHT','Авторские права Андриянов Н.Г.');
@@ -69,7 +69,6 @@ require_once OAI_DIR.'includes/class-oai-batch-executor.php';
 require_once OAI_DIR.'includes/class-oai-platform.php';
 require_once OAI_DIR.'includes/class-oai-quota.php';
 require_once OAI_DIR.'includes/class-oai-entitlements.php';
-require_once OAI_DIR.'includes/class-oai-mcp-oauth.php';
 require_once OAI_DIR.'includes/class-oai-gateway-pairing.php';
 require_once OAI_DIR.'includes/class-oai-cloud-usage.php';
 require_once OAI_DIR.'includes/class-oai-mcp.php';
@@ -115,9 +114,9 @@ add_action('plugins_loaded', function(){ OAI_Builder_Manager::register(new OAI_E
 add_action('wp_abilities_api_init', array('OAI_Abilities','register'));
 add_action('rest_api_init', array('OAI_REST','register_routes'));
 add_filter('rest_post_dispatch', array('OAI_REST','public_metadata_response'), 10, 3);
-add_action('rest_api_init', array('OAI_MCP_OAuth','register_routes'), 19);
 add_action('rest_api_init', array('OAI_MCP','register_routes'), 20);
-add_action('init', array('OAI_MCP_OAuth','init_hooks'));
+// Native is a Cloud Core client: no local OAuth authorization/token endpoints.
+// Browser pairing below is retained solely as proof-of-site-ownership.
 OAI_Gateway_Pairing::boot();
 add_action('admin_menu', array('OAI_Admin','menu'));
 add_action('admin_init', array('OAI_Admin','ensure_token'));

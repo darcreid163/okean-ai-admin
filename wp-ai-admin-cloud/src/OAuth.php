@@ -57,7 +57,7 @@ final class OAuth {
     }
     private function issue(array $grant,int $now): array {
         $scopes=json_decode($grant['scopes'],true);$sites=json_decode($grant['sites'],true);
-        $token=$this->core->mint($grant['owner'],$sites,array_values(array_intersect($scopes,['mcp:read','mcp:write'])),$now);
+        $token=$this->core->mint($grant['owner'],$sites,array_values(array_intersect($scopes,['mcp:read','mcp:write'])),$now,Core::SESSION_TTL);
         $this->store->execute('INSERT INTO '.$this->store->table('oauth_access').' (hash,grant_id,resource) VALUES (?,?,?)',[hash('sha256',$token['access_token']),$grant['id'],$grant['resource']]);
         $token['scope']=implode(' ',$scopes);$token['resource']=$grant['resource'];unset($token['site_ids']);
         return $token;
