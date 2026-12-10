@@ -124,6 +124,12 @@ For security issues, follow the private reporting instructions in the project's 
 
 == Changelog ==
 
+= 2.1.21 =
+* Security: remove the Native local OAuth server, local token issuance and local MCP entitlement/quota authorization; paired-site credentials are accepted only from Cloud Core.
+* Security: Cloud Core is the sole authority for account eligibility, FREE/paid licences, activation keys, tariffs, quota and 12-hour MCP sessions.
+* Fix: make server entitlement eligibility use the Cloud Core account/licence registry; preserve only exact owner-bound legacy migration receipts.
+* Compatibility: preserve existing site pairing credentials and the wp-admin manual sandbox approval lifecycle.
+
 = 2.1.20 =
 * Quota accounting and paid calendar terms use Europe/Moscow.
 * Native operation, licence, pairing and diagnostics timestamps display in Moscow time.
@@ -148,6 +154,9 @@ For security issues, follow the private reporting instructions in the project's 
 * Earlier security, compatibility and lifecycle improvements.
 
 == Upgrade Notice ==
+
+= 2.1.21 =
+Cloud Core now owns all account, licence, tariff, quota and AI authorization decisions. Update Native and Cloud Core as a matched pair; do not uninstall the Native plugin during upgrade, so existing site pairing credentials and WordPress sandbox records remain intact. Manual wp-admin sandbox approvals remain available.
 
 = 2.1.19 =
 Cloud now owns all plan and quota decisions. Paired sites display the signed server entitlement; unpaired or unverified sites no longer receive a local Free fallback. Reconnect a site if its existing pairing does not provide a current signed usage projection. As a safety measure, the build update disables AI Lifecycle Control and Test Automation sessions; an administrator must review and re-enable them if still required.
