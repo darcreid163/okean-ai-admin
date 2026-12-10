@@ -234,7 +234,7 @@ class OAI_Gateway_Pairing {
   if($public===false||strlen($public)!==SODIUM_CRYPTO_SIGN_PUBLICKEYBYTES
    ||!hash_equals((string)$record['signing_key_id'],$claims['key_id'])
    ||!hash_equals(substr(hash('sha256',$public),0,16),$claims['key_id'])
-   ||!sodium_crypto_sign_verify_detached($signature,"OAI-SITE-AUTH-V1\\n".$m[1],$public))return false;
+   ||!sodium_crypto_sign_verify_detached($signature,"OAI-SITE-AUTH-V1\n".$m[1],$public))return false;
   $user=get_user_by('id',$record['user_id']??0);
   if(!$user||!user_can($user,'manage_options'))return false;
   $replayKey='oai_site_assertion_'.$claims['jti'];
