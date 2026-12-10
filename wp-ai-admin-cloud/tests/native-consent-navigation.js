@@ -33,8 +33,8 @@ async function port(){const s=net.createServer();await new Promise(r=>s.listen(0
   const options=await (await fetch('http://127.0.0.1:'+p+'/fixture-options')).json();
   verify(options.codes===1&&options.credentials===0&&options.mcp_enabled===false&&options.browser_states===1,'Pairing must not create credentials or restore local MCP toggle');
   response=await page.goto(url);verify(response.status()===409,'Browser pairing state was reusable');
-  refererMode='none';response=await page.goto(url.replace('state=','state='+'a'.repeat(0)));verify(response.status()===403,'Missing Cloud referrer was accepted');
-  refererMode='evil';response=await page.goto(url);verify(response.status()===403,'Untrusted referrer was accepted');
+  refererMode='none';response=await page.goto(url.replace('s'.repeat(43),'a'.repeat(43)));verify(response.status()===403,'Missing Cloud referrer was accepted');
+  refererMode='evil';response=await page.goto(url.replace('s'.repeat(43),'b'.repeat(43)));verify(response.status()===403,'Untrusted referrer was accepted');
   refererMode='cloud';
   for(const suffix of ['&fixture_reader=1','&fixture_http=1','&fixture_wrong_home=1']){
    response=await page.goto(url+suffix);verify(response.status()===(suffix.includes('wrong_home')?400:403),'Invalid permission/HTTPS/descriptor accepted');
