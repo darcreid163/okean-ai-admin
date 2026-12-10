@@ -169,6 +169,9 @@ OAI_DISPOSABLE_WP_TEST=1 wp_test eval-file "$GITHUB_WORKSPACE/tests/wordpress-cr
 # audit and retention; must run after the read-only inventory fixture.
 OAI_DISPOSABLE_WP_TEST=1 wp_test eval-file "$GITHUB_WORKSPACE/tests/wordpress-creation-claim-reconciliation.php"
 
+# Current-candidate security fuzz: 10 iterations of negative-only checks; no live writes.
+OAI_DISPOSABLE_WP_TEST=1 wp_test eval-file "$GITHUB_WORKSPACE/tests/wordpress-security-fuzz.php"
+
 # Classic (non-block) theme surface: theme mods, nav-menu locations, classic
 # content and theme file scopes. Runs last because it switches the active theme.
 # Twenty Twenty-One ships with WordPress, but install it explicitly so the test
