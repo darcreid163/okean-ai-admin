@@ -67,9 +67,8 @@ require_once dirname(__DIR__).'/wp-ai-admin-cloud/src/Security.php';
 $old_home=get_option('home');$old_siteurl=get_option('siteurl');
 $old_active_pair=get_option(OAI_Gateway_Pairing::ACTIVE_CREDENTIAL_OPTION,null);
 $old_connected_pair=get_option(OAI_Gateway_Pairing::CONNECTED_OPTION,null);
-$woo_cpn_site_url=untrailingslashit(home_url('/'));
-// Keep the disposable localhost origin intact: local feature fixtures are
-// deliberately unavailable after changing the site's origin.
+$woo_cpn_site_url='https://coupon.example.test';
+update_option('home',$woo_cpn_site_url,false);update_option('siteurl',$woo_cpn_site_url,false);
 $woo_cpn_keys=sodium_crypto_sign_keypair();
 $GLOBALS['woo_cpn_signer']=new \WPAICloudGateway\Signer(sodium_crypto_sign_secretkey($woo_cpn_keys));
 $GLOBALS['woo_cpn_site_url']=$woo_cpn_site_url;
