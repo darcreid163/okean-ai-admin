@@ -285,29 +285,32 @@ class OAI_Gateway_Pairing {
   $r=get_option($key,null);if(!is_array($r))return;
   if(($r['expires']??0)<=time())delete_option($key);
  }
+ /**
+  * Cloud portal owns the connect action. Native only proves that the browser
+  * arrived from the trusted Cloud origin with an authenticated WP admin
+  * session, then returns a short-lived one-use code. No local consent screen,
+  * local MCP switch, or local entitlement decision is involved.
+  */
+ private static function cloud_initiated_browser_request(){
+  $referer=(string)($_SERVER['HTTP_REFERER']??'');$parts=parse_url($referer);
+  return is_array($parts)
+   &&strtolower((string)($parts['scheme']??''))==='https'
+   &&strtolower((string)($parts['host']??''))==='wpaiadmin.ru'
+   &&(!isset($parts['port'])||(int)$parts['port']===443)
+   &&in_array((string)($parts['path']??'/'),array('','/'),true)
+   &&!isset($parts['user'])&&!isset($parts['pass']);
+ }
  public static function authorize(){
   if(!is_ssl()){wp_die('Для подключения нужен HTTPS.','',array('response'=>403));return;}
-  $state=wp_unslash($_REQUEST['state']??'');if(!self::valid($state)){wp_die('Ссылка подключения недействительна.','',array('response'=>400));return;}
-  if(!is_user_logged_in()){wp_safe_redirect(wp_login_url(add_query_arg(array('action'=>'oai_gateway_pair','state'=>$state),admin_url('admin-post.php')),false));exit;}
-  if(!current_user_can('manage_options')){wp_die('Войдите как администратор этого сайта.','',array('response'=>403));return;}
+  if(($_SERVER['REQUEST_METHOD']??'GET')!=='GET'){wp_die('Повторите подключение из кабинета WP AI Admin.','',array('response'=>405));return;}
+  $state=wp_unslash($_GET['state']??'');if(!self::valid($state)){wp_die('Ссылка подключения недействительна.','',array('response'=>400));return;}
+  if(!self::cloud_initiated_browser_request()){wp_die('Запустите подключение кнопкой в кабинете WP AI Admin.','',array('response'=>403));return;}
+  if(!is_user_logged_in()||!current_user_can('manage_options')){wp_die('Сначала войдите в WordPress как администратор сайта, затем повторите подключение из кабинета WP AI Admin.','',array('response'=>403));return;}
   $r=self::request($state,time());if(is_wp_error($r)){wp_die(esc_html($r->get_error_message()),'',array('response'=>400));return;}
-  if(($_SERVER['REQUEST_METHOD']??'GET')==='POST'){
-   check_admin_referer('oai_gateway_pair_'.$state,'oai_pair_nonce');
-   $decision=$_POST['decision']??'';
-   if($decision==='deny')$query=array('state'=>$state,'error'=>'access_denied');
-   elseif($decision==='allow'){$code=self::issue_code($r,time());if(is_wp_error($code)){wp_die(esc_html($code->get_error_message()),'',array('response'=>400));return;}$query=array('state'=>$state,'code'=>$code);}
-   else{wp_die('Подтвердите или отмените подключение.','',array('response'=>400));return;}
-   // Commit a document before cross-origin navigation: Chromium applies the
-   // consent form's self-only CSP to every redirect in its POST chain.
-   // Only the fixed trusted callback receives a one-use code, never a credential.
-   self::browser_headers();
-   $url=add_query_arg($query,self::CALLBACK);
-   echo '<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="'.esc_attr('0;url='.$url).'"><title>Возврат в WP AI Admin</title></head><body><main><h1>Возврат в кабинет</h1><p>Завершаем подключение. Если переход не произошёл, нажмите ссылку.</p><p><a href="'.esc_url($url).'" rel="noreferrer">Продолжить в кабинете</a></p></main></body></html>';exit;
-  }
-  self::browser_headers();
-  echo '<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Подключение к WP AI Admin</title><style>body{font:16px system-ui;max-width:640px;margin:50px auto;padding:24px;background:#f5f7fc;color:#14234a}main{padding:28px;background:white;border-radius:18px}button{padding:12px;margin:8px;font:inherit}</style><main><h1>Подключить этот сайт?</h1><p><strong>'.esc_html(home_url('/')).'</strong></p><p>Сайт будет доступен в кабинете <strong>'.esc_html($r['account_label']).'</strong> на <strong>wpaiadmin.ru</strong>.</p><p>ИИ сможет читать сайт и готовить изменения. Применение изменений сохраняет проверки и подтверждение WP AI Admin. Доступ можно отозвать в разделе «Подключения к gateway».</p><form method="post" action="'.esc_url(admin_url('admin-post.php')).'">';
-  echo '<input type="hidden" name="action" value="oai_gateway_pair"><input type="hidden" name="state" value="'.esc_attr($state).'">';wp_nonce_field('oai_gateway_pair_'.$state,'oai_pair_nonce');
-  echo '<button name="decision" value="allow">Подключить сайт</button><button name="decision" value="deny">Отмена</button></form></main></html>';exit;
+  $code=self::issue_code($r,time());if(is_wp_error($code)){wp_die(esc_html($code->get_error_message()),'',array('response'=>400));return;}
+  nocache_headers();header('Referrer-Policy: no-referrer');header('X-Content-Type-Options: nosniff');
+  $url=add_query_arg(array('state'=>$state,'code'=>$code),self::CALLBACK);
+  header('Location: '.$url,true,303);exit;
  }
  private static function browser_headers(){
   nocache_headers();header('Content-Type: text/html; charset=utf-8');header('X-Content-Type-Options: nosniff');header('X-Frame-Options: DENY');header('Referrer-Policy: no-referrer');header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
