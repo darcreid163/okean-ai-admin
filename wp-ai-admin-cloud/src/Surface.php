@@ -70,7 +70,7 @@ final class Surface {
         if($login!==null) { wp_safe_redirect($login,302,'WP AI Admin');exit; }
         $owner=(string)get_current_user_id();
         ob_start();
-        status_header(200);header('Content-Type: text/html; charset=utf-8');header('X-Frame-Options: DENY');header('Referrer-Policy: no-referrer');header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
+        status_header(200);header('Content-Type: text/html; charset=utf-8');header('X-Frame-Options: DENY');header('Referrer-Policy: '.($kind==='portal'?'origin':'no-referrer'));header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
         echo '<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>WP AI Admin — подключение</title><style>body{font:16px system-ui;max-width:700px;margin:50px auto;padding:20px;background:#f5f7fc;color:#14234a}main{background:#fff;padding:32px;border-radius:20px}input,button{font:inherit;padding:10px;margin:8px 0}button{background:#234bd9;color:white;border:0;border-radius:8px}label{display:block}code{overflow-wrap:anywhere}</style><main><h1>WP AI Admin</h1>';
         try {
             // Provision the server-owned Free baseline before checking access.
@@ -115,7 +115,7 @@ final class Surface {
     private static function navigate(string $url): void {
         // Only call with Pairing::start's verified site URL or the registered OAuth redirect.
         // Meta refresh starts a new navigation, so the strict form-action policy remains intact.
-        echo '<meta http-equiv="refresh" content="'.esc_attr('0;url='.$url).'"><p>Продолжаем подключение…</p><p><a href="'.esc_url($url).'" rel="noreferrer">Продолжить подключение</a></p>';
+        echo '<meta http-equiv="refresh" content="'.esc_attr('0;url='.$url).'"><p>Продолжаем подключение…</p><p><a href="'.esc_url($url).'">Продолжить подключение</a></p>';
     }
     /** A suggested site URL is display-only input; pairing still proves ownership on the target site. */
     private static function suggestedHome(): string {
@@ -172,7 +172,7 @@ final class Surface {
             }elseif($mode==='check') {
                 $home=$_POST['home']??null;if(!is_string($home)||strlen($home)>512)throw new Fault('invalid_site_input');
                 $check=WordPress::pairing()->checkSite($owner,wp_unslash($home),time());
-                echo '<p>Связь с сайтом подтверждена: <strong>'.esc_html($check['site_url']).'</strong>. Версия плагина: '.esc_html($check['plugin_version']).'. Теперь нажмите «Подключить автоматически» и подтвердите доступ на сайте.</p>';
+                echo '<p>Связь с сайтом подтверждена: <strong>'.esc_html($check['site_url']).'</strong>. Версия плагина: '.esc_html($check['plugin_version']).'. Теперь запустите подключение из кабинета. На целевом сайте должна быть активна сессия администратора WordPress.</p>';
             }elseif($mode==='automatic') {
                 $home=$_POST['home']??null;if(!is_string($home)||strlen($home)>512)throw new Fault('invalid_site_input');
                 $url=WordPress::pairing()->start($owner,wp_unslash($home),(string)wp_get_current_user()->display_name,time());
@@ -207,7 +207,7 @@ final class Surface {
         }
         echo '<h2>Подключение ChatGPT</h2><p>Используйте центральный MCP: <code>'.esc_html(Settings::endpoint()).'</code>. При авторизации выберите нужные сайты.</p>';
         self::renderHistory($history,$sites,$historyUnavailable);
-        echo '<h2>Добавить сайт</h2><p>Адрес текущего сайта подставляется автоматически. При необходимости его можно изменить вручную. Затем войдите на целевом сайте как администратор и подтвердите подключение.</p>';
+        echo '<h2>Добавить сайт</h2><p>Адрес текущего сайта подставляется автоматически. При необходимости его можно изменить вручную. Подключение подтверждается действующей сессией администратора WordPress; отдельная локальная страница подтверждения не требуется. Если вы не вошли на целевой сайт, сначала откройте его админ-панель и войдите.</p>';
         echo '<form method="post">';wp_nonce_field('wpai_beta_connect','wpai_nonce');
         echo '<label>Адрес WordPress-сайта <input type="url" name="home" value="' . esc_attr(self::suggestedHome()) . '" placeholder="https://example.ru" required></label><button type="submit" name="connect_mode" value="automatic">Подключить автоматически</button> <button type="submit" name="connect_mode" value="check">Проверить связь</button></form>';
     }
