@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 $source=file_get_contents(__DIR__.'/../includes/class-oai-mcp.php');
 if(!is_string($source))throw new RuntimeException('Native MCP source unavailable');
-$authStart=strpos($source,'private static function auth($requestBody='')');
+$authStart=strpos($source,"private static function auth(\\$requestBody='')");
 $authEnd=strpos($source,'/** True only while handling a request authenticated by the paired Cloud Gateway credential. */',$authStart?:0);
 if($authStart===false||$authEnd===false)throw new RuntimeException('MCP authentication boundary not found');
 $auth=substr($source,$authStart,$authEnd-$authStart);

@@ -22,7 +22,7 @@ $legacyOauthTables=[
     $wpdb->prefix.'oai_oauth_tokens'
 ];
 $tables=[OAI_DB::table()];
-$options=['oai_site_id','oai_installation_id','oai_mcp_enabled','oai_mcp_token_hash','oai_oauth_schema_version','oai_license','oai_bearer_token','oai_api_token','oai_bearer_token_hash','oai_bearer_user_id',$pairCredentialOption,'wpai_upgrade_sentinel'];
+$options=['oai_site_id','oai_installation_id','oai_mcp_enabled','oai_mcp_token_hash','oai_oauth_schema_version','oai_native_auth_cutover_v1','oai_license','oai_bearer_token','oai_api_token','oai_bearer_token_hash','oai_bearer_user_id',$pairCredentialOption,'wpai_upgrade_sentinel'];
 if (!class_exists('OAI_DB') || !defined('OAI_VERSION')) {
     throw new RuntimeException('Native bootstrap classes are unavailable in upgrade phase '.$phase.'; active_plugins='.wp_json_encode((array)get_option('active_plugins',array())).'; plugin_file='.realpath(WP_PLUGIN_DIR.'/okean-ai-admin/okean-ai-admin.php'));
 }
@@ -101,7 +101,9 @@ if(in_array($phase,['seed','restored'],true)){
     nativeRestoreAssert(!class_exists('OAI_MCP_OAuth'),'Native local OAuth class is still available after upgrade');
 }
 wp_set_current_user(1);
-nativeRestoreAssert(is_array(OAI_Gateway_Pairing::authenticate($token)),'Retained Cloud pairing credential no longer authenticates');
+nativeRestoreAssert(is_array(get_option($pairCredentialOption,null)),'Retained Cloud pairing record was deleted during upgrade');
+if(in_array($phase,['seed','restored'],true))nativeRestoreAssert(is_array(OAI_Gateway_Pairing::authenticate($token)),'Historical pairing credential did not restore with historical code');
+else nativeRestoreAssert(OAI_Gateway_Pairing::authenticate($token,'{}')===false,'Legacy pairing bearer still authenticates Native MCP after Cloud-only cutover');
 $retainedLocalLicense=get_option('oai_license',null);
 nativeRestoreAssert(is_array($retainedLocalLicense)&&!empty($retainedLocalLicense['active']),'Historical local licence record was not retained byte-for-byte');
 if(in_array($phase,['upgraded','repeat','upgraded-again'],true)){
