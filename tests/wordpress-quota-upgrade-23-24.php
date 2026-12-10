@@ -7,7 +7,7 @@ $siteId='upgrade-site-'.wp_generate_password(12,false,false);
 $installationId='upgrade-install-'.wp_generate_password(12,false,false);
 update_option('oai_site_id',$siteId,false);
 update_option('oai_installation_id',$installationId,false);
-update_option('oai_mcp_enabled',true,false);
+// The retired local MCP toggle must not be seeded or recreated by schema upgrades.
 
 $pairToken='oai_pair_'.rtrim(strtr(base64_encode(random_bytes(32)),'+/','-_'),'=');
 $pairOption=OAI_Gateway_Pairing::CREDENTIAL_PREFIX.hash('sha256',$pairToken);
@@ -32,7 +32,7 @@ OAI_DB::maybe_upgrade();
 upgrade_cloud_assert((string)get_option('oai_site_id')===$siteId,'Site identity changed during upgrade');
 upgrade_cloud_assert((string)get_option('oai_installation_id')===$installationId,'Installation identity changed during upgrade');
 upgrade_cloud_assert(get_option($pairOption) === $pairRecord,'Cloud pairing credential was not preserved during upgrade');
-upgrade_cloud_assert((bool)get_option('oai_mcp_enabled',false),'Paired site execution state was unexpectedly reset');
+upgrade_cloud_assert(get_option('oai_mcp_enabled',null)===null,'Retired local MCP enable toggle was recreated during upgrade');
 upgrade_cloud_assert(get_option('oai_bearer_token',null)===null&&get_option('oai_bearer_token_hash',null)===null&&get_option('oai_api_token',null)===null&&get_option('oai_mcp_token_hash',null)===null,'Legacy local bearer credentials were not retired');
 upgrade_cloud_assert(!class_exists('OAI_MCP_OAuth'),'Native local OAuth must remain absent after upgrade');
 upgrade_cloud_assert((int)$wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM '.OAI_DB::table('operations').' WHERE operation_id=%s',$operationKey))===1,'Pending sandbox operation was lost during upgrade');
