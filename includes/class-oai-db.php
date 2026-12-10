@@ -101,10 +101,9 @@ class OAI_DB {
  KEY event (event),
  KEY created_at (created_at)
  ) $charset;";
- dbDelta($asql); update_option('oai_db_version',OAI_DB_VERSION); if(class_exists('OAI_MCP_OAuth')) OAI_MCP_OAuth::install(); self::migrate_token(); }
+ dbDelta($asql); update_option('oai_db_version',OAI_DB_VERSION); self::migrate_token(); }
  public static function maybe_upgrade(){
   if((int)get_option('oai_db_version',0)<OAI_DB_VERSION)self::install();
-  elseif(class_exists('OAI_MCP_OAuth')&&(int)get_option('oai_oauth_schema_version',0)<OAI_MCP_OAuth::SCHEMA_VERSION)OAI_MCP_OAuth::install();
   self::migrate_token();self::prune_quota_events();
  }
  /** Atomically admit a request up to the configured fixed-window limit. */
