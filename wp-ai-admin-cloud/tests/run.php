@@ -30,7 +30,7 @@ $pairProof=$siteAuthSigner->siteAuthorization('1','https://site-a.example.com',n
 $pairProofParts=explode('.',substr($pairProof,strlen('wpai_site_')),2);
 $pairProofPayload=base64_decode(strtr($pairProofParts[0],'-_','+/').str_repeat('=',(4-strlen($pairProofParts[0])%4)%4),true);
 $pairProofClaims=json_decode((string)$pairProofPayload,true);
-check(($pairProofClaims['purpose']??'')==='pairing_proof'&&($pairProofClaims['site_id']??'not-null')===null,'Initial site ownership proof must be distinct from a registered-site dispatch');
+check(($pairProofClaims['purpose']??'')==='pairing_proof'&&array_key_exists('site_id',$pairProofClaims)&&$pairProofClaims['site_id']===null,'Initial site ownership proof must be distinct from a registered-site dispatch');
 rejects(fn()=>$siteAuthSigner->siteAuthorization('1','https://site-a.example.com',null,'mcp:read',$siteAuthRequest,$now,'dispatch'),'invalid_site_authorization');
 $database=sys_get_temp_dir().'/wpai-cloud-'.bin2hex(random_bytes(8)).'.sqlite';
 $store=fixtureStore($database); $store->migrate();

@@ -50,7 +50,7 @@ $transport=new class($fixture) implements Transport {
 $policy=json_decode(file_get_contents(dirname(__DIR__).'/config/plans.json'),true);$policy['plans']['free']=50;$policy['batch']=BatchAccounting::POLICY;
 // This fixture needs two paired sites to test selected/unselected evidence projection.
 $policy['site_limits']=array_fill_keys(['free','daily','pro','business','businesspro'],50);
-$vault=new Vault(str_repeat('v',32));$core=new Core($store,$vault,$transport,$policy);$gateway=new Gateway($core);$now=strtotime('2026-10-23T12:00:00Z');
+$vault=new Vault(str_repeat('v',32));$core=new Core($store,$vault,$transport,$policy,new \\WPAICloudGateway\\Signer(sodium_crypto_sign_secretkey(sodium_crypto_sign_keypair())));$gateway=new Gateway($core);$now=strtotime('2026-10-23T12:00:00Z');
 try{
     $core->ensureAccount('owner-a');$core->ensureAccount('owner-b');
     $site=$core->connect('owner-a','https://view-a.example.com','synthetic-credential-owner-a',$now);
