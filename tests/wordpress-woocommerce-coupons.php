@@ -32,30 +32,47 @@ function wooCpn_patch(int $id,array $changes) {
 function wooCpn_action(int $id,string $action) {
     return OAI_AI_Lifecycle_Control::perform($id,$action,'disposable-coupon-lifecycle',1);
 }
-function wooCpn_mcp(string $token,string $name,array $arguments) {
-    // Each distinct JSON-RPC request needs its own ID: Native binds IDs to
-    // canonical arguments to reject accidental replays with changed payloads.
+function wooCpn_mcp(string $unused,string $name,array $arguments) {
+    // Exercise the production Cloud Core assertion contract: exact canonical
+    // JSON-RPC body, site/account binding, short TTL and one-time jti.
     static $request_id=0;
     $request_id++;
-    // OAI_MCP::auth() reads the raw server variable, not the REST request header.
-    $_SERVER['HTTP_AUTHORIZATION']='Bearer '.$token;
-    $request=new WP_REST_Request('POST','/okean-ai/v1/mcp');
-    $request->set_header('content-type','application/json');
-    $request->set_body(wp_json_encode(array(
+    $rpc=array(
         'jsonrpc'=>'2.0','id'=>$request_id,'method'=>'tools/call',
         'params'=>array('name'=>$name,'arguments'=>$arguments),
-    )));
+    );
+    $body=\\WPAICloudGateway\\Security::canonical($rpc);
+    $scope=in_array($name,array('woocommerce.create_coupon_sandbox','woocommerce.update_coupon_sandbox'),true)?'mcp:write':'mcp:read';
+    $signer=$GLOBALS['woo_cpn_signer']??null;
+    $site_url=(string)($GLOBALS['woo_cpn_site_url']??'');
+    $site_id=(string)($GLOBALS['woo_cpn_site_id']??'');
+    if(!$signer instanceof \\WPAICloudGateway\\Signer)throw new RuntimeException('Cloud signer fixture is unavailable');
+    $assertion=$signer->siteAuthorization('1',$site_url,$site_id,$scope,$rpc,time(),'dispatch');
+    $_SERVER['HTTP_AUTHORIZATION']='Bearer '.$assertion;
+    $request=new WP_REST_Request('POST','/okean-ai/v1/mcp');
+    $request->set_header('content-type','application/json');
+    $request->set_body($body);
     $response=OAI_MCP::handle($request);
     $data=$response instanceof WP_REST_Response?$response->get_data():$response;
-    if (isset($data['error'])) throw new RuntimeException('MCP '.$name.' error: '.wp_json_encode($data['error']));
-    $text=$data['result']['content'][0]['text'] ?? '';
-    if (!empty($data['result']['isError'])) throw new RuntimeException('MCP '.$name.' tool error: '.$text);
+    if(isset($data['error']))throw new RuntimeException('MCP '.$name.' error: '.wp_json_encode($data['error']));
+    $text=$data['result']['content'][0]['text']??'';
+    if(!empty($data['result']['isError']))throw new RuntimeException('MCP '.$name.' tool error: '.$text);
     $decoded=json_decode((string)$text,true);
-    if (!is_array($decoded)) throw new RuntimeException('MCP '.$name.' returned invalid JSON');
+    if(!is_array($decoded))throw new RuntimeException('MCP '.$name.' returned invalid JSON');
     return $decoded;
 }
 
 wp_set_current_user(1);
+require_once dirname(__DIR__).'/wp-ai-admin-cloud/src/Security.php';
+$old_home=get_option('home');$old_siteurl=get_option('siteurl');
+$old_active_pair=get_option(OAI_Gateway_Pairing::ACTIVE_CREDENTIAL_OPTION,null);
+$old_connected_pair=get_option(OAI_Gateway_Pairing::CONNECTED_OPTION,null);
+$woo_cpn_site_url='https://coupon.example.test';
+update_option('home',$woo_cpn_site_url,false);update_option('siteurl',$woo_cpn_site_url,false);
+$woo_cpn_keys=sodium_crypto_sign_keypair();
+$GLOBALS['woo_cpn_signer']=new \\WPAICloudGateway\\Signer(sodium_crypto_sign_secretkey($woo_cpn_keys));
+$GLOBALS['woo_cpn_site_url']=$woo_cpn_site_url;
+$GLOBALS['woo_cpn_site_id']='reg_'.bin2hex(random_bytes(16));
 $product_id=0;$category_id=0;$coupon_a=0;$coupon_b=0;$limited=0;$role='';$pair_option=null;
 $mcp_options=array(
     'oai_mcp_enabled'=>get_option('oai_mcp_enabled',null),
@@ -295,15 +312,25 @@ try {
     // Exercise the same central-gateway auth path used by a paired site.
     // Local Owner above enables the disposable feature surface only; it is
     // deliberately not treated as a tariff or local quota entitlement.
-    $token='oai_pair_'.rtrim(strtr(base64_encode(random_bytes(32)),'+/','-_'),'=');
+    // Store only the Cloud signing public key on Native. The test signer
+    // remains external to the site credential, matching the production model.
+    $token='coupon-cloud-fixture-'.bin2hex(random_bytes(16));
     $pair_option=OAI_Gateway_Pairing::CREDENTIAL_PREFIX.hash('sha256',$token);
     wooCpn(add_option($pair_option,array(
         'user_id'=>1,
-        'account_id'=>'coupon-test-fixture',
+        'account_id'=>'1',
         'account_label'=>'Disposable coupon fixture',
         'site_url'=>untrailingslashit(home_url('/')),
         'created_at'=>time(),
+        'signing_public_key'=>$GLOBALS['woo_cpn_signer']->publicKey(),
+        'signing_key_id'=>$GLOBALS['woo_cpn_signer']->keyId(),
+        'usage_projection'=>'wpai-site-usage-v1',
     ),'',false),'Could not create synthetic paired gateway credential');
+    update_option(OAI_Gateway_Pairing::ACTIVE_CREDENTIAL_OPTION,hash('sha256',$token),false);
+    update_option(OAI_Gateway_Pairing::CONNECTED_OPTION,1,false);
+    update_option('oai_mcp_enabled',true,false);
+    $pair_cache=new ReflectionProperty(OAI_Gateway_Pairing::class,'connected');
+    $pair_cache->setAccessible(true);$pair_cache->setValue(null,null);
     $mcp_read=wooCpn_mcp($token,'woocommerce.search_coupons',array('search'=>$code_a_stored));
     wooCpn(($mcp_read['count']??0)>=1,'MCP coupon search did not find the synthetic coupon');
     $mcp_create=wooCpn_mcp($token,'woocommerce.create_coupon_sandbox',array('coupon'=>array('code'=>$code_mcp,'discount_type'=>'fixed_cart','amount'=>'7')));
@@ -320,6 +347,12 @@ try {
     OAI_AI_Lifecycle_Control::disable(1,'disposable_ci_teardown');
     OAI_License::deactivate_local_owner();
     if ($pair_option!==null) delete_option($pair_option);
+    if($old_active_pair===null)delete_option(OAI_Gateway_Pairing::ACTIVE_CREDENTIAL_OPTION);else update_option(OAI_Gateway_Pairing::ACTIVE_CREDENTIAL_OPTION,$old_active_pair,false);
+    if($old_connected_pair===null)delete_option(OAI_Gateway_Pairing::CONNECTED_OPTION);else update_option(OAI_Gateway_Pairing::CONNECTED_OPTION,$old_connected_pair,false);
+    update_option('home',$old_home,false);update_option('siteurl',$old_siteurl,false);
+    $pair_cache=new ReflectionProperty(OAI_Gateway_Pairing::class,'connected');
+    $pair_cache->setAccessible(true);$pair_cache->setValue(null,null);
+    unset($GLOBALS['woo_cpn_signer'],$GLOBALS['woo_cpn_site_url'],$GLOBALS['woo_cpn_site_id']);
     foreach ($mcp_options as $name=>$value) {
         if ($value===null) delete_option($name);
         else update_option($name,$value,false);
