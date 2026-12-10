@@ -6,9 +6,9 @@ if(getenv('OAI_PENDING_MCP_SECRET')){
  $encoded=(string)getenv('OAI_PENDING_MCP_SECRET');
  $secret=base64_decode(strtr($encoded,'-_','+/').str_repeat('=',(4-strlen($encoded)%4)%4),true);
  if($secret===false||strlen($secret)!==SODIUM_CRYPTO_SIGN_SECRETKEYBYTES){echo wp_json_encode(['error'=>'invalid_test_signing_key']);exit;}
- $signer=new \WPAICloudGateway\\Signer($secret);
+ $signer=new \WPAICloudGateway\Signer($secret);
  $body=['jsonrpc'=>'2.0','id'=>'pending-worker-'.wp_generate_password(8,false,false),'method'=>'tools/call','params'=>['name'=>'content.patch','arguments'=>['post_id'=>(int)getenv('OAI_PENDING_POST'),'field'=>'post_content','old_content'=>'alpha','new_content'=>'concurrent']]];
- $raw=\WPAICloudGateway\\Security::canonical($body);
+ $raw=\WPAICloudGateway\Security::canonical($body);
  $assertion=$signer->siteAuthorization('1',untrailingslashit(home_url('/')),(string)getenv('OAI_PENDING_MCP_SITE_ID'),'mcp:write',$body,time(),'dispatch');
  $request=new WP_REST_Request('POST','/okean-ai/mcp');$request->set_header('content-type','application/json');$request->set_body($raw);$_SERVER['HTTP_AUTHORIZATION']='Bearer '.$assertion;
  $response=OAI_MCP::handle($request);
