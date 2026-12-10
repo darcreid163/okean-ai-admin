@@ -34,6 +34,7 @@ require getenv('WPAI_NATIVE_PAIRING_SOURCE')?:dirname(__DIR__,2).'/includes/clas
 $path=parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH);
 if(($_GET['fixture_referer']??'')==='cloud')$_SERVER['HTTP_REFERER']='https://wpaiadmin.ru/';
 elseif(($_GET['fixture_referer']??'')==='evil')$_SERVER['HTTP_REFERER']='https://attacker.example/';
+else unset($_SERVER['HTTP_REFERER']);
 
 if($path==='/fixture-options'){
  header('Content-Type: application/json');$o=fixture_options();echo json_encode(['codes'=>count(array_filter(array_keys($o),fn($k)=>str_starts_with($k,'oai_pair_code_'))),'credentials'=>count(array_filter(array_keys($o),fn($k)=>str_starts_with($k,'oai_pair_credential_'))),'browser_states'=>count(array_filter(array_keys($o),fn($k)=>str_starts_with($k,'oai_pair_browser_state_'))),'mcp_enabled'=>$o['oai_mcp_enabled']??false]);exit;
