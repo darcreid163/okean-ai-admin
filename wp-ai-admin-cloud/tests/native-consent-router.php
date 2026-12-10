@@ -33,7 +33,7 @@ function wp_remote_retrieve_body($r){return $r['body'];}
 require getenv('WPAI_NATIVE_PAIRING_SOURCE')?:dirname(__DIR__,2).'/includes/class-oai-gateway-pairing.php';
 $path=parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH);
 if($path==='/fixture-options'){
- header('Content-Type: application/json');$o=fixture_options();echo json_encode(['codes'=>count(array_filter(array_keys($o),fn($k)=>str_starts_with($k,'oai_pair_code_'))),'credentials'=>count(array_filter(array_keys($o),fn($k)=>str_starts_with($k,'oai_pair_credential_'))),'mcp_enabled'=>$o['oai_mcp_enabled']??false]);exit;
+ header('Content-Type: application/json');$o=fixture_options();echo json_encode(['codes'=>count(array_filter(array_keys($o),fn($k)=>str_starts_with($k,'oai_pair_code_'))),'credentials'=>count(array_filter(array_keys($o),fn($k)=>str_starts_with($k,'oai_pair_credential_'))),'browser_states'=>count(array_filter(array_keys($o),fn($k)=>str_starts_with($k,'oai_pair_browser_state_'))),'mcp_enabled'=>$o['oai_mcp_enabled']??false]);exit;
 }
 if($path==='/wp-admin/admin-post.php'){OAI_Gateway_Pairing::authorize();exit;}
 http_response_code(404);
