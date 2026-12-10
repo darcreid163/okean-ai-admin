@@ -43,7 +43,7 @@ final class CloudUpgradeTransport implements Transport {
             $payload=$this->decode($parts[0]);$signature=$this->decode($parts[1]);$public=$this->decode($this->publicKey);
             $claims=is_string($payload)?json_decode($payload,true):null;
             cloudUpgradeAssert(is_array($claims)&&is_string($signature)&&is_string($public)
-                &&sodium_crypto_sign_verify_detached($signature,"OAI-SITE-AUTH-V1\\n".$parts[0],$public),'Cloud Core site assertion signature invalid');
+                &&sodium_crypto_sign_verify_detached($signature,"OAI-SITE-AUTH-V1\n".$parts[0],$public),'Cloud Core site assertion signature invalid');
             cloudUpgradeAssert(($claims['site_url']??'')===$home
                 &&($claims['request_hash']??'')===hash('sha256',Security::canonical($request))
                 &&($claims['issuer']??'')==='okean-cloud-gateway'

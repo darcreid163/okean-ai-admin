@@ -70,7 +70,7 @@ try{
     $claims=is_string($payload)?json_decode($payload,true):null;
     $public=base64_decode(strtr($signer->publicKey(),'-_','+/').str_repeat('=',(4-strlen($signer->publicKey())%4)%4),true);
     dispatchCheck($transport->calls===$before+1&&str_starts_with($token,'wpai_site_')&&is_array($claims)&&is_string($signature)&&is_string($public)
-        &&sodium_crypto_sign_verify_detached($signature,"OAI-SITE-AUTH-V1\\n".$parts[0],$public),'Dispatch did not use a Cloud-signed site assertion');
+        &&sodium_crypto_sign_verify_detached($signature,"OAI-SITE-AUTH-V1\n".$parts[0],$public),'Dispatch did not use a Cloud-signed site assertion');
     dispatchCheck(($claims['site_id']??'')===$site['id']&&($claims['owner']??'')==='rotation'
         &&($claims['site_url']??'')===$site['home']&&($claims['scope']??'')==='mcp:read'
         &&($claims['request_hash']??'')===hash('sha256',Security::canonical($transport->lastRequest))
