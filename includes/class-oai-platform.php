@@ -199,6 +199,17 @@ class OAI_Platform {
    &&strpos($admin_source,'OAI_Gateway_Pairing::is_connected()&&!empty(')!==false
    &&strpos($pairing_source,"'/pairing/exchange'")!==false
    &&strpos($pairing_source,"'admin_post_oai_gateway_pair'")!==false;
+  $cloud_owned_pairing=strpos($pairing_source,'cloud_initiated_browser_request')!==false
+   &&strpos($pairing_source,'HTTP_REFERER')!==false
+   &&strpos($pairing_source,'oai_pair_browser_state_')!==false
+   &&strpos($pairing_source,'Подключить этот сайт?')===false
+   &&strpos($pairing_source,'name="decision"')===false;
+  $add('commercial.cloud_owned_pairing_consent',$cloud_owned_pairing,array(
+   'trusted_cloud_origin_required'=>strpos($pairing_source,'HTTP_REFERER')!==false,
+   'authenticated_admin_required'=>strpos($pairing_source,"current_user_can('manage_options')")!==false,
+   'one_use_browser_state'=>strpos($pairing_source,'oai_pair_browser_state_')!==false,
+   'local_consent_form_absent'=>strpos($pairing_source,'Подключить этот сайт?')===false&&strpos($pairing_source,'name="decision"')===false
+  ));
   $add('commercial.admin_ui_contract',$admin_ui_ok,array(
    'operations_per_page'=>class_exists('OAI_Admin')?OAI_Admin::OPERATIONS_PER_PAGE:null,
    'action_table_limit'=>class_exists('OAI_Admin')?OAI_Admin::ACTION_TABLE_LIMIT:null,
