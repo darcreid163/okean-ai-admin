@@ -1,51 +1,40 @@
 <?php
-// WP-CLI eval-file uses eval() internally; strict_types cannot be declared there.
-/** Only run on disposable WordPress CI: simulate DB 23 -> Native DB 25 (quota, rate-limit and OAuth schema migrations). */
-if (!defined('WP_CLI') || !WP_CLI || !defined('OAI_DB_VERSION') || OAI_DB_VERSION<24) {
-    throw new RuntimeException('Disposable WP-CLI and a supported Native DB schema required');
-}
+if (!defined('ABSPATH')) exit;
+function upgrade_cloud_assert($ok,$message){if(!$ok)throw new RuntimeException($message);}
 global $wpdb;
-function quotaUpgradeAssert(bool $ok,string $message): void { if(!$ok)throw new RuntimeException($message); }
-$siteId=OAI_Platform::site_id();
-$installId=OAI_Platform::installation_id();
-$tokenHash=hash('sha256','synthetic-migration-credential');
-$clientId='test-upgrade-'.wp_generate_uuid4();
-$operationId='upgrade-'.wp_generate_uuid4();
-$now=gmdate('Y-m-d H:i:s');
-update_option('oai_mcp_token_hash',$tokenHash,false);
+$now=time();
+$siteId='upgrade-site-'.wp_generate_password(12,false,false);
+$installationId='upgrade-install-'.wp_generate_password(12,false,false);
+update_option('oai_site_id',$siteId,false);
+update_option('oai_installation_id',$installationId,false);
 update_option('oai_mcp_enabled',true,false);
-$clients=OAI_MCP_OAuth::clients_table();
-$insertClient=$wpdb->insert($clients,['client_id'=>$clientId,'client_name'=>'Disposable migration client','redirect_uris'=>'["https://example.test/cb"]','created_at'=>$now]);
-quotaUpgradeAssert($insertClient===1,'Cannot create OAuth fixture');
-$insertOperation=$wpdb->insert(OAI_DB::table(),['operation_id'=>$operationId,'status'=>'pending','type'=>'content_patch','target'=>'{"post_id":0}','created_at'=>$now]);
-quotaUpgradeAssert($insertOperation===1,'Cannot create operation fixture');
-$operationsBefore=(int)$wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM '.OAI_DB::table().' WHERE operation_id=%s',$operationId));
-// Drop the versioned quota/rate tables only in disposable CI, then exercise the additive upgrade.
-$resetTables=[OAI_DB::quota_events_table(),OAI_DB::quota_table()];
-if(OAI_DB_VERSION>=25 && method_exists('OAI_DB','rate_limits_table')) $resetTables[]=OAI_DB::rate_limits_table();
-foreach($resetTables as $table){
-    $wpdb->query('DROP TABLE IF EXISTS `'.$table.'`');
-    quotaUpgradeAssert($wpdb->last_error==='','Unable to reset disposable quota fixture');
-}
+
+$pairToken='oai_pair_'.rtrim(strtr(base64_encode(random_bytes(32)),'+/','-_'),'=');
+$pairOption=OAI_Gateway_Pairing::CREDENTIAL_PREFIX.hash('sha256',$pairToken);
+$pairRecord=['user_id'=>(int)get_current_user_id(),'site_url'=>untrailingslashit(home_url('/')),'created_at'=>$now,'status_key'=>'synthetic-upgrade-status-key'];
+update_option($pairOption,$pairRecord,false);
+
+$legacy='legacy-upgrade-local-token-'.wp_generate_password(20,false,false);
+update_option('oai_bearer_token',$legacy,false);
+update_option('oai_bearer_token_hash',hash('sha256',$legacy),false);
+update_option('oai_api_token',$legacy,false);
+
+$operationKey='upgrade-pending-'.wp_generate_password(10,false,false);
+$wpdb->insert(OAI_DB::table('operations'),['operation_key'=>$operationKey,'status'=>'pending','payload'=>wp_json_encode(['kind'=>'upgrade-fixture'])],['%s','%s','%s']);
+foreach([OAI_DB::table('quota'),OAI_DB::table('rate_limits')] as $table)$wpdb->query("DROP TABLE IF EXISTS {$table}");
 update_option('oai_db_version',OAI_DB_VERSION-1,false);
 OAI_DB::maybe_upgrade();
-quotaUpgradeAssert((int)get_option('oai_db_version')===OAI_DB_VERSION,'Current DB schema not recorded');
-foreach([OAI_DB::quota_events_table(),OAI_DB::quota_table()] as $table) {
-    $found=$wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s',$wpdb->esc_like($table)));
-    quotaUpgradeAssert($found===$table,'Missing quota table '.$table);
-}
-if(OAI_DB_VERSION>=25 && method_exists('OAI_DB','rate_limits_table')){
-    $rateTable=OAI_DB::rate_limits_table();
-    $found=$wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s',$wpdb->esc_like($rateTable)));
-    quotaUpgradeAssert($found===$rateTable,'Missing Native rate counter table '.$rateTable);
-}
-quotaUpgradeAssert(OAI_Platform::site_id()===$siteId&&OAI_Platform::installation_id()===$installId,'Site/installation identity changed');
-// A retained enabled option is read as "1" on a new WordPress process; an
-// update to the already-enabled value does not replace it with a cached bool.
-quotaUpgradeAssert(get_option('oai_mcp_token_hash')===$tokenHash&&(string)get_option('oai_mcp_enabled')==='1','MCP credential changed');
-quotaUpgradeAssert((int)get_option('oai_oauth_schema_version')===OAI_MCP_OAuth::SCHEMA_VERSION,'OAuth schema version reset or downgraded');
-quotaUpgradeAssert((int)$wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM '.$clients.' WHERE client_id=%s',$clientId))===1,'OAuth client lost');
-quotaUpgradeAssert((int)$wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM '.OAI_DB::table().' WHERE operation_id=%s',$operationId))===$operationsBefore,'Pending operation lost');
+
+upgrade_cloud_assert((string)get_option('oai_site_id')===$siteId,'Site identity changed during upgrade');
+upgrade_cloud_assert((string)get_option('oai_installation_id')===$installationId,'Installation identity changed during upgrade');
+upgrade_cloud_assert(get_option($pairOption) === $pairRecord,'Cloud pairing credential was not preserved during upgrade');
+upgrade_cloud_assert((bool)get_option('oai_mcp_enabled',false),'Paired site execution state was unexpectedly reset');
+upgrade_cloud_assert(get_option('oai_bearer_token',null)===null&&get_option('oai_bearer_token_hash',null)===null&&get_option('oai_api_token',null)===null,'Legacy local bearer credentials were not retired');
+upgrade_cloud_assert(!class_exists('OAI_MCP_OAuth'),'Native local OAuth must remain absent after upgrade');
+upgrade_cloud_assert((int)$wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM '.OAI_DB::table('operations').' WHERE operation_key=%s',$operationKey))===1,'Pending sandbox operation was lost during upgrade');
+upgrade_cloud_assert($wpdb->get_var("SHOW TABLES LIKE '".OAI_DB::table('quota')."'")===OAI_DB::table('quota'),'Quota diagnostic table not restored');
+upgrade_cloud_assert($wpdb->get_var("SHOW TABLES LIKE '".OAI_DB::table('rate_limits')."'")===OAI_DB::table('rate_limits'),'Rate-limit table not restored');
 OAI_DB::maybe_upgrade();
-quotaUpgradeAssert((int)$wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM '.$clients.' WHERE client_id=%s',$clientId))===1,'Repeated upgrade mutated OAuth client');
-echo "PASS: Native v23 -> v24 preserves identities, OAuth credentials and pending operation; repeat is idempotent\n";
+upgrade_cloud_assert(get_option($pairOption) === $pairRecord,'Repeated upgrade changed Cloud pairing credential');
+delete_option($pairOption);
+echo "Native upgrade preserves Cloud pairing and sandbox state; retires local credentials: PASS\n";

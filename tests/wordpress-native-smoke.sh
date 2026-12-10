@@ -15,7 +15,7 @@ php -S 127.0.0.1:8080 -t "$WORK/site" > "$WORK/wp-http.log" 2>&1 &
 WP_HTTP_PID=$!
 trap 'kill "$WP_HTTP_PID" 2>/dev/null || true' EXIT
 for attempt in $(seq 1 30); do
-  if curl -fsS http://localhost:8080/ >/dev/null; then break; fi
+  if curl -fsS http://127.0.0.1:8080/ >/dev/null; then break; fi
   sleep 1
 done
 curl -fsS http://localhost:8080/ >/dev/null
@@ -62,7 +62,6 @@ OAI_DISPOSABLE_WP_TEST=1 wp_test eval-file "$GITHUB_WORKSPACE/tests/wordpress-lo
 # Run the complete live Native self-test against the freshly installed current schema.
 wp_test eval '$r=OAI_Platform::self_test(); if(!is_array($r)||($r["failed"]??-1)!==0){ fwrite(STDERR,wp_json_encode($r)); exit(1); } echo "PASS: Native runtime self-test ".$r["passed"]."/".$r["total"]."\\n";'
 # Enforce the strict OAuth policy against the disposable WordPress runtime.
-OAI_DISPOSABLE_WP_TEST=1 wp_test eval-file "$GITHUB_WORKSPACE/tests/wordpress-oauth-no-refresh.php"
 # Exercise the durable administrator principal across MCP pairing identity rotation in real WordPress.
 OAI_DISPOSABLE_WP_TEST=1 wp_test eval-file "$GITHUB_WORKSPACE/tests/wordpress-lifecycle-principal.php"
 # Test Automation is the narrower authority when both lifecycle settings are
@@ -79,7 +78,6 @@ OAI_DISPOSABLE_WP_TEST=1 wp_test eval-file "$GITHUB_WORKSPACE/tests/wordpress-ab
 OAI_DISPOSABLE_WP_TEST=1 wp_test eval-file "$GITHUB_WORKSPACE/tests/wordpress-file-snapshot.php"
 OAI_DISPOSABLE_WP_TEST=1 wp_test eval-file "$GITHUB_WORKSPACE/tests/wordpress-file-lifecycle.php"
 # OAuth registration bounds, retention and atomic global capacity under concurrent requests.
-OAI_DISPOSABLE_WP_TEST=1 wp_test eval-file "$GITHUB_WORKSPACE/tests/wordpress-oauth-registration.php"
 # Disposable site only: exercise the additive Native 23 -> 25 schema migration,
 # preserving paired identity, registered OAuth client and pending operations.
 wp_test eval-file "$GITHUB_WORKSPACE/tests/wordpress-quota-upgrade-23-24.php"
