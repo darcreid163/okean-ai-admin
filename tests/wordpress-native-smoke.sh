@@ -75,7 +75,7 @@ OAI_DISPOSABLE_WP_TEST=1 wp_test eval-file "$GITHUB_WORKSPACE/tests/wordpress-ab
 # File snapshots distinguish missing targets from existing files that exceed read limits.
 OAI_DISPOSABLE_WP_TEST=1 wp_test eval-file "$GITHUB_WORKSPACE/tests/wordpress-file-snapshot.php"
 OAI_DISPOSABLE_WP_TEST=1 wp_test eval-file "$GITHUB_WORKSPACE/tests/wordpress-file-lifecycle.php"
-# Disposable site only: exercise the additive Native 23 -> 25 schema migration,
+# Disposable site only: exercise the additive Native 23 -> 26 schema migration,
 # preserving Cloud pairing identity and pending sandbox operations while retiring local credentials.
 wp_test eval-file "$GITHUB_WORKSPACE/tests/wordpress-quota-upgrade-23-24.php"
 OAI_DISPOSABLE_WP_TEST=1 wp_test eval-file "$GITHUB_WORKSPACE/tests/wordpress-rate-limit-concurrency.php"
