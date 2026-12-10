@@ -7,12 +7,16 @@ $legacy='legacy-local-bearer-secret-'.wp_generate_password(24,false,false);
 update_option('oai_bearer_token',$legacy,false);
 update_option('oai_bearer_token_hash',hash('sha256',$legacy),false);
 update_option('oai_mcp_token_hash',hash('sha256',$legacy),false);
+update_option('oai_mcp_token','legacy-local-mcp-token-'.$legacy,false);
+update_option('oai_mcp_token_user_id',(int)get_current_user_id(),false);
 update_option('oai_api_token',$legacy,false);
 update_option('oai_bearer_user_id',(int)get_current_user_id(),false);
 OAI_DB::migrate_token();
 cloud_only_assert(get_option('oai_bearer_token',null)===null,'Legacy local bearer plaintext must be retired');
 cloud_only_assert(get_option('oai_bearer_token_hash',null)===null,'Legacy local bearer hash must be retired');
 cloud_only_assert(get_option('oai_mcp_token_hash',null)===null,'Legacy local MCP token hash must be retired');
+cloud_only_assert(get_option('oai_mcp_token',null)===null,'Legacy local MCP token plaintext must be retired');
+cloud_only_assert(get_option('oai_mcp_token_user_id',null)===null,'Legacy local MCP token owner must be retired');
 cloud_only_assert(get_option('oai_api_token',null)===null,'Legacy local API token must be retired');
 cloud_only_assert(get_option('oai_bearer_user_id',null)===null,'Legacy local bearer owner must be retired');
 
