@@ -1,14 +1,16 @@
 <?php
 if(getenv('OAI_DISPOSABLE_WP_TEST')!=='1'||!getenv('OAI_PENDING_POST')||(strpos(home_url(),'localhost')===false&&strpos(home_url(),'.test')===false))throw new RuntimeException('Disposable worker only');
 wp_set_current_user(1);
-if(getenv('OAI_PENDING_MCP_TOKEN')){
- // The child WP-CLI process has its own PHP statics. Recreate the explicit
- // disposable-only licence fixture before authenticating the paired MCP token.
- $fixture=OAI_License::activate_local_owner(1);
- if(is_wp_error($fixture)){echo wp_json_encode(['error'=>$fixture->get_error_code()]);exit;}
-
- $body=['jsonrpc'=>'2.0','id'=>'pending-worker','method'=>'tools/call','params'=>['name'=>'content.patch','arguments'=>['post_id'=>(int)getenv('OAI_PENDING_POST'),'field'=>'post_content','old_content'=>'alpha','new_content'=>'concurrent']]];
- $request=new WP_REST_Request('POST','/okean-ai/mcp');$request->set_header('content-type','application/json');$request->set_body(wp_json_encode($body));$_SERVER['HTTP_AUTHORIZATION']='Bearer '.getenv('OAI_PENDING_MCP_TOKEN');
+if(getenv('OAI_PENDING_MCP_SECRET')){
+ require_once dirname(__DIR__).'/wp-ai-admin-cloud/src/Security.php';
+ $encoded=(string)getenv('OAI_PENDING_MCP_SECRET');
+ $secret=base64_decode(strtr($encoded,'-_','+/').str_repeat('=',(4-strlen($encoded)%4)%4),true);
+ if($secret===false||strlen($secret)!==SODIUM_CRYPTO_SIGN_SECRETKEYBYTES){echo wp_json_encode(['error'=>'invalid_test_signing_key']);exit;}
+ $signer=new \\WPAICloudGateway\\Signer($secret);
+ $body=['jsonrpc'=>'2.0','id'=>'pending-worker-'.wp_generate_password(8,false,false),'method'=>'tools/call','params'=>['name'=>'content.patch','arguments'=>['post_id'=>(int)getenv('OAI_PENDING_POST'),'field'=>'post_content','old_content'=>'alpha','new_content'=>'concurrent']]];
+ $raw=\\WPAICloudGateway\\Security::canonical($body);
+ $assertion=$signer->siteAuthorization('1',untrailingslashit(home_url('/')),(string)getenv('OAI_PENDING_MCP_SITE_ID'),'mcp:write',$body,time(),'dispatch');
+ $request=new WP_REST_Request('POST','/okean-ai/mcp');$request->set_header('content-type','application/json');$request->set_body($raw);$_SERVER['HTTP_AUTHORIZATION']='Bearer '.$assertion;
  $response=OAI_MCP::handle($request);
  if(is_wp_error($response)){echo wp_json_encode(['error'=>$response->get_error_code(),'status'=>absint($response->get_error_data()['status']??0)]);exit;}
  if(!is_object($response)||!method_exists($response,'get_data')){echo wp_json_encode(['error'=>'invalid_mcp_response']);exit;}
