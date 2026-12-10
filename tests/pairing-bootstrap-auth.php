@@ -7,7 +7,7 @@ $authStart=strpos($source,'private static function auth($requestBody=\'\')');
 $authEnd=strpos($source,'/** True only while handling a request authenticated by the paired Cloud Gateway credential. */',$authStart?:0);
 if($authStart===false||$authEnd===false)throw new RuntimeException('MCP authentication boundary not found');
 $auth=substr($source,$authStart,$authEnd-$authStart);
-foreach(["OAI_Gateway_Pairing::authenticate($parts[1],$requestBody)","'quota_authority'=>'central_gateway'","OAI_Rate_Limit::check('mcp'"] as $required) {
+foreach(['OAI_Gateway_Pairing::authenticate($parts[1],$requestBody)',"'quota_authority'=>'central_gateway'","OAI_Rate_Limit::check('mcp'"] as $required) {
     if(!str_contains($auth,$required))throw new RuntimeException('Missing Cloud-only Native auth contract: '.$required);
 }
 foreach(['OAI_License::can','OAI_Cloud_Usage::status','bootstrap_only','token_hash','application password','securitySchemes'] as $forbidden) {

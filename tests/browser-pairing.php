@@ -111,5 +111,5 @@ at('https://race.example',7,function()use($race,$raceCode,$raceVerifier){global 
 // Native no longer creates or accepts a local MCP bearer token.
 at('https://okean.market',7,function(){check(get_option('oai_mcp_token_hash',null)===null,'Pairing must not create a local MCP token hash');});
 $buildMetadata=file_get_contents(dirname(__DIR__).'/BUILD-SIGNATURE.txt');
-check(is_string($buildMetadata)&&str_contains($buildMetadata,'58 browser-pairing assertions including revoked-exchange replay rejection'),'Build metadata is not synchronized with the pairing regression suite');
+check(is_string($buildMetadata)&&str_contains($buildMetadata,'60 browser-pairing assertions including revoked-exchange replay rejection'),'Build metadata is not synchronized with the pairing regression suite');
 @unlink($db);@unlink($db.'-wal');@unlink($db.'-shm');echo "PASS $checks browser pairing assertions; two sites, PKCE, owner binding, replay, revocation and native MCP read\n";
