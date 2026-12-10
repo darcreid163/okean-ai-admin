@@ -307,7 +307,7 @@ final class WordPress {
         try {
             self::core()->assertActiveAccount($owner,false,time());
             return true;
-        } catch (\\Throwable $e) {
+        } catch (\Throwable $e) {
             return false;
         }
     }

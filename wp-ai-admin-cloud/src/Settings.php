@@ -29,7 +29,7 @@ final class Settings {
             if(!WordPress::serverAccountEligible($owner))return false;
             if(get_user_meta((int)$owner,self::ACCESS_META,true)!=='1')self::grantGatewayAccess($owner);
             return get_user_meta((int)$owner,self::ACCESS_META,true)==='1';
-        } catch(\\Throwable $e) {
+        } catch(\Throwable $e) {
             return false;
         }
     }
