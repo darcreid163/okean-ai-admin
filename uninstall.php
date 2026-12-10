@@ -148,6 +148,7 @@ if (!function_exists('wpai_admin_uninstall_delete_option_prefix')) {
             'oai_pair_code_',
             'oai_pair_credential_',
             'oai_pair_exchange_',
+            'oai_pair_browser_state_',
             'oai_site_assertion_',
         );
         foreach ($option_prefixes as $prefix) {
