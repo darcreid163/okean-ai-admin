@@ -16,17 +16,17 @@ require_once dirname(__DIR__).'/wp-ai-admin-cloud/src/Security.php';
 final class CtpMcpRequest{private array $body;private string $raw;public function __construct(array $body,string $raw){$this->body=$body;$this->raw=$raw;}public function get_json_params(){return $this->body;}public function get_body(){return $this->raw;}}
 function ctpMcp($unused,$tool,array $args,$id){
  $rpc=['jsonrpc'=>'2.0','id'=>$id,'method'=>'tools/call','params'=>['name'=>$tool,'arguments'=>$args]];
- $raw=\\WPAICloudGateway\\Security::canonical($rpc);
+ $raw=\WPAICloudGateway\Security::canonical($rpc);
  $scope=in_array($tool,['wordpress_create_draft','elementor_create_draft'],true)?'mcp:write':'mcp:read';
  $signer=$GLOBALS['ctp_signer']??null;
- if(!$signer instanceof \\WPAICloudGateway\\Signer)throw new RuntimeException('Cloud assertion signer fixture missing');
+ if(!$signer instanceof \WPAICloudGateway\Signer)throw new RuntimeException('Cloud assertion signer fixture missing');
  $assertion=$signer->siteAuthorization('1',(string)$GLOBALS['ctp_site_url'],(string)$GLOBALS['ctp_site_id'],$scope,$rpc,time(),'dispatch');
  $_SERVER['HTTP_AUTHORIZATION']='Bearer '.$assertion;
  return OAI_MCP::handle(new CtpMcpRequest($rpc,$raw))->get_data();
 }
 function ctpMcpLegacy($token,$tool,array $args,$id){
  $rpc=['jsonrpc'=>'2.0','id'=>$id,'method'=>'tools/call','params'=>['name'=>$tool,'arguments'=>$args]];
- $raw=\\WPAICloudGateway\\Security::canonical($rpc);
+ $raw=\WPAICloudGateway\Security::canonical($rpc);
  $_SERVER['HTTP_AUTHORIZATION']='Bearer '.$token;
  return OAI_MCP::handle(new CtpMcpRequest($rpc,$raw))->get_data();
 }
@@ -52,7 +52,7 @@ $connectedPrior=get_option(OAI_Gateway_Pairing::CONNECTED_OPTION,null);
 $siteUrl='https://transport.example.test';
 update_option('home',$siteUrl,false);update_option('siteurl',$siteUrl,false);
 $keys=sodium_crypto_sign_keypair();
-$GLOBALS['ctp_signer']=new \\WPAICloudGateway\\Signer(sodium_crypto_sign_secretkey($keys));
+$GLOBALS['ctp_signer']=new \WPAICloudGateway\Signer(sodium_crypto_sign_secretkey($keys));
 $GLOBALS['ctp_site_url']=$siteUrl;
 $GLOBALS['ctp_site_id']='reg_'.bin2hex(random_bytes(16));
 try{
