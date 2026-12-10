@@ -70,13 +70,6 @@ class OAI_DB {
   KEY expires_at (expires_at)
   ) ENGINE=InnoDB $charset;";
   dbDelta($rlsql);
-  $rate_table_found=$wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s',$wpdb->esc_like($rl)));
-  if((string)$rate_table_found!==$rl) return new WP_Error('oai_rate_limit_schema','Rate counter table is unavailable',array('status'=>503));
-  $rate_indexes=$wpdb->get_results("SHOW INDEX FROM `$rl`",ARRAY_A);
-  $rate_primary=array_values(array_filter(is_array($rate_indexes)?$rate_indexes:array(),static fn($row)=>(string)($row['Key_name']??'')==='PRIMARY'));
-  usort($rate_primary,static fn($a,$b)=>(int)$a['Seq_in_index']<=>(int)$b['Seq_in_index']);
-  $rate_primary_columns=array_map(static fn($row)=>(string)$row['Column_name'],$rate_primary);
-  if($rate_primary_columns!==array('bucket_hash','client_hash','window_start','window_seconds')) return new WP_Error('oai_rate_limit_schema','Rate counter composite key is invalid',array('status'=>503));
  $qsql="CREATE TABLE $q (
  plan varchar(32) NOT NULL,
  period_key varchar(32) NOT NULL,
@@ -101,7 +94,17 @@ class OAI_DB {
  KEY event (event),
  KEY created_at (created_at)
  ) $charset;";
- dbDelta($asql); update_option('oai_db_version',OAI_DB_VERSION); self::migrate_token(); }
+ dbDelta($asql);
+  // Finish all independent schema creation before validating the rate-limit table.
+  // A rate-limit schema failure must not prevent quota/audit tables from being restored.
+  $rate_table_found=$wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s',$wpdb->esc_like($rl)));
+  if((string)$rate_table_found!==$rl) return new WP_Error('oai_rate_limit_schema','Rate counter table is unavailable',array('status'=>503));
+  $rate_indexes=$wpdb->get_results("SHOW INDEX FROM `$rl`",ARRAY_A);
+  $rate_primary=array_values(array_filter(is_array($rate_indexes)?$rate_indexes:array(),static fn($row)=>(string)($row['Key_name']??'')==='PRIMARY'));
+  usort($rate_primary,static fn($a,$b)=>(int)$a['Seq_in_index']<=>(int)$b['Seq_in_index']);
+  $rate_primary_columns=array_map(static fn($row)=>(string)$row['Column_name'],$rate_primary);
+  if($rate_primary_columns!==array('bucket_hash','client_hash','window_start','window_seconds')) return new WP_Error('oai_rate_limit_schema','Rate counter composite key is invalid',array('status'=>503));
+  update_option('oai_db_version',OAI_DB_VERSION); self::migrate_token(); }
  public static function maybe_upgrade(){
   if((int)get_option('oai_db_version',0)<OAI_DB_VERSION)self::install();
   self::migrate_token();self::prune_quota_events();
