@@ -99,6 +99,8 @@ if (!function_exists('wpai_admin_uninstall_delete_option_prefix')) {
             'oai_bearer_token_hash',
             'oai_bearer_user_id',
             'oai_mcp_enabled',
+            'oai_native_auth_cutover_v1',
+            'oai_native_mcp_toggle_retired_v1',
             'oai_mcp_token_hash',
             'oai_mcp_token_user_id',
             'oai_agent_key_hash',
