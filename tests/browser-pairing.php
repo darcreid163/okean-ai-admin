@@ -31,6 +31,7 @@ class WP_REST_Response {public function __construct(public $data,public $status=
 class OAI_License {public static function can($feature){return true;}public static function activate_local_owner($uid){update_option('oai_license',['owner_user_id'=>$uid,'active'=>true],false);return true;}}
 class OAI_Rate_Limit {public static function check(...$args){return true;}}
 class OAI_REST {public static function site(){return ['url'=>home_url('/')];}}
+class OAI_Platform {public static function content_navigation_allowed(){return true;}}
 function at($host,$user,callable $fn){global $origin,$uid;$old=[$origin,$uid];$origin=$host;$uid=$user;try{return $fn();}finally{[$origin,$uid]=$old;}}
 function check($ok,$message){global $checks;$checks++;if(!$ok)throw new RuntimeException($message);}
 function rejects(callable $fn,$reason){try{$fn();}catch(Fault $e){check($e->reason===$reason,'Wrong fault: '.$e->reason);return;}throw new RuntimeException('Expected '.$reason);}
