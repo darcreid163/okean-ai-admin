@@ -28,6 +28,9 @@ function uninstallPolicyRun(bool $with_guard): string {
         $tableName=$GLOBALS['wpdb']->prefix.'oai_operations';
         $code.='$table='.var_export($tableName,true).';'
             .'echo "uninstall-returned|optin=".rawurlencode((string)get_option("oai_delete_data_on_uninstall","<missing>"))'
+            .'."|db=".rawurlencode((string)$GLOBALS["wpdb"]->get_var("SELECT DATABASE()"))'
+            .'."|prefix=".rawurlencode((string)$GLOBALS["wpdb"]->prefix)'
+            .'."|table_name=".rawurlencode($table)'
             .'."|table=".(($GLOBALS["wpdb"]->get_var($GLOBALS["wpdb"]->prepare("SHOW TABLES LIKE %s",$GLOBALS["wpdb"]->esc_like($table)))===$table)?"1":"0")'
             .'."|db_error=".rawurlencode((string)$GLOBALS["wpdb"]->last_error);';
     } else {
@@ -117,9 +120,12 @@ $assert_preserved('malformed opt-in');
 
 update_option('oai_delete_data_on_uninstall','1',false);
 $uninstallDiagnostic=uninstallPolicyRun(true);
+// The uninstall worker performs DDL on a separate connection. Reconnect the
+// parent before verifying table absence so no connection-local metadata is reused.
+$wpdb->close();$wpdb->db_connect(false);$wpdb->flush();
 foreach($tables as $table) {
     if(uninstallPolicyTableExists($table)) {
-        throw new RuntimeException('Opt-in did not remove plugin table '.$table.'; worker='.$uninstallDiagnostic);
+        throw new RuntimeException('Opt-in did not remove plugin table '.$table.'; worker='.$uninstallDiagnostic.'; parent_db='.(string)$wpdb->get_var('SELECT DATABASE()').'; parent_prefix='.$wpdb->prefix.'; parent_last_error='.$wpdb->last_error);
     }
 }
 foreach(array_keys($static_options) as $key)uninstallPolicyAssert(!uninstallPolicyOptionExists($key),'Opt-in did not remove option '.$key);
