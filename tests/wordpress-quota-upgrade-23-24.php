@@ -36,7 +36,9 @@ upgrade_cloud_assert((bool)get_option('oai_mcp_enabled',false),'Paired site exec
 upgrade_cloud_assert(get_option('oai_bearer_token',null)===null&&get_option('oai_bearer_token_hash',null)===null&&get_option('oai_api_token',null)===null&&get_option('oai_mcp_token_hash',null)===null,'Legacy local bearer credentials were not retired');
 upgrade_cloud_assert(!class_exists('OAI_MCP_OAuth'),'Native local OAuth must remain absent after upgrade');
 upgrade_cloud_assert((int)$wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM '.OAI_DB::table('operations').' WHERE operation_id=%s',$operationKey))===1,'Pending sandbox operation was lost during upgrade');
-upgrade_cloud_assert($wpdb->get_var("SHOW TABLES LIKE '".OAI_DB::quota_table()."'")===OAI_DB::table('quota'),'Quota diagnostic table not restored');
+$quotaTable=OAI_DB::quota_table();
+$quotaFound=$wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s',$wpdb->esc_like($quotaTable)));
+upgrade_cloud_assert((string)$quotaFound===$quotaTable,'Quota diagnostic table not restored; expected='.$quotaTable.' found='.(string)$quotaFound.' db_version='.(string)get_option('oai_db_version','missing').' target_version='.(string)OAI_DB_VERSION.' last_error='.(string)$wpdb->last_error.' last_query='.(string)$wpdb->last_query);
 upgrade_cloud_assert($wpdb->get_var("SHOW TABLES LIKE '".OAI_DB::rate_limits_table()."'")===OAI_DB::table('rate_limits'),'Rate-limit table not restored');
 OAI_DB::maybe_upgrade();
 upgrade_cloud_assert(get_option($pairOption) === $pairRecord,'Repeated upgrade changed Cloud pairing credential');
