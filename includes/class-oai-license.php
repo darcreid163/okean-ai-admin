@@ -73,6 +73,8 @@ class OAI_License {
 
  public static function can($feature='mcp'){
   $feature=sanitize_key((string)$feature);
+  // Cloud Gateway already checked account, entitlement, site ownership and quota.
+  if(class_exists('OAI_MCP')&&OAI_MCP::central_gateway_dispatch_authorized())return true;
   if(class_exists('OAI_Entitlements')&&!OAI_Entitlements::can($feature))return new WP_Error('oai_feature_unavailable','Feature is not available',array('status'=>403,'feature'=>$feature));
   if(self::$disposable_test_user>0&&self::disposable_test_allowed()&&self::$disposable_test_user===get_current_user_id())return true;
   if(!class_exists('OAI_Gateway_Pairing')||!OAI_Gateway_Pairing::is_connected())return new WP_Error('oai_cloud_pairing_required','Connect this site to the WP AI Admin Cloud Gateway first',array('status'=>402,'feature'=>$feature));
