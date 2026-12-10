@@ -12,9 +12,12 @@ global $wpdb;
 function nativeRestoreAssert($ok,$message) { if (!$ok) throw new RuntimeException($message); }
 wp_set_current_user(1);
 nativeRestoreAssert(current_user_can('manage_options'),'Disposable administrator missing');
-$token='oai_pair_'.str_repeat('u',43);
+$token='oai_pair_'.rtrim(strtr(base64_encode(random_bytes(32)),'+/','-_'),'=');
 $oauthToken='synthetic-upgrade-oauth-access';
 $pairCredentialOption=OAI_Gateway_Pairing::CREDENTIAL_PREFIX.hash('sha256',$token);
+$pairKeys=sodium_crypto_sign_keypair();$pairPublic=sodium_crypto_sign_publickey($pairKeys);
+$pairPublicEncoded=rtrim(strtr(base64_encode($pairPublic),'+/','-_'),'=');
+$pairKeyId=substr(hash('sha256',$pairPublic),0,16);
 $legacyOauthTables=[
     $wpdb->prefix.'oai_oauth_clients',
     $wpdb->prefix.'oai_oauth_registry',
@@ -22,7 +25,7 @@ $legacyOauthTables=[
     $wpdb->prefix.'oai_oauth_tokens'
 ];
 $tables=[OAI_DB::table()];
-$options=['oai_site_id','oai_installation_id','oai_mcp_enabled','oai_mcp_token_hash','oai_oauth_schema_version','oai_native_auth_cutover_v1','oai_license','oai_bearer_token','oai_api_token','oai_bearer_token_hash','oai_bearer_user_id',$pairCredentialOption,'wpai_upgrade_sentinel'];
+$options=['oai_site_id','oai_installation_id','oai_mcp_enabled','oai_mcp_token_hash','oai_oauth_schema_version','oai_native_auth_cutover_v1','oai_license','oai_bearer_token','oai_api_token','oai_bearer_token_hash','oai_bearer_user_id','oai_gateway_active_credential_hash','oai_gateway_paired',$pairCredentialOption,'wpai_upgrade_sentinel'];
 if (!class_exists('OAI_DB') || !defined('OAI_VERSION')) {
     throw new RuntimeException('Native bootstrap classes are unavailable in upgrade phase '.$phase.'; active_plugins='.wp_json_encode((array)get_option('active_plugins',array())).'; plugin_file='.realpath(WP_PLUGIN_DIR.'/okean-ai-admin/okean-ai-admin.php'));
 }
@@ -39,7 +42,9 @@ if ($phase==='seed') {
     update_option('oai_bearer_token',$legacyBearer,false);
     update_option('oai_bearer_token_hash',hash('sha256',$legacyBearer),false);
     update_option('oai_bearer_user_id',1,false);
-    update_option($pairCredentialOption,['user_id'=>1,'account_id'=>'1','account_label'=>'Synthetic upgrade owner','created_at'=>time()],false);
+    update_option($pairCredentialOption,['user_id'=>1,'account_id'=>'1','account_label'=>'Synthetic upgrade owner','site_url'=>untrailingslashit(home_url('/')),'created_at'=>time(),'signing_public_key'=>$pairPublicEncoded,'signing_key_id'=>$pairKeyId,'usage_projection'=>'wpai-site-usage-v1','status_key'=>hash('sha256','synthetic-upgrade-status-key')],false);
+    update_option('oai_gateway_active_credential_hash',hash('sha256',$token),false);
+    update_option('oai_gateway_paired',1,false);
     update_option('wpai_upgrade_sentinel','before-upgrade',false);
     $client='synthetic-upgrade-client';
     nativeRestoreAssert($wpdb->insert(OAI_MCP_OAuth::clients_table(),['client_id'=>$client,'client_name'=>'Synthetic upgrade acceptance','redirect_uris'=>'["https://example.invalid/callback"]','created_at'=>$now])===1,'Cannot seed legacy OAuth client');
@@ -69,6 +74,9 @@ if ($phase==='seed') {
         }
     }
     nativeRestoreAssert($actual['options']===$expected_options,'Site identity, pairing credential, license record or sentinel changed');
+    nativeRestoreAssert(get_option('oai_gateway_active_credential_hash')===hash('sha256',$token)&&get_option('oai_gateway_paired')===1,'Active Cloud pairing pointer or connected state changed during upgrade/restore');
+    $paired=get_option($pairCredentialOption,null);
+    nativeRestoreAssert(is_array($paired)&&($paired['signing_public_key']??'')===$pairPublicEncoded&&($paired['signing_key_id']??'')===$pairKeyId&&($paired['usage_projection']??'')==='wpai-site-usage-v1','Cloud signing credential fields changed during upgrade/restore');
     nativeRestoreAssert($actual['rows']===$expected['rows'],'Pending sandbox operation changed');
     if ($phase==='restored') {
         nativeRestoreAssert(OAI_VERSION==='2.1.14' && (int)get_option('oai_db_version')===23,'Historical code/schema restore failed');
