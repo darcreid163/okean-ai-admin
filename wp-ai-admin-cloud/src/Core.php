@@ -261,11 +261,18 @@ final class Core {
                 }
                 $id=$existing['status']==='active'?$existing['id']:'reg_'.bin2hex(random_bytes(16));
                 $effectiveStatusHash=$statusHash;
-                if($existing['status']==='active'&&$effectiveStatusHash===null) {
+                $sealedCredential=null;
+                if($existing['status']==='active') {
                     $previous=$this->siteCredential($existing);
-                    $effectiveStatusHash=$previous['status_hash'];
+                    if($effectiveStatusHash===null)$effectiveStatusHash=$previous['status_hash'];
+                    // Preserve ciphertext on a true reconnect. Rotating a pairing
+                    // secret/status key or restoring a revoked registration must
+                    // re-seal against the new credential binding.
+                    if($id===$existing['id']&&hash_equals((string)$previous['token'],$token)
+                        &&$previous['status_hash']===$effectiveStatusHash)$sealedCredential=$existing['token_sealed'];
                 }
-                $this->store->execute('UPDATE '.$this->store->table('sites').' SET id=?,token_sealed=?,status=?,created_at=? WHERE id=?',[$id,$this->sealSiteCredential($token,$owner,$id,$effectiveStatusHash),'active',$now,$existing['id']]);
+                if(!is_string($sealedCredential))$sealedCredential=$this->sealSiteCredential($token,$owner,$id,$effectiveStatusHash);
+                $this->store->execute('UPDATE '.$this->store->table('sites').' SET id=?,token_sealed=?,status=?,created_at=? WHERE id=?',[$id,$sealedCredential,'active',$now,$existing['id']]);
                 $this->store->audit($owner,$id,'site_reconnected','',$now);
                 return ['id'=>$id,'home'=>$home,'plugin_site_id'=>$pluginSite,'installation_id'=>$installation,'status'=>'active'];
             }
