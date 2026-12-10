@@ -33,20 +33,20 @@ namespace {
         if(!$ok)throw new RuntimeException($message);
     };
 
-    \\WPAICloudGateway\\Settings::grantGatewayAccess('42');
-    $check(\\WPAICloudGateway\\Settings::eligible('42'),'A newly registered user with a server-provisioned FREE entitlement must be eligible');
+    \WPAICloudGateway\Settings::grantGatewayAccess('42');
+    $check(\WPAICloudGateway\Settings::eligible('42'),'A newly registered user with a server-provisioned FREE entitlement must be eligible');
     $check($gatewayAccess==='1','Eligible account must retain its server access marker');
 
-    \\WPAICloudGateway\\WordPress::$serverEligible=false;
-    $check(!\\WPAICloudGateway\\Settings::eligible('42'),'A missing, expired or revoked server entitlement must fail closed');
-    \\WPAICloudGateway\\WordPress::$serverEligible=true;
+    \WPAICloudGateway\WordPress::$serverEligible=false;
+    $check(!\WPAICloudGateway\Settings::eligible('42'),'A missing, expired or revoked server entitlement must fail closed');
+    \WPAICloudGateway\WordPress::$serverEligible=true;
 
     $gatewayAccessRevoked='1';
-    $check(!\\WPAICloudGateway\\Settings::eligible('42'),'Explicit server access revocation must override an active entitlement');
-    \\WPAICloudGateway\\Settings::grantGatewayAccess('42');
+    $check(!\WPAICloudGateway\Settings::eligible('42'),'Explicit server access revocation must override an active entitlement');
+    \WPAICloudGateway\Settings::grantGatewayAccess('42');
     $check($gatewayAccess==='1'&&$gatewayAccessRevoked==='1','Grant helper must never clear an explicit revocation');
     $gatewayAccessRevoked=null;
-    $check(\\WPAICloudGateway\\Settings::eligible('42'),'Removing explicit revocation restores eligibility from Cloud Core');
+    $check(\WPAICloudGateway\Settings::eligible('42'),'Removing explicit revocation restores eligibility from Cloud Core');
 
     $settings=file_get_contents(__DIR__.'/../src/Settings.php');
     $core=file_get_contents(__DIR__.'/../src/Core.php');
