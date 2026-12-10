@@ -33,7 +33,7 @@ async function port(){const s=net.createServer();await new Promise(r=>s.listen(0
    await page.waitForURL('https://wpaiadmin.ru/wpai-cloud/pair/callback?*',{timeout:5000});
    const handoffHeaders=await postResponse.allHeaders();verify(postResponse.status()===200&&!handoffHeaders.location,'Native POST still redirects');verify(handoffHeaders['cache-control'].includes('no-store')&&handoffHeaders['referrer-policy']==='no-referrer'&&handoffHeaders['content-security-policy'].includes("form-action 'self'"),'Handoff policy weakened');
    const cb=callbacks.at(-1);verify(cb.query.state==='s'.repeat(43)&&/^[A-Za-z0-9_-]{43}$/.test(cb.query.code),'Code/state not preserved');verify(!cb.query.token&&!cb.query.verifier,'Durable secret exposed');verify(cb.method==='GET'&&!cb.referer,'POST/referrer leaked');verify(violations.length===0,'Native callback violates CSP');
-   let options=await (await fetch('http://127.0.0.1:'+p+'/fixture-options')).json();verify(options.codes===1&&options.credentials===0&&options.mcp_enabled===true,'Consent side effects changed');
+   let options=await (await fetch('http://127.0.0.1:'+p+'/fixture-options')).json();verify(options.codes===1&&options.credentials===0&&options.mcp_enabled===false,'Pairing must not recreate or depend on the retired local MCP toggle');
    await page.goto(url);await page.getByRole('button',{name:'Отмена',exact:true}).click({noWaitAfter:true});await page.waitForURL('https://wpaiadmin.ru/wpai-cloud/pair/callback?*',{timeout:5000});
    verify(callbacks.at(-1).query.error==='access_denied'&&!callbacks.at(-1).query.code,'Deny issued code');
    options=await (await fetch('http://127.0.0.1:'+p+'/fixture-options')).json();verify(options.codes===1,'Deny mutated code store');
