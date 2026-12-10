@@ -66,6 +66,27 @@ try {
     $core->ensureAccount($ownerB);
     $now=time()+1;
 
+    // A paid key may be bound to the buyer without replacing their Free
+    // entitlement until the paired site explicitly activates it.
+    $pendingOwner='lic-owner-pending';
+    $core->ensureAccount($pendingOwner);
+    $pendingSite=$core->connect($pendingOwner,'https://pending-licence.example.com','fixture-site-admin-token-pending-licence',$now);
+    $pendingFree=$store->row('SELECT plan,license_id FROM '.$store->table('accounts').' WHERE owner=?',[$pendingOwner]);
+    $pendingBound=$core->issueLicense($operator,$pendingOwner,'pro',$now,QuotaPolicy::TARGET,['status'=>'unused']);
+    licCheck($pendingBound['status']===Licenses::UNUSED&&$pendingBound['owner']===$pendingOwner,'Bound paid key must remain pending before activation');
+    $pendingFreeAfterIssue=$store->row('SELECT plan,license_id FROM '.$store->table('accounts').' WHERE owner=?',[$pendingOwner]);
+    licCheck($pendingFree['plan']==='free'&&$pendingFreeAfterIssue===$pendingFree,'Issuing a pending key changed the Free entitlement');
+    $pendingReissue=$core->reissueLicense($operator,(string)$pendingBound['id'],$now+1);
+    licCheck($pendingReissue['status']===Licenses::UNUSED&&$pendingReissue['owner']===$pendingOwner,'Reissuing a pending key must preserve its pending state and owner binding');
+    $pendingAfterReissue=$store->row('SELECT plan,license_id FROM '.$store->table('accounts').' WHERE owner=?',[$pendingOwner]);
+    licCheck($pendingAfterReissue['plan']==='free'&&$pendingAfterReissue['license_id']===$pendingFree['license_id'],'Reissuing a pending key replaced the current Free licence');
+    $core->suspendLicense($operator,(string)$pendingReissue['id'],$now+2);
+    $pendingReactivated=$core->reactivateLicense($operator,(string)$pendingReissue['id'],$now+3);
+    licCheck($pendingReactivated['status']===Licenses::UNUSED,'Reactivating a never-used bound key must return it to UNUSED, not activate the plan');
+    $pendingActivated=$core->activateLicense($pendingOwner,(string)$pendingReissue['license_key'],$pendingSite['id'],$now+4);
+    licCheck($pendingActivated['activated']===true&&$pendingActivated['status']===Licenses::ACTIVE,'Pending bound key did not activate after explicit site request');
+    $pendingPaid=$store->row('SELECT plan,license_id FROM '.$store->table('accounts').' WHERE owner=?',[$pendingOwner]);
+    licCheck($pendingPaid['plan']==='pro'&&$pendingPaid['license_id']===$pendingReissue['id'],'Explicit key activation did not replace the Free entitlement');
     $siteA=$core->connect($ownerA,'https://licence-a.example.com','fixture-site-admin-token-licence-a',$now);
     $siteB=$core->connect($ownerA,'https://licence-b.example.com','fixture-site-admin-token-licence-b',$now);
     $siteC=$core->connect($ownerA,'https://licence-c.example.com','fixture-site-admin-token-licence-c',$now);

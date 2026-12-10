@@ -106,8 +106,10 @@ final class Reconciliation {
                 $validReplaced=false;
                 if($licenseStatus===Licenses::REPLACED && !empty($license['replaced_by'])) {
                     $successor=$store->row('SELECT owner,status FROM '.$store->table('licenses').' WHERE id=?',[(string)$license['replaced_by']]);
-                    $validReplaced=$successor && (string)$successor['owner']===$owner
-                        && in_array((string)$successor['status'],[Licenses::UNUSED,Licenses::ACTIVE,Licenses::SUSPENDED],true);
+                    // Replaced is an immutable historical state. Its successor
+                    // may later be activated, suspended, expired or refunded; the
+                    // old paid order must still reconcile as superseded, not lost.
+                    $validReplaced=$successor && (string)$successor['owner']===$owner;
                 }
                 if (in_array((string)$payment['status'],['settled','partially_refunded'],true)
                     && !in_array($licenseStatus,[Licenses::ACTIVE,Licenses::SUSPENDED,Licenses::UNUSED],true)

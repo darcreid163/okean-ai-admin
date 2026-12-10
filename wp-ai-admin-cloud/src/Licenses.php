@@ -76,9 +76,9 @@ final class Licenses {
         if (!in_array($source,[self::SOURCE_AUTOMATIC,self::SOURCE_MANUAL],true)) throw new Fault('invalid_license_source');
         $status=(string)($options['status']??($owner===null?self::UNUSED:self::ACTIVE));
         $status=self::normalizeStatus($status);
-        // A bound licence becomes the account's current entitlement at once.
-        // Issuing it suspended/unused would either strand a paid plan or leak
-        // an unlinked licence, so operators issue active and then suspend.
+        // A bound licence can be ACTIVE (immediate operator grant) or UNUSED
+        // (purchaser-bound key waiting for explicit activation from a paired site).
+        // Unbound licences remain unused until the first valid activation.
         if ($owner===null) {
             if (!in_array($status,[self::UNUSED,self::SUSPENDED],true)) throw new Fault('invalid_license_status');
         } elseif (!in_array($status,[self::ACTIVE,self::UNUSED],true)) throw new Fault('invalid_license_status');
