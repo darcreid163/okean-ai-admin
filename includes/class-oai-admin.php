@@ -19,10 +19,9 @@ class OAI_Admin {
  public static function dashboard_url(){return admin_url('admin.php?page=okean-ai-admin');}
  public static function menu(){
   add_menu_page('WP AI Admin','WP AI Admin','manage_options','okean-ai-admin',array(__CLASS__,'page'),'dashicons-admin-generic',58);
-  // Register the parent and explicit first child before any connection submenu.
-  // WordPress uses the first child as the top-level link and resolves its page hook from the parent.
+  // The Native dashboard is not a connection manager. Site pairing and access
+  // management are initiated and governed by the Cloud Core cabinet.
   add_submenu_page('okean-ai-admin','WP AI Admin — Рабочий стол','Рабочий стол','manage_options','okean-ai-admin',array(__CLASS__,'page'),0);
-  if(class_exists('OAI_Gateway_Pairing'))OAI_Gateway_Pairing::menu();
  }
  public static function cloud_usage_refresh_notice($fresh_usage){
   $confirmed=in_array($fresh_usage['state'],array('verified','stale'),true);
@@ -193,7 +192,6 @@ class OAI_Admin {
   $local_quota=OAI_Quota::status();
   $uninstall_data=get_option('oai_delete_data_on_uninstall','0')==='1';
   $connected=class_exists('OAI_Gateway_Pairing')&&OAI_Gateway_Pairing::is_connected();
-  $mcp_enabled=$connected;
   $account_label=trim((string)($cloud_usage['account_label']??''));
   $plan_label=$server_ready?trim((string)($projection['plan_label']??'')):'';
   if($plan_label==='')$plan_label=$server_ready?ucfirst((string)($projection['plan']??'')):'Тариф не подтверждён сервером';
@@ -243,29 +241,7 @@ class OAI_Admin {
   @media(max-width:900px){.oai-hero,.oai-licence,.oai-kpis{grid-template-columns:1fr}}
   </style>
   <div class="wrap oai-dash">
-  <div class="oai-head"><div class="oai-mark" aria-hidden="true">✦</div><div><h1>WP AI Admin</h1><div class="oai-muted">Подключение, тариф и контроль изменений сайта</div></div></div>
-
-  <section class="oai-hero">
-   <div>
-    <span class="oai-eyebrow">Рабочий стол</span>
-    <h2>Подключите сайт к WP AI Admin</h2>
-    <p>Подключение открывает ИИ-помощнику доступ к этому сайту: он читает разрешённые данные и готовит изменения в песочнице. Каждое изменение вы проверяете, подтверждаете и применяете сами — а при необходимости откатываете.</p>
-    <ul class="oai-points">
-     <li>Один аккаунт и один тариф работают для всех подключённых сайтов.</li>
-     <li>Без подключения ИИ не получает доступ к сайту.</li>
-     <li>Доступ можно отозвать в любой момент.</li>
-    </ul>
-    <p><a class="button button-primary" href="<?php echo esc_url(OAI_Gateway_Pairing::portal_url());?>">Подключить сайт</a> <a class="button oai-hero-secondary" href="<?php echo esc_url(OAI_Gateway_Pairing::connections_url());?>">Управление подключениями</a></p>
-   </div>
-   <aside class="oai-hero-status">
-    <h3>Состояние</h3>
-    <dl>
-     <dt>Сайт</dt><dd><?php echo $connected?'Подключён к WP AI Admin':'Не подключён';?></dd>
-     <dt>Аккаунт</dt><dd><?php echo $account_label!==''?esc_html($account_label):'—';?></dd>
-     <dt>Доступ ИИ</dt><dd><?php echo $mcp_enabled?'Включён':'Выключен';?></dd>
-    </dl>
-   </aside>
-  </section>
+  <div class="oai-head"><div class="oai-mark" aria-hidden="true">✦</div><div><h1>WP AI Admin</h1><div class="oai-muted">Тариф и контроль изменений сайта</div></div></div>
 
   <div class="oai-kpis">
    <section class="oai-card">
@@ -293,7 +269,7 @@ class OAI_Admin {
      <p class="oai-kpi-note">Сайт подключён к Cloud, но подтверждённые серверные данные квоты недоступны. Локальный счётчик не заменяет серверный тариф и баланс.</p>
     <?php else:?>
      <div class="oai-kpi">—</div>
-     <p class="oai-kpi-note">Тариф и квота не подтверждены сервером. Подключите сайт к WP AI Admin Cloud; до подтверждения платные операции недоступны.</p>
+     <p class="oai-kpi-note">Тариф и квота не подтверждены сервером. Подключите сайт из кабинета WP AI Admin Cloud; до подтверждения платные операции недоступны.</p>
     <?php endif;?>
     <?php if($cloud_usage['state']==='stale'):?><p class="oai-note oai-note-warn">Показаны последние подтверждённые серверные данные; связь с сервером временно недоступна.</p><?php endif;?>
    </section>
