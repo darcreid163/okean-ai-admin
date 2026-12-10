@@ -72,7 +72,7 @@ try{
         &&sodium_crypto_sign_verify_detached($signature,"OAI-SITE-AUTH-V1\\n".$parts[0],$public),'Dispatch did not use a Cloud-signed site assertion');
     dispatchCheck(($claims['site_id']??'')===$site['id']&&($claims['owner']??'')==='rotation'
         &&($claims['site_url']??'')===$site['home']&&($claims['scope']??'')==='mcp:read'
-        &&($claims['request_hash']??'')===hash('sha256',\\WPAICloudGateway\\Security::canonical($transport->lastRequest))
+        &&($claims['request_hash']??'')===hash('sha256',Security::canonical($transport->lastRequest))
         &&($claims['expires_at']??0)-($claims['issued_at']??0)===60,'Dispatch assertion was not bound to the rotated site, request and 60-second lifetime');
     [$site,$actor]=$setup('inflight');$before=$transport->calls;
     $transport->duringCall=static fn()=>$core->revokeToken('inflight',$actor['token_hash'],$now+1);
