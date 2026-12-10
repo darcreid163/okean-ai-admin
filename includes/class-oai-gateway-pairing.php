@@ -38,6 +38,7 @@ class OAI_Gateway_Pairing {
   * credentials also covers pairings created before the flag option existed.
   */
  public static function is_connected(){
+  if(get_option(self::ACTIVE_CREDENTIAL_OPTION,null)==='revoked')return self::$connected=false;
   if(self::$connected!==null)return self::$connected;
   if(get_option(self::CONNECTED_OPTION,false)){
    if(self::has_credentials())return self::$connected=true;
@@ -185,10 +186,12 @@ class OAI_Gateway_Pairing {
   return base64_decode(strtr($value,'-_','+/').str_repeat('=',(4-strlen($value)%4)%4),true);
  }
  private static function active_credential(){
-  $hash=get_option(self::ACTIVE_CREDENTIAL_OPTION,'');
+  $hash=get_option(self::ACTIVE_CREDENTIAL_OPTION,null);
+  if($hash==='revoked')return array(null,null);
   if(is_string($hash)&&preg_match('/^[a-f0-9]{64}$/D',$hash)){
    $r=get_option(self::CREDENTIAL_PREFIX.$hash,null);
    if(is_array($r)&&($r['site_url']??'')===self::site_url()&&self::valid_public_key($r['signing_public_key']??null))return array($hash,$r);
+   return array(null,null);
   }
   global $wpdb;
   if(!is_object($wpdb)||!isset($wpdb->options)||!method_exists($wpdb,'get_col'))return array(null,null);
@@ -259,8 +262,15 @@ class OAI_Gateway_Pairing {
    if(is_array(get_option($codeKey,null))&&!delete_option($codeKey))return self::fail('oai_pair_exchange_revoke_failed',503);
    if(is_array(get_option($exchangeKey,null))&&!delete_option($exchangeKey))return self::fail('oai_pair_exchange_revoke_failed',503);
   }
-  delete_option($key);if(get_option(self::ACTIVE_CREDENTIAL_OPTION,'')===$hash)delete_option(self::ACTIVE_CREDENTIAL_OPTION);delete_option('oai_cloud_usage_'.substr($hash,0,32));
-  if(!self::has_credentials()){delete_option(self::CONNECTED_OPTION);self::$connected=false;}
+  $activeHash=get_option(self::ACTIVE_CREDENTIAL_OPTION,null);
+  if($activeHash===$hash)update_option(self::ACTIVE_CREDENTIAL_OPTION,'revoked',false);
+  delete_option($key);delete_option('oai_cloud_usage_'.substr($hash,0,32));
+  if(preg_match('/^oai_pair_exchange_[a-f0-9]{64}$/D',$exchangeKey)){
+   $codeKey='oai_pair_code_'.substr($exchangeKey,strlen('oai_pair_exchange_'));
+   if(is_array(get_option($codeKey,null))&&!delete_option($codeKey))return self::fail('oai_pair_exchange_revoke_failed',503);
+   if(is_array(get_option($exchangeKey,null))&&!delete_option($exchangeKey))return self::fail('oai_pair_exchange_revoke_failed',503);
+  }
+  if($activeHash===$hash||!self::has_credentials()){delete_option(self::CONNECTED_OPTION);self::$connected=false;}
   return true;
  }
  public static function cleanup($key){
