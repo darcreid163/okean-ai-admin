@@ -40,7 +40,7 @@ try {
  pair_expect(get_option('oai_mcp_token_hash','')===$manualHash,'Pairing must not rotate legacy local token data');pair_expect(!class_exists('OAI_MCP_OAuth'),'Pairing must never load Native OAuth');
  $stored=get_option(OAI_Gateway_Pairing::CREDENTIAL_PREFIX.hash('sha256',$token));pair_expect(is_array($stored)&&!str_contains(wp_json_encode($stored),$token),'Native token stored plaintext');
  pair_expect(($stored['usage_projection']??null)==='wpai-site-usage-v1'&&preg_match('/^[a-f0-9]{64}$/D',$stored['status_key']??'')===1,'Native credential missing the read key');
- $usage=$core->siteUsage('https://wpaiadmin.ru',$stored['status_key'],$now);pair_expect(($usage['contract']??null)==='wpai-site-usage-v1'&&($usage['site_id']??null)===$site['id'],'Server usage projection missing after real pairing');
+ $usage=$core->siteUsage('https://wpaiadmin.ru',$stored['status_key'],$now,OAI_VERSION);pair_expect(($usage['contract']??null)==='wpai-site-usage-v1'&&($usage['site_id']??null)===$site['id'],'Server usage projection missing after real pairing');
  $row=$store->row('SELECT token_sealed FROM '.$store->table('sites').' WHERE id=?',[$site['id']]);pair_expect(!str_contains($row['token_sealed'],$token),'Gateway token stored plaintext');
  $access=$core->mint('1',[$site['id']],['mcp:read','mcp:write'],$now);$actor=$core->authenticate($access['access_token'],$now);$reply=$core->call($actor,$site['id'],'wp.get_site',[],'real-wp-pair-read',$now);pair_expect($reply['state']==='succeeded','Real MCP read failed');
  $data=json_decode($reply['upstream']['result']['content'][0]['text'],true);pair_expect(str_starts_with($data['url'],'https://wpaiadmin.ru'),'MCP read selected wrong site');
