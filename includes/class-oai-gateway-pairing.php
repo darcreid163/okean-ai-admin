@@ -229,8 +229,16 @@ class OAI_Gateway_Pairing {
    ||!hash_equals($claims['request_hash'],hash('sha256',$requestBody))
    ||!is_string($claims['jti']??null)||!preg_match('/^[A-Za-z0-9_-]{22}$/D',$claims['jti']))return false;
   $siteId=$claims['site_id']??null;
-  if(($claims['purpose']==='dispatch'&&(!is_string($siteId)||!preg_match('/^reg_[a-f0-9]{32}$/D',$siteId)))
-   ||($claims['purpose']==='pairing_proof'&&$siteId!==null))return false;
+  $rpc=json_decode($requestBody,true,32);
+  if(!is_array($rpc)||!in_array($rpc['method']??null,array('tools/list','tools/call'),true))return false;
+  if($claims['purpose']==='pairing_proof'){
+   if($siteId!==null||$claims['scope']!=='mcp:read'||($rpc['method']??'')!=='tools/call'
+    ||($rpc['params']['name']??'')!=='system_manifest'||!empty($rpc['params']['arguments']))return false;
+  } else {
+   if(!is_string($siteId)||!preg_match('/^reg_[a-f0-9]{32}$/D',$siteId))return false;
+   if(($rpc['method']??'')==='tools/list'&&$claims['scope']!=='mcp:read')return false;
+   if(($rpc['method']??'')==='tools/call'&&(!is_string($rpc['params']['name']??null)||$rpc['params']['name']===''))return false;
+  }
   [$hash,$record]=self::active_credential();
   if(!is_array($record)||($record['account_id']??'')!==$claims['owner'])return false;
   $public=self::unb64($record['signing_public_key']??'');
