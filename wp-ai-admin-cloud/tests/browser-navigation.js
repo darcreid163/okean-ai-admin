@@ -121,6 +121,10 @@ async function ready(url, matches) {
       }
     });
     const response = await page.goto(central+'/wpai-cloud/connect');
+    const portalMarkup=await page.content();
+    verify(portalMarkup.includes('Подключить автоматически'),'Cloud portal must expose browser pairing as the only site connection path');
+    verify(!portalMarkup.includes('Подключить существующим MCP-токеном')&&!portalMarkup.includes('name="site_token"'),'Legacy local MCP-token connection fallback must be absent');
+    verify(!portalMarkup.includes('В тестовом режиме доступно'),'Customer portal must not advertise beta-only site admission');
     const connectCsp=response.headers()['content-security-policy'];
     verify(connectCsp.includes("form-action 'self'"), 'Strict form-action policy missing');
     verify(!connectCsp.includes('form-action https:'), 'Policy widened to every HTTPS origin');

@@ -178,9 +178,7 @@ final class Surface {
                 $url=WordPress::pairing()->start($owner,wp_unslash($home),(string)wp_get_current_user()->display_name,time());
                 self::navigate($url);return;
             }else{
-                $home=$_POST['home']??null;$token=$_POST['site_token']??null;
-                if(!is_string($home)||!is_string($token)||strlen($home)>512||strlen($token)>512)throw new Fault('invalid_site_input');
-                $core->connect($owner,wp_unslash($home),wp_unslash($token),time());echo '<p>Сайт подключён.</p>';
+                throw new Fault('invalid_connect_mode',400);
             }
         }
         $sites=$core->sites($owner);$usage=$core->usage($owner,time());
@@ -189,7 +187,11 @@ final class Surface {
         catch(Fault $e) { $historyUnavailable=true; }
         $limitLabel=$usage['limit']===null?'не утверждён':(string)(int)$usage['limit'];
         $remainingLabel=$usage['remaining']===null?'—':(string)(int)$usage['remaining'];
-        echo '<h2>Обзор аккаунта</h2><p>Один аккаунт и один тариф для всех подключённых сайтов. Действия списываются из общего лимита аккаунта.</p><p>Тариф: <strong>'.esc_html(strtoupper($usage['plan'])).'</strong> · Лимит: '.esc_html($limitLabel).' · Использовано: '.(int)$usage['used'].' · В обработке: '.(int)$usage['reserved'].' · Осталось: '.esc_html($remainingLabel).'</p><p>Подключено сайтов: <strong>'.count($sites).'</strong>. В тестовом режиме доступно до '.Core::MAX_SITES.' регистраций на аккаунт; отдельная подписка для каждого сайта не требуется.</p>';
+        $siteLimit=max(0,(int)($usage['site_limit']??0));
+        $activeSites=max(0,(int)($usage['active_sites']??count($sites)));
+        $siteLimitLabel=$siteLimit>0?(string)$siteLimit:'не установлен';
+        $siteState=!empty($usage['sites_over_limit'])?'Лимит подключённых сайтов превышен.':'Лимит подключений соответствует тарифу.';
+        echo '<h2>Обзор аккаунта</h2><p>Один аккаунт и один тариф для всех подключённых сайтов. Действия списываются из общего лимита аккаунта.</p><p>Тариф: <strong>'.esc_html(strtoupper($usage['plan'])).'</strong> · Лимит: '.esc_html($limitLabel).' · Использовано: '.(int)$usage['used'].' · В обработке: '.(int)$usage['reserved'].' · Осталось: '.esc_html($remainingLabel).'</p><p>Подключено сайтов: <strong>'.(int)$activeSites.' из '.esc_html($siteLimitLabel).'</strong>. '.esc_html($siteState).'</p>
         $periodLabel=$usage['period_kind']===QuotaPolicy::DAY?'сутки':'месяц';
         $periodEnd=(new \DateTimeImmutable((string)$usage['period_end_utc']))->setTimezone(new \DateTimeZone('Europe/Moscow'))->format('d.m.Y H:i').' МСК';
         echo '<p>Период учёта: '.esc_html($periodLabel).' (МСК). Следующий период: '.esc_html($periodEnd).'. Неиспользованные действия не переносятся.</p>';
@@ -208,8 +210,6 @@ final class Surface {
         echo '<h2>Добавить сайт</h2><p>Адрес текущего сайта подставляется автоматически. При необходимости его можно изменить вручную. Затем войдите на целевом сайте как администратор и подтвердите подключение.</p>';
         echo '<form method="post">';wp_nonce_field('wpai_beta_connect','wpai_nonce');
         echo '<label>Адрес WordPress-сайта <input type="url" name="home" value="' . esc_attr(self::suggestedHome()) . '" placeholder="https://example.ru" required></label><button type="submit" name="connect_mode" value="automatic">Подключить автоматически</button> <button type="submit" name="connect_mode" value="check">Проверить связь</button></form>';
-        echo '<details><summary>Подключить существующим MCP-токеном</summary><form method="post">';wp_nonce_field('wpai_beta_connect','wpai_nonce');
-        echo '<label>Адрес WordPress-сайта <input type="url" name="home" value="' . esc_attr(self::suggestedHome()) . '" placeholder="https://example.ru" required></label><label>MCP-токен администратора <input type="password" name="site_token" autocomplete="new-password" required></label><button type="submit">Подключить сайт</button></form></details>';
     }
     private static function paired(string $owner): void {
         $state=$_GET['state']??'';$code=$_GET['code']??'';$error=$_GET['error']??'';
