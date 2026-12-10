@@ -239,7 +239,7 @@ class OAI_Gateway_Pairing {
   } else {
    if(!is_string($siteId)||!preg_match('/^reg_[a-f0-9]{32}$/D',$siteId))return false;
    if(($rpc['method']??'')==='tools/list'&&$claims['scope']!=='mcp:read')return false;
-   if(($rpc['method']??'')==='tools/call'&&(!is_string($rpc['params']['name']??null)||$rpc['params']['name']===''))return false;
+   if(($rpc['method']??'')==='tools/call'&&(!is_string($rpc['params']['name']??null)||$rpc['params']['name']===''||$rpc['params']['name']==='system_manifest'))return false;
   }
   [$hash,$record]=self::active_credential();
   if(!is_array($record)||($record['account_id']??'')!==$claims['owner'])return false;

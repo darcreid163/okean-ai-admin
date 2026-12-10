@@ -112,8 +112,13 @@ final class Signer {
         $owner=Security::identifier($owner,64);
         $siteUrl=Security::home($siteUrl);
         if($siteId!==null)$siteId=Security::identifier($siteId,120);
+        $method=$request['method']??null;
+        $tool=$request['params']['name']??null;
         if(!in_array($scope,['mcp:read','mcp:write'],true)||!in_array($purpose,['dispatch','pairing_proof'],true)
-            ||($purpose==='dispatch'&&$siteId===null)||($purpose==='pairing_proof'&&$siteId!==null))throw new Fault('invalid_site_authorization');
+            ||($purpose==='dispatch'&&($siteId===null||!in_array($method,['tools/list','tools/call'],true)
+                ||($method==='tools/list'&&$scope!=='mcp:read')||($method==='tools/call'&&(!is_string($tool)||$tool===''||$tool==='system_manifest'))))
+            ||($purpose==='pairing_proof'&&($siteId!==null||$scope!=='mcp:read'||$method!=='tools/call'
+                ||$tool!=='system_manifest'||!empty($request['params']['arguments']))))throw new Fault('invalid_site_authorization');
         $claims=[
             'audience'=>'wpai-admin-native','contract_version'=>1,'expires_at'=>$now+60,
             'issued_at'=>$now,'issuer'=>'okean-cloud-gateway','jti'=>Security::b64(random_bytes(16)),
