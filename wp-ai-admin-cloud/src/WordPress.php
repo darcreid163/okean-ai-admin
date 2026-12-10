@@ -304,6 +304,7 @@ final class WordPress {
     }
     /** Server-authoritative entitlement check shared by OAuth, pairing and provisioning. */
     public static function serverAccountEligible(string $owner): bool {
+        if(!Settings::enabled())return false;
         try {
             self::core()->assertActiveAccount($owner,false,time());
             return true;
