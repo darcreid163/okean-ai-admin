@@ -345,7 +345,7 @@ final class WordPress {
             'billing'=>$billingReady,
         ];
     }
-    public static function health(): \WP_REST_Response {
+    public static function health($request=null): \WP_REST_Response {
         $configured=self::configured();
         $capabilities=self::healthCapabilities($configured);
         return self::response([
