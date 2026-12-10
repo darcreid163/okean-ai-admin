@@ -17,6 +17,7 @@ update_option($pairOption,$pairRecord,false);
 $legacy='legacy-upgrade-local-token-'.wp_generate_password(20,false,false);
 update_option('oai_bearer_token',$legacy,false);
 update_option('oai_bearer_token_hash',hash('sha256',$legacy),false);
+update_option('oai_mcp_token_hash',hash('sha256',$legacy),false);
 update_option('oai_api_token',$legacy,false);
 
 $operationKey='upgrade-pending-'.wp_generate_password(10,false,false);
@@ -29,7 +30,7 @@ upgrade_cloud_assert((string)get_option('oai_site_id')===$siteId,'Site identity 
 upgrade_cloud_assert((string)get_option('oai_installation_id')===$installationId,'Installation identity changed during upgrade');
 upgrade_cloud_assert(get_option($pairOption) === $pairRecord,'Cloud pairing credential was not preserved during upgrade');
 upgrade_cloud_assert((bool)get_option('oai_mcp_enabled',false),'Paired site execution state was unexpectedly reset');
-upgrade_cloud_assert(get_option('oai_bearer_token',null)===null&&get_option('oai_bearer_token_hash',null)===null&&get_option('oai_api_token',null)===null,'Legacy local bearer credentials were not retired');
+upgrade_cloud_assert(get_option('oai_bearer_token',null)===null&&get_option('oai_bearer_token_hash',null)===null&&get_option('oai_api_token',null)===null&&get_option('oai_mcp_token_hash',null)===null,'Legacy local bearer credentials were not retired');
 upgrade_cloud_assert(!class_exists('OAI_MCP_OAuth'),'Native local OAuth must remain absent after upgrade');
 upgrade_cloud_assert((int)$wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM '.OAI_DB::table('operations').' WHERE operation_key=%s',$operationKey))===1,'Pending sandbox operation was lost during upgrade');
 upgrade_cloud_assert($wpdb->get_var("SHOW TABLES LIKE '".OAI_DB::table('quota')."'")===OAI_DB::table('quota'),'Quota diagnostic table not restored');

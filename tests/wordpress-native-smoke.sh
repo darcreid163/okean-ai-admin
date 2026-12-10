@@ -18,9 +18,7 @@ for attempt in $(seq 1 30); do
   if curl -fsS http://127.0.0.1:8080/ >/dev/null; then break; fi
   sleep 1
 done
-curl -fsS http://localhost:8080/ >/dev/null
-# OAuth schema v2 migration: durable registry mutex row for atomic client-cap admission.
-DB_HOST=127.0.0.1 DB_USER=root DB_PASSWORD=test-password DB_NAME=wp_test php "$GITHUB_WORKSPACE/tests/oauth-schema-upgrade.php"
+curl -fsS http://127.0.0.1:8080/ >/dev/null
 install_ci_plugin() {
   local plugin="$1" version="$2"
   if [[ "$version" == "latest" ]]; then
@@ -61,7 +59,6 @@ wp_test eval 'if (!defined("OAI_DB_VERSION") || OAI_DB_VERSION < 25 || !class_ex
 OAI_DISPOSABLE_WP_TEST=1 wp_test eval-file "$GITHUB_WORKSPACE/tests/wordpress-local-owner-quota.php"
 # Run the complete live Native self-test against the freshly installed current schema.
 wp_test eval '$r=OAI_Platform::self_test(); if(!is_array($r)||($r["failed"]??-1)!==0){ fwrite(STDERR,wp_json_encode($r)); exit(1); } echo "PASS: Native runtime self-test ".$r["passed"]."/".$r["total"]."\\n";'
-# Enforce the strict OAuth policy against the disposable WordPress runtime.
 # Exercise the durable administrator principal across MCP pairing identity rotation in real WordPress.
 OAI_DISPOSABLE_WP_TEST=1 wp_test eval-file "$GITHUB_WORKSPACE/tests/wordpress-lifecycle-principal.php"
 # Test Automation is the narrower authority when both lifecycle settings are
@@ -73,13 +70,14 @@ OAI_DISPOSABLE_WP_TEST=1 wp_test eval-file "$GITHUB_WORKSPACE/tests/wordpress-te
 mkdir -p "$WORK/site/wp-content/mu-plugins"
 cp "$GITHUB_WORKSPACE/tests/fixtures/oai-abilities-mu.php" "$WORK/site/wp-content/mu-plugins/oai-abilities-mu.php"
 OAI_DISPOSABLE_WP_TEST=1 wp_test eval-file "$GITHUB_WORKSPACE/tests/wordpress-bearer-token-hash.php"
+OAI_DISPOSABLE_WP_TEST=1 wp_test eval-file "$GITHUB_WORKSPACE/tests/wordpress-browser-pairing.php"
 OAI_DISPOSABLE_WP_TEST=1 wp_test eval-file "$GITHUB_WORKSPACE/tests/wordpress-abilities-compat.php"
 # File snapshots distinguish missing targets from existing files that exceed read limits.
 OAI_DISPOSABLE_WP_TEST=1 wp_test eval-file "$GITHUB_WORKSPACE/tests/wordpress-file-snapshot.php"
 OAI_DISPOSABLE_WP_TEST=1 wp_test eval-file "$GITHUB_WORKSPACE/tests/wordpress-file-lifecycle.php"
 # OAuth registration bounds, retention and atomic global capacity under concurrent requests.
 # Disposable site only: exercise the additive Native 23 -> 25 schema migration,
-# preserving paired identity, registered OAuth client and pending operations.
+# preserving Cloud pairing identity and pending sandbox operations while retiring local credentials.
 wp_test eval-file "$GITHUB_WORKSPACE/tests/wordpress-quota-upgrade-23-24.php"
 OAI_DISPOSABLE_WP_TEST=1 wp_test eval-file "$GITHUB_WORKSPACE/tests/wordpress-rate-limit-concurrency.php"
 wp_test eval 'if(!class_exists("OAI_Elementor")) { throw new Exception("Missing Elementor adapter"); } echo "PASS: Elementor adapter loaded\\n";'

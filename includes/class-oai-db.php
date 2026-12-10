@@ -151,7 +151,7 @@ class OAI_DB {
  public static function migrate_token(){
   // Retire the former site-local REST bearer identity. It is not a Cloud
   // pairing credential and must never be accepted as an authorization source.
-  foreach(array('oai_bearer_token_hash','oai_bearer_token','oai_api_token','oai_bearer_user_id') as $option)delete_option($option);
+  foreach(array('oai_bearer_token_hash','oai_bearer_token','oai_api_token','oai_bearer_user_id','oai_mcp_token_hash','oai_mcp_token') as $option)delete_option($option);
   return true;
  }
 
