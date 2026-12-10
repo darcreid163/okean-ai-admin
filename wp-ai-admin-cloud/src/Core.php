@@ -144,12 +144,32 @@ final class Core {
         });
     }
     private function account(string $owner,bool $lock=false,?int $now=null): array {
+        $now=$now??time();
+        // Every account lookup first reconciles the server-owned licence record.
+        // This provisions FREE for new users and prevents an old local plan slug
+        // from granting paid access without a Cloud-issued licence.
+        $this->ensureAccount($owner);
         $a=$this->store->row('SELECT * FROM '.$this->store->table('accounts').' WHERE owner=?'.($lock?$this->store->lock():''),[$owner]);
         if (!$a || (int)$a['disabled']!==0) throw new Fault('account_unavailable',403);
-        // Historical databases predate the lazy licence schema: accounts.license_id
-        // does not exist until licence provisioning runs. Such accounts keep their
-        // previous entitlement and must not emit an undefined-key warning.
-        if (array_key_exists('license_id',$a) && !empty($a['license_id'])) $a=Licenses::syncAccount($this->store,$this->policy,$owner,$now??time(),$a);
+        if (!empty($a['license_id'])) {
+            $a=Licenses::syncAccount($this->store,$this->policy,$owner,$now,$a);
+        } else {
+            // The only unlicensed paid accounts that remain valid are exact,
+            // owner+scheme+plan-bound legacy cutover receipts. New paid access
+            // must always be represented by an active server-issued licence.
+            $plan=(string)($a['plan']??'');
+            $scheme=(string)($a['quota_scheme']??'');
+            if ($plan!=='free') {
+                $receipt=hash('sha256',$owner.'|'.$scheme.'|'.$plan);
+                $approved=$this->store->row(
+                    'SELECT id FROM '.$this->store->table('audit').' WHERE owner=? AND event=? AND request_key=? LIMIT 1',
+                    [$owner,'quota_scheme_retired',$receipt]
+                );
+                if (!$approved) throw new Fault('license_required',403);
+            } else {
+                throw new Fault('free_license_unavailable',503);
+            }
+        }
         QuotaPolicy::terms($this->policy,$a);
         return $a;
     }

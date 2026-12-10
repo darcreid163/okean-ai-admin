@@ -302,6 +302,15 @@ final class WordPress {
         if (!Settings::eligible($actor['owner'])) throw new Fault('account_unavailable',403);
         return $actor;
     }
+    /** Server-authoritative entitlement check shared by OAuth, pairing and provisioning. */
+    public static function serverAccountEligible(string $owner): bool {
+        try {
+            self::core()->assertActiveAccount($owner,false,time());
+            return true;
+        } catch (\\Throwable $e) {
+            return false;
+        }
+    }
     public static function configured(): bool {
         try { if (!self::ready()) return false; self::core(); return true; } catch (\Throwable $e) { return false; }
     }
