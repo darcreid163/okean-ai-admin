@@ -100,6 +100,7 @@ $realFail=meBody(meCall($token,'wp_read_post',['post_id'=>99999999]));
 meAssert(isset($realFail['error'])&&!isset($realFail['result']),'Real missing post was not a JSON-RPC error');
 
 unset($_SERVER['HTTP_AUTHORIZATION']);
+OAI_License::deactivate_local_owner();
 delete_option($pairOption);
 if($oldActive===null)delete_option(OAI_Gateway_Pairing::ACTIVE_CREDENTIAL_OPTION);else update_option(OAI_Gateway_Pairing::ACTIVE_CREDENTIAL_OPTION,$oldActive,false);
 if($oldConnected===null)delete_option(OAI_Gateway_Pairing::CONNECTED_OPTION);else update_option(OAI_Gateway_Pairing::CONNECTED_OPTION,$oldConnected,false);
