@@ -1,17 +1,19 @@
 WP AI Admin Build Metadata (not a cryptographic signature)
-Version: 2.1.20
-Build ID: 2.1.20-moscow-time-20261207
+Version: 2.1.21
+Build ID: 2.1.21-cloud-auth-cutover-20261210
 Release channel: commercial_beta
 Release profile: commercial_beta_candidate
 Purpose: server-authoritative Cloud tariffs and quotas; Moscow-time quota and paid calendar accounting; Moscow display for Native timestamps; no Native local tariff fallback; paired Gateway-only billable writes; FREE account provisioning and entitlement enforcement
 Expected Cloud catalog: 128 tools (observed on wpaiadmin.ru, 2026-12-03); Native local registry: 44 commands / 36 handlers
-Production Native 2.1.18 self-test baseline: 79 checks (79 PASS / 0 FAIL on 2026-11-19); Integrated Native 2.1.20 QA candidate CI: PASS on 2026-12-09 (PHP 8.2–8.5; four WordPress smoke profiles; three package-install profiles; 59 browser-pairing assertions including Cloud-signed request binding, superseded-key rejection and revoked-exchange replay rejection; run 48291824089, commit 686a3105c917d4d0521c3065b192428f1080c449).
+Production Native 2.1.18 self-test baseline: 79 checks (79 PASS / 0 FAIL on 2026-11-19); Integrated Native 2.1.20 QA candidate CI: PASS on 2026-12-09 (PHP 8.2–8.5; four WordPress smoke profiles; three package-install profiles; 58 browser-pairing assertions including revoked-exchange replay rejection; run 48291824089, commit 686a3105c917d4d0521c3065b192428f1080c449).
 Integrated Cloud Core 0.3.13-dev QA candidate CI: PASS on 2026-12-09 (PHP 8.2–8.5; three WordPress upgrade profiles; Chromium two-origin pairing/OAuth and Native consent; SQLite/MySQL site-limit, licence, migration and diagnostics contracts; run 48291823845, commit 686a3105c917d4d0521c3065b192428f1080c449).
 Security fuzz: historical baseline 220 PASS / 0 FAIL at 10 iterations on 2026-11-19; not executed in Native 2.1.20 candidate CI, so no current-candidate fuzz result is claimed
-OAuth schema: version 2; self-test expected version is derived from OAI_MCP_OAuth::SCHEMA_VERSION
+Native-local OAuth schema: retired by database migration 26; Cloud Core is the only OAuth/PKCE authority; Native local OAuth classes and routes are absent
 Direct live writes: false
 Production default: human approval only
 AI Lifecycle and Test Automation: administrator opt-in, client-bound and build-bound
-OAuth/site/installation identity: preserved across normal plugin upgrade
-Browser pairing: fixed wpaiadmin.ru gateway, S256, one-use code, per-connection hash-only native credential
-Control Plane: verification foundation; remote enforcement not required for local commercial beta
+Cloud OAuth grants and PKCE state remain server-side; Native site identity and signed pairing credentials are preserved across normal plugin upgrade
+Browser pairing: fixed wpaiadmin.ru gateway, S256, one-use code, Cloud-signed per-request assertions, revocable site credentials; pairing proves site ownership only
+Control Plane: verification foundation; Cloud Core owns account, FREE bootstrap, paid entitlements, quota, licences and MCP authorization; Native retains only site-local sandbox/approval safety
+
+Critical cutover 2.1.21 / Cloud Core 0.3.13-dev: implementation and CI verification in progress on critical/server-authoritative-auth-12h-20261210; not approved for production deployment until all Native and Cloud CI jobs pass.

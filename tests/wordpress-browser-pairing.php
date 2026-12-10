@@ -27,7 +27,7 @@ $http_filter=function($pre,$args,$url)use(&$state,$pairing,&$now){if(str_starts_
 add_filter('pre_http_request',$http_filter,10,3);
 try {
  $cap=rest_do_request(new WP_REST_Request('GET','/okean-ai/v1/pairing/capabilities'));pair_expect($cap->get_status()===200&&$cap->get_data()['protocol']==='wpai-browser-pairing-v1','Native capabilities route missing');
- $manualHash=get_option('oai_mcp_token_hash','');pair_expect(!class_exists('OAI_MCP_OAuth'),'Native local OAuth must not be loaded');
+ pair_expect(get_option('oai_mcp_token_hash',null)===null,'Legacy local MCP token must be absent after the cutover');pair_expect(!class_exists('OAI_MCP_OAuth'),'Native local OAuth must not be loaded');
  $url=$pairing->start('1','https://wpaiadmin.ru','Real WP administrator',$now);parse_str(parse_url($url,PHP_URL_QUERY),$query);$state=$query['state'];$descriptor=OAI_Gateway_Pairing::request($state,$now);pair_expect(!is_wp_error($descriptor),'Trusted server descriptor rejected');
  pair_expect(!isset($descriptor['verifier'])&&$descriptor['callback']===Pairing::CALLBACK,'Secret/callback descriptor invalid');
  pair_expect(($descriptor['usage_projection']??null)==='wpai-site-usage-v1'&&is_string($descriptor['signing_public_key']??null)&&preg_match('/^[a-f0-9]{16}$/D',$descriptor['signing_key_id']??'')===1,'Descriptor omitted the usage projection key');
@@ -37,7 +37,7 @@ try {
  $bad=new WP_REST_Request('POST','/okean-ai/v1/pairing/exchange');$bad->set_header('content-type','application/json');$bad->set_body(wp_json_encode(['code'=>$code,'state'=>$state,'verifier'=>str_repeat('x',43),'callback'=>Pairing::CALLBACK]));pair_expect(rest_do_request($bad)->get_status()===401,'Incorrect verifier exchanged');
  pair_reject(fn()=>$pairing->complete((string)$subscriber,$state,$code,$now),'pairing_account_mismatch');
  $site=$pairing->complete('1',$state,$code,$now);$token=$transport->lastToken;pair_expect($site['home']==='https://wpaiadmin.ru'&&count($core->sites('1'))===1,'Real WordPress pairing did not register');
- pair_expect(get_option('oai_mcp_token_hash','')===$manualHash,'Pairing must not rotate legacy local token data');pair_expect(!class_exists('OAI_MCP_OAuth'),'Pairing must never load Native OAuth');
+ pair_expect(get_option('oai_mcp_token_hash',null)===null,'Pairing must not reintroduce a local MCP bearer token');pair_expect(!class_exists('OAI_MCP_OAuth'),'Pairing must never load Native OAuth');
  $stored=get_option(OAI_Gateway_Pairing::CREDENTIAL_PREFIX.hash('sha256',$token));pair_expect(is_array($stored)&&!str_contains(wp_json_encode($stored),$token),'Native token stored plaintext');
  pair_expect(($stored['usage_projection']??null)==='wpai-site-usage-v1'&&preg_match('/^[a-f0-9]{64}$/D',$stored['status_key']??'')===1,'Native credential missing the read key');
  $usage=$core->siteUsage('https://wpaiadmin.ru',$stored['status_key'],$now,OAI_VERSION);pair_expect(($usage['contract']??null)==='wpai-site-usage-v1'&&($usage['site_id']??null)===$site['id'],'Server usage projection missing after real pairing');

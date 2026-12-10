@@ -61,6 +61,7 @@ function robokassaPaymentCheck(bool $ok,string $message): void {
 }
 function runRobokassaPaymentsTests(\WPAICloudGateway\Store $store,\WPAICloudGateway\Core $core): void {
     $owner='991';
+    $now=time();
     $baseOrderId=random_int(100000000,999999999);
     $transactionSeed=bin2hex(random_bytes(8));
     $core->ensureAccount($owner);
