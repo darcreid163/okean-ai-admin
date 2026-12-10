@@ -388,7 +388,7 @@ class OAI_Admin {
    <p><strong>Единый адрес для ChatGPT:</strong> <code>https://wpaiadmin.ru/mcp</code></p>
    <p>Один аккаунт и один серверный тариф могут использоваться для нескольких сайтов. Авторизация выполняется только через Cloud Core.</p>
    <p><a class="button button-primary" href="<?php echo esc_url(OAI_Gateway_Pairing::portal_url());?>">Подключить сайт</a></p>
-   <p class="oai-kpi-note">Подключение, лицензия и квота управляются только Cloud Core. Локальные OAuth-маршруты и локальное управление доступом отключены. Идентификатор сайта и серверные pairing-credentials сохраняются при обновлении.</p>
+   <p class="oai-kpi-note">Подключение, лицензия, тариф и квота управляются централизованно в Cloud Core. Идентификатор сайта и защищённые данные подключения сохраняются при обновлении.</p>
    <?php if(parse_url((string)get_option('siteurl',''),PHP_URL_SCHEME)!=='https'||parse_url((string)get_option('home',''),PHP_URL_SCHEME)!=='https'):?><p class="oai-warn">Для удалённого подключения укажите HTTPS в обоих адресах WordPress. <a href="<?php echo esc_url(admin_url('options-general.php'));?>">Открыть общие настройки</a></p><?php endif;?>
    <p class="oai-kpi-note">Этот сайт является защищённым исполнителем операций Cloud Core. Для подключения используйте только центральный кабинет WP AI Admin.</p>
   </section>
