@@ -1,0 +1,202 @@
+name: Cloud Core 0.3.13-dev validation (restored 0.3.11 baseline)
+on:
+  push:
+    branches: [main, 'integration/**', 'critical/**']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: cloud-0313-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  cloud-contracts:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.2', '8.3', '8.4', '8.5']
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: ci-test-only
+          MYSQL_DATABASE: wpai_cloud_test
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost -pci-test-only"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    defaults:
+      run:
+        working-directory: wp-ai-admin-cloud
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: pdo_sqlite, pdo_mysql, mysqli, sodium, curl
+          coverage: none
+      - name: Cloud PHP lint
+        shell: bash
+        run: find . -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: Source SHA and standalone policy contract
+        run: |
+          php tests/recovered-runtime-hashes.php
+          php ../tests/current-tariff-catalogue.php
+          php tests/oauth-discovery-contract.php
+          php tests/free-baseline-provisioning.php
+          php tests/safe-incident-diagnostics.php
+          php tests/diagnostics-module.php
+          php tests/admin-diagnostics-center.php
+          php tests/admin-operator-bootstrap.php
+          php tests/woocommerce-hpos-compatibility.php
+          php tests/license-reveal-refund-status.php
+          php tests/key-preservation-export.php
+          php tests/policy-preflight-static.php
+          php tests/abilities-read-contract.php
+          php tests/abilities-transport-boundary.php
+          php tests/artifact-integrity.php
+          php tests/unsplash-http-auth.php
+      - name: Frontend session, account and quota-period regression
+        run: python3 tests/frontend-session.py
+      - name: Deterministic candidate ZIP and provenance regression
+        run: python3 tests/artifact-reproducibility.py
+      - name: Cloud Store index migration contract (SQLite)
+        run: timeout 20s php tests/store-index-migration.php
+      - name: SQLite migration OAuth, tenant isolation, billing Batch
+        shell: bash
+        run: |
+          set -uo pipefail
+          failed=0
+          for t in store-index-migration run compatibility quota-migration-v4 plan-catalogue-v3 plan-site-limits batch-accounting-v2 billing-proof creation-transport-accounting site-usage-projection abilities-cloud-acceptance catalog-failure-settlement predispatch-authorization cached-evidence-projection multisite-account oauth cross-account-isolation tier-a license-registry sse-queue-atomicity robokassa-payments-runner; do
+            echo "=== SQLite $t ==="
+            if php "tests/$t.php"; then
+              echo "PASS SQLite $t"
+            else
+              echo "FAIL SQLite $t"
+              failed=1
+            fi
+          done
+          exit "$failed"
+      - name: MySQL migration OAuth, tenant isolation, billing Batch
+        shell: bash
+        env:
+          TEST_MYSQL_DSN: mysql:host=127.0.0.1;port=3306;dbname=wpai_cloud_test
+          TEST_MYSQL_USER: root
+          TEST_MYSQL_PASSWORD: ci-test-only
+        run: |
+          set -uo pipefail
+          failed=0
+          for t in run compatibility quota-migration-v4 plan-catalogue-v3 plan-site-limits batch-accounting-v2 billing-proof creation-transport-accounting site-usage-projection abilities-cloud-acceptance catalog-failure-settlement predispatch-authorization cached-evidence-projection multisite-account oauth cross-account-isolation tier-a license-registry store-index-migration sse-queue-atomicity robokassa-payments-runner; do
+            echo "=== MySQL $t ==="
+            if php "tests/$t.php"; then
+              echo "PASS MySQL $t"
+            else
+              echo "FAIL MySQL $t"
+              failed=1
+            fi
+          done
+          exit "$failed"
+
+  browser-contracts:
+    timeout-minutes: 8
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install isolated pinned Chromium runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/wpai-browser-runner" --no-save --ignore-scripts playwright@1.62.1
+          "$RUNNER_TEMP/wpai-browser-runner/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/wpai-browser-runner/node_modules" >> "$GITHUB_ENV"
+      - name: Actual Cloud two-origin pairing and OAuth navigation
+        run: node wp-ai-admin-cloud/tests/browser-navigation.js
+      - name: Actual Native consent allow, deny, manual and security boundaries
+        run: node wp-ai-admin-cloud/tests/native-consent-navigation.js
+
+  wordpress-upgrade:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - wordpress: '7.0.6'
+            php: '8.3'
+          - wordpress: latest
+            php: '8.3'
+          - wordpress: latest
+            php: '8.5'
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: ci-cloud-upgrade-only
+          MYSQL_DATABASE: wpai_cloud_upgrade_test
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost -pci-cloud-upgrade-only"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mysqli, pdo_mysql, sodium, curl
+          coverage: none
+      - name: Actual historical Cloud upgrade, OAuth/key preservation and backup restore
+        env:
+          WP_TEST_VERSION: ${{ matrix.wordpress }}
+        run: bash wp-ai-admin-cloud/tests/wordpress-upgrade-smoke.sh
+
+  cloud-artifact:
+    runs-on: ubuntu-latest
+    needs: [cloud-contracts, browser-contracts, wordpress-upgrade]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          coverage: none
+      - name: Build candidate Cloud ZIP (never deploy)
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f wp-ai-admin-cloud/wp-ai-admin-cloud.php
+          grep -Fq "define('WPAI_CLOUD_VERSION', '0.3.13-dev')" wp-ai-admin-cloud/wp-ai-admin-cloud.php
+          php wp-ai-admin-cloud/tests/recovered-runtime-hashes.php
+          python3 wp-ai-admin-cloud/tools/build-candidate.py --output dist/cloud-candidate
+          unzip -tq dist/cloud-candidate/wp-ai-admin-cloud-0.3.13-dev.zip
+          (cd dist/cloud-candidate && sha256sum -c wp-ai-admin-cloud-0.3.13-dev.zip.sha256)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wp-ai-admin-cloud-0.3.13-dev-candidate
+          path: |
+            dist/cloud-candidate/wp-ai-admin-cloud-0.3.13-dev.zip
+            dist/cloud-candidate/wp-ai-admin-cloud-0.3.13-dev.zip.sha256
+            dist/cloud-candidate/PROVENANCE.json
+          if-no-files-found: error
+      - name: Prepare directly installable WordPress plugin artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist/cloud-install
+          unzip -q dist/cloud-candidate/wp-ai-admin-cloud-0.3.13-dev.zip -d dist/cloud-install
+          test -f dist/cloud-install/wp-ai-admin-cloud/wp-ai-admin-cloud.php
+          grep -Fq "Plugin Name: WP AI Admin Cloud Core" dist/cloud-install/wp-ai-admin-cloud/wp-ai-admin-cloud.php
+          test "$(find dist/cloud-install -mindepth 1 -maxdepth 1 -type d | wc -l)" -eq 1
+          test -z "$(find dist/cloud-install -mindepth 1 -maxdepth 1 -type f -print -quit)"
+          echo "PASS: installable artifact root contains wp-ai-admin-cloud/ as its only top-level entry"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wp-ai-admin-cloud-0.3.13-dev-installable
+          path: dist/cloud-install/
+          if-no-files-found: error
+          compression-level: 0
