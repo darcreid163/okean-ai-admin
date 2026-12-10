@@ -26,7 +26,7 @@ $oldEnabled=get_option('oai_mcp_enabled',null);
 $testSite='https://mcp-error.example.test';
 update_option('home',$testSite,false);update_option('siteurl',$testSite,false);
 $keys=sodium_crypto_sign_keypair();
-$GLOBALS['me_signer']=new \\WPAICloudGateway\\Signer(sodium_crypto_sign_secretkey($keys));
+$GLOBALS['me_signer']=new \WPAICloudGateway\Signer(sodium_crypto_sign_secretkey($keys));
 $GLOBALS['me_site_url']=$testSite;$GLOBALS['me_site_id']='reg_'.bin2hex(random_bytes(16));
 $license=OAI_License::activate_local_owner(1);
 meAssert(!is_wp_error($license),'Disposable license activation failed');
@@ -81,7 +81,7 @@ final class McpErrorRequest { public function __construct(private $body,private 
 function meCall($unused,string $name,array $arguments){
     static $requestId=0;$requestId++;
     $rpc=['jsonrpc'=>'2.0','id'=>'contract-'.$requestId,'method'=>'tools/call','params'=>['name'=>$name,'arguments'=>$arguments]];
-    $raw=\\WPAICloudGateway\\Security::canonical($rpc);
+    $raw=\WPAICloudGateway\Security::canonical($rpc);
     $assertion=$GLOBALS['me_signer']->siteAuthorization('1',(string)$GLOBALS['me_site_url'],(string)$GLOBALS['me_site_id'],'mcp:read',$rpc,time(),'dispatch');
     $previous_remote_addr=$_SERVER['REMOTE_ADDR']??null;
     $_SERVER['REMOTE_ADDR']='198.51.100.136'; // RFC 5737 TEST-NET-2; disposable test only.
