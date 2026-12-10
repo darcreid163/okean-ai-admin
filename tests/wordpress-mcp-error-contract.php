@@ -23,8 +23,8 @@ $oldHome=get_option('home');$oldSiteurl=get_option('siteurl');
 $oldActive=get_option(OAI_Gateway_Pairing::ACTIVE_CREDENTIAL_OPTION,null);
 $oldConnected=get_option(OAI_Gateway_Pairing::CONNECTED_OPTION,null);
 $oldEnabled=get_option('oai_mcp_enabled',null);
-$testSite=untrailingslashit(home_url('/'));
-// Keep the disposable localhost origin intact for the feature-only fixture.
+$testSite='https://mcp-error.example.test';
+update_option('home',$testSite,false);update_option('siteurl',$testSite,false);
 $keys=sodium_crypto_sign_keypair();
 $GLOBALS['me_signer']=new \WPAICloudGateway\Signer(sodium_crypto_sign_secretkey($keys));
 $GLOBALS['me_site_url']=$testSite;$GLOBALS['me_site_id']='reg_'.bin2hex(random_bytes(16));
