@@ -14,12 +14,12 @@ async function port(){const s=net.createServer();await new Promise(r=>s.listen(0
   browser=await chromium.launch({headless:true,args:['--no-sandbox']});const context=await browser.newContext();let callbacks=[];
   await context.route('https://wpaiadmin.ru/**',async route=>{
    const req=route.request(),u=new URL(req.url());
-   if(u.pathname!=='/wpai-cloud/pair/callback'){await route.fulfill({status:404,contentType:'text/plain',body:'Unexpected external navigation'});return;}
+   if(u.pathname!=='/wpai-cloud/pair/callback'){console.log('Unexpected external request: '+req.url());await route.fulfill({status:404,contentType:'text/plain',body:'Unexpected external navigation: '+u.pathname});return;}
    callbacks.push({query:Object.fromEntries(u.searchParams),method:req.method(),referer:req.headers().referer});
    await route.fulfill({status:200,contentType:'text/html',body:'<!doctype html><h1>Cloud callback reached</h1>'});
   });
   const page=await context.newPage(),url=origin+'/wp-admin/admin-post.php?action=oai_gateway_pair&state='+'s'.repeat(43)+'&fixture_referer=cloud';
-  let response=await page.goto(url);if(!page.url().startsWith('https://wpaiadmin.ru/wpai-cloud/pair/callback?'))throw new Error('Native pairing did not hand off to Cloud: status='+response.status()+' body='+await page.content());await page.waitForURL('https://wpaiadmin.ru/wpai-cloud/pair/callback?*',{timeout:5000});
+  let response=await page.goto(url);if(!page.url().startsWith('https://wpaiadmin.ru/wpai-cloud/pair/callback?'))throw new Error('Native pairing did not hand off to Cloud: url='+page.url()+' status='+response.status()+' body='+await page.content());await page.waitForURL('https://wpaiadmin.ru/wpai-cloud/pair/callback?*',{timeout:5000});
   verify(callbacks.length===1&&callbacks[0].method==='GET','Cloud callback not reached with GET');
   const cb=callbacks[0];verify(cb.query.state==='s'.repeat(43)&&/^[A-Za-z0-9_-]{43}$/.test(cb.query.code),'One-use code/state not returned');
   verify(!cb.query.token&&!cb.query.verifier&&!cb.referer,'Durable secret or referrer leaked to Cloud callback');
