@@ -12,10 +12,10 @@ global $wpdb;
 function nativeRestoreAssert($ok,$message) { if (!$ok) throw new RuntimeException($message); }
 wp_set_current_user(1);
 nativeRestoreAssert(current_user_can('manage_options'),'Disposable administrator missing');
-$token='oai_pair_'.rtrim(strtr(base64_encode(random_bytes(32)),'+/','-_'),'=');
+$token='oai_pair_'.rtrim(strtr(base64_encode(hash('sha256','wpai-upgrade-pairing-token-fixture',true)),'+/','-_'),'=');
 $oauthToken='synthetic-upgrade-oauth-access';
 $pairCredentialOption=OAI_Gateway_Pairing::CREDENTIAL_PREFIX.hash('sha256',$token);
-$pairKeys=sodium_crypto_sign_keypair();$pairPublic=sodium_crypto_sign_publickey($pairKeys);
+$pairKeys=sodium_crypto_sign_seed_keypair(hash('sha256','wpai-upgrade-pairing-signing-seed',true));$pairPublic=sodium_crypto_sign_publickey($pairKeys);
 $pairPublicEncoded=rtrim(strtr(base64_encode($pairPublic),'+/','-_'),'=');
 $pairKeyId=substr(hash('sha256',$pairPublic),0,16);
 $legacyOauthTables=[
