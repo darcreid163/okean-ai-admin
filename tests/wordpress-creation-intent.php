@@ -1,6 +1,7 @@
 <?php
 /** Disposable real WordPress/MySQL canonical creation-intent acceptance (#122). */
-if(getenv('OAI_DISPOSABLE_WP_TEST')!=='1'||(strpos((string)wp_parse_url(home_url(),PHP_URL_HOST),'localhost')===false&&strpos((string)wp_parse_url(home_url(),PHP_URL_HOST),'.test')===false))
+$ciHost=(string)wp_parse_url(home_url(),PHP_URL_HOST);
+if(getenv('OAI_DISPOSABLE_WP_TEST')!=='1'||(!in_array($ciHost,array('localhost','127.0.0.1','::1'),true)&&strpos($ciHost,'.test')===false))
  throw new RuntimeException('Disposable localhost WordPress required');
 final class CreationIntentChecks { public static int $count=0; }
 require_once dirname(__DIR__).'/wp-ai-admin-cloud/src/Security.php';
