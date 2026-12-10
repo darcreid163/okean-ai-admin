@@ -317,6 +317,60 @@ final class WordPress {
     public static function configured(): bool {
         try { if (!self::ready()) return false; self::core(); return true; } catch (\Throwable $e) { return false; }
     }
+    /** Runtime capability report used by the public health endpoint and diagnostics. */
+    private static function healthCapabilities(bool $configured): array {
+        $freeActions=0;
+        $freePeriod='';
+        $pricesApproved=false;
+        $paidPlans=false;
+        try {
+            $policy=Settings::catalogPolicy();
+            $free=$policy['plans']['free']??[];
+            $freeActions=(int)($free['limit']??0);
+            $freePeriod=(string)($free['period']??'');
+            $pricesApproved=!empty($policy['prices_approved'])&&!empty($policy['schemes']['tariffs_v3']['prices_approved']);
+            $paidPlans=isset($policy['plans']['daily'],$policy['plans']['pro'],$policy['plans']['business'],$policy['plans']['businesspro']);
+        } catch (\Throwable $e) {}
+        $licenseEngine=class_exists(Licenses::class)&&method_exists(Core::class,'siteActivateLicense');
+        $freeReady=$configured&&$licenseEngine&&$freeActions===50&&$freePeriod==='daily';
+        $paidReady=$configured&&$licenseEngine&&$pricesApproved&&$paidPlans;
+        $billingReady=$configured&&class_exists(WooCommercePayments::class)&&class_exists(\WC_Order::class)
+            &&function_exists('robokassa_payment_get_callback_password')
+            &&function_exists('robokassa_payment_is_valid_callback_signature');
+        return [
+            'free_bootstrap'=>$freeReady,
+            'free_daily_actions'=>$freeActions,
+            'commercial_client_entitlements'=>$paidReady,
+            'license_activation'=>$configured&&$licenseEngine,
+            'billing'=>$billingReady,
+        ];
+    }
+    public static function health(): \WP_REST_Response {
+        $configured=self::configured();
+        $capabilities=self::healthCapabilities($configured);
+        return self::response([
+            'service'=>'wp-ai-cloud',
+            'version'=>WPAI_CLOUD_VERSION,
+            'configured'=>$configured,
+            'mode'=>'approved_beta',
+            'public_mcp_url'=>Settings::endpoint(),
+            'public_sse_url'=>Settings::sseEndpoint(),
+            'oauth_implementation'=>'beta_pkce_s256',
+            'providers'=>['chatgpt'=>'beta','qwen'=>'beta_sse_and_http','claude'=>'planned','deepseek'=>'planned'],
+            'schema'=>'gateway_v1_separate_from_core_v1',
+            'oauth'=>$configured,
+            'batch_accounting'=>$configured&&self::core()->batchAvailable(),
+            'billing'=>$capabilities['billing'],
+            'commercial_client_entitlements'=>$capabilities['commercial_client_entitlements'],
+            'license_activation'=>$capabilities['license_activation'],
+            'free_bootstrap'=>$capabilities['free_bootstrap'],
+            'default_plan'=>'free',
+            'default_daily_actions'=>$capabilities['free_daily_actions'],
+            'beta_allowlist_required'=>false,
+            'quota_authority'=>'cloud_core',
+            'license_authority'=>'cloud_core',
+        ]);
+    }
     public static function secureRestHeaders($result,$server,$request) {
         $route=is_object($request)&&method_exists($request,'get_route')?(string)$request->get_route():'';
         if(str_starts_with($route,'/wpai-cloud/v1/') && is_object($result) && method_exists($result,'header')){
@@ -453,7 +507,7 @@ final class WordPress {
         });
         register_rest_route('wpai-cloud/v1','/pairing/request',['methods'=>'GET','permission_callback'=>'__return_true','callback'=>fn($r)=>self::safe(fn()=>self::response(self::pairing()->descriptor(is_string($r['state'])?$r['state']:'',time())))]);
         $route('/sites/(?P<id>reg_[a-f0-9]{32})/foundation','GET',fn($r)=>self::core()->foundation(self::owner(),$r['id'],time()));
-        register_rest_route('wpai-cloud/v1','/health',['methods'=>'GET','permission_callback'=>'__return_true','callback'=>fn()=>self::response(['service'=>'wp-ai-cloud','version'=>WPAI_CLOUD_VERSION,'configured'=>self::configured(),'mode'=>'approved_beta','public_mcp_url'=>Settings::endpoint(),'public_sse_url'=>Settings::sseEndpoint(),'oauth_implementation'=>'beta_pkce_s256','providers'=>['chatgpt'=>'beta','qwen'=>'beta_sse_and_http','claude'=>'planned','deepseek'=>'planned'],'schema'=>'gateway_v1_separate_from_core_v1','oauth'=>self::configured(),'batch_accounting'=>self::configured()&&self::core()->batchAvailable(),'billing'=>false,'commercial_client_entitlements'=>false])]);
+        register_rest_route('wpai-cloud/v1','/health',['methods'=>'GET','permission_callback'=>'__return_true','callback'=>[self::class,'health']]);
         self::oauthRoutes();
         register_rest_route('wpai-cloud/v1','/mcp',['methods'=>'POST,GET,DELETE','permission_callback'=>'__return_true','callback'=>[self::class,'mcp']]);
         $admin=function(string $path,callable $fn) {

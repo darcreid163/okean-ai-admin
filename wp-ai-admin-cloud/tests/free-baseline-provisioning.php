@@ -59,5 +59,9 @@ namespace {
     $check(strpos($wordpress,"add_action('user_register',[self::class,'provisionRegisteredUser']")!==false,'New WordPress registrations must provision FREE server-side');
     $check(strpos($wordpress,'public static function serverAccountEligible(string $owner): bool')!==false,'All server authorization surfaces must share the same Core eligibility check');
     $check(strpos($wordpress,'public static function siteActivateLicense')!==false||strpos($wordpress,'siteActivateLicense(')!==false,'Paid activation must remain a Cloud Core operation');
+    $check(strpos($wordpress,'private static function healthCapabilities(bool $configured): array')!==false,'Health diagnostics must derive billing and entitlement readiness from runtime capabilities');
+    $check(strpos($wordpress,"'beta_allowlist_required'=>false")!==false,'Health diagnostics must confirm FREE no longer requires beta allowlisting');
+    $check(strpos($wordpress,"'default_plan'=>'free'")!==false&&strpos($wordpress,"'default_daily_actions'=>$capabilities['free_daily_actions']")!==false,'Health diagnostics must expose the server-owned FREE baseline');
+    $check(strpos($wordpress,"'billing'=>$capabilities['billing']")!==false&&strpos($wordpress,"'commercial_client_entitlements'=>$capabilities['commercial_client_entitlements']")!==false,'Health diagnostics must not hardcode billing or commercial entitlements as disabled');
     echo 'PASS '.$checks.' Cloud Core entitlement and FREE provisioning assertions'.PHP_EOL;
 }
