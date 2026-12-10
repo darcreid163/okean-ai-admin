@@ -25,7 +25,7 @@ $siteAuthClaims=json_decode((string)$siteAuthPayload,true);
 check(is_array($siteAuthClaims)&&$siteAuthClaims['owner']==='1'&&$siteAuthClaims['site_id']==='reg_'.str_repeat('a',32)&&$siteAuthClaims['scope']==='mcp:read','Signed Native delegation claims lost owner/site/scope binding');
 check(($siteAuthClaims['expires_at']??0)-($siteAuthClaims['issued_at']??0)===60,'Signed Native delegation is not limited to 60 seconds');
 check(($siteAuthClaims['request_hash']??'')===hash('sha256',Security::canonical($siteAuthRequest)),'Signed Native delegation is not bound to the exact RPC body');
-check(($siteAuthClaims['key_id']??'')===$siteAuthSigner->keyId()&&is_string($siteAuthSignature)&&sodium_crypto_sign_verify_detached($siteAuthSignature,"OAI-SITE-AUTH-V1\\n".$siteAuthParts[0],sodium_crypto_sign_publickey_from_secretkey($siteAuthSecret)),'Native delegation signature/key ID verification failed');
+check(($siteAuthClaims['key_id']??'')===$siteAuthSigner->keyId()&&is_string($siteAuthSignature)&&sodium_crypto_sign_verify_detached($siteAuthSignature,"OAI-SITE-AUTH-V1\n".$siteAuthParts[0],sodium_crypto_sign_publickey_from_secretkey($siteAuthSecret)),'Native delegation signature/key ID verification failed');
 $pairProof=$siteAuthSigner->siteAuthorization('1','https://site-a.example.com',null,'mcp:read',$siteAuthRequest,$now,'pairing_proof');
 $pairProofParts=explode('.',substr($pairProof,strlen('wpai_site_')),2);
 $pairProofPayload=base64_decode(strtr($pairProofParts[0],'-_','+/').str_repeat('=',(4-strlen($pairProofParts[0])%4)%4),true);
