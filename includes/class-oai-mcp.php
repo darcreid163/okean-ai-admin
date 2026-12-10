@@ -16,7 +16,7 @@ class OAI_MCP {
    ? 'sandbox; administrator-enabled AI Lifecycle Control permits this authenticated administrator to approve/apply; operation ownership, snapshot, expiry, conflict and verification guards remain enforced'
    : 'sandbox + human wp-admin approval; an administrator may enable AI Lifecycle Control for their own authenticated MCP identity';
   $quota=class_exists('OAI_Quota')?OAI_Quota::status():array();
-  return array('name'=>'WP AI Admin MCP','version'=>OAI_VERSION,'protocol'=>'MCP Streamable HTTP / JSON-RPC 2.0','enabled'=>(bool)get_option('oai_mcp_enabled',false),'license'=>OAI_License::user_status(),'plan'=>array('slug'=>(string)($quota['plan']??'unknown'),'name'=>(string)($quota['label']??'Тариф не подтверждён'),'source'=>(string)($quota['source']??'cloud'),'state'=>(string)($quota['state']??'unknown')),'quota'=>$quota,'auth'=>'Cloud Core paired-site credential only','write_model'=>$write_model,'ai_lifecycle'=>$lifecycle);
+  return array('name'=>'WP AI Admin MCP','version'=>OAI_VERSION,'protocol'=>'MCP Streamable HTTP / JSON-RPC 2.0','enabled'=>(class_exists('OAI_Gateway_Pairing')&&OAI_Gateway_Pairing::is_connected()),'license'=>OAI_License::user_status(),'plan'=>array('slug'=>(string)($quota['plan']??'unknown'),'name'=>(string)($quota['label']??'Тариф не подтверждён'),'source'=>(string)($quota['source']??'cloud'),'state'=>(string)($quota['state']??'unknown')),'quota'=>$quota,'auth'=>'Cloud Core paired-site credential only','write_model'=>$write_model,'ai_lifecycle'=>$lifecycle);
  }
  private static function lifecycle_capability($principal_id=null){
   $status=class_exists('OAI_AI_Lifecycle_Control')?OAI_AI_Lifecycle_Control::status():array('active'=>false,'owner_user_id'=>0);
@@ -61,7 +61,6 @@ class OAI_MCP {
   return new WP_Error('oai_human_approval_required','Human wp-admin '.$action.' is required. Enable AI Lifecycle Control for this authenticated administrator to authorize AI lifecycle actions.',array('status'=>403,'ai_lifecycle_enabled'=>false,'human_approval_required'=>true));
  }
  private static function auth($requestBody=''){
-  if(!get_option('oai_mcp_enabled',false))return new WP_Error('oai_mcp_disabled','MCP is disabled for this site',array('status'=>403));
   $auth='';
   if(isset($_SERVER['HTTP_AUTHORIZATION']))$auth=trim((string)wp_unslash($_SERVER['HTTP_AUTHORIZATION']));
   if(!$auth&&isset($_SERVER['REDIRECT_HTTP_AUTHORIZATION']))$auth=trim((string)wp_unslash($_SERVER['REDIRECT_HTTP_AUTHORIZATION']));
