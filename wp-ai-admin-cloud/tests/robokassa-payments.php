@@ -279,7 +279,7 @@ function runRobokassaPaymentsTests(\WPAICloudGateway\Store $store,\WPAICloudGate
     robokassaPaymentCheck($racePaymentBefore['status']==='settled' && $raceDeliveryBefore['email_status']==='sent' && $raceDeliveryBefore['email_ciphertext']==='','deferred refund must leave completed email delivery consistent until retry');
     $raceRefund=\WPAICloudGateway\WooCommercePayments::refund($store,$policy,$mailRaceOrder,$raceRequestId,1499.0,true);
     $raceDeliveryAfter=$store->row('SELECT email_status,email_ciphertext FROM '.$store->table('license_deliveries').' WHERE order_id=?',[(string)$mailRaceOrder->get_id()]);
-    robokassaPaymentCheck($raceRefund['entitlement_revoked']===true && $raceDeliveryAfter['email_status']==='revoked' && $raceDeliveryAfter['email_ciphertext']==='','retry must revoke the entitlement and keep delivery secrets erased');
+    robokassaPaymentCheck($raceRefund['entitlement_revoked']===false && $raceRefund['license_revoked']===true && $raceRefund['outcome']==='pending_license_revoked' && $raceDeliveryAfter['email_status']==='revoked' && $raceDeliveryAfter['email_ciphertext']==='','retry must revoke the unused key, not the existing account entitlement, and erase delivery secrets');
 
     // The twelfth attempt is terminal for automatic delivery; no thirteenth
     // attempt may consume the retained encrypted copy.
