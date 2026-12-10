@@ -281,7 +281,7 @@ class OAI_Gateway_Pairing {
   return true;
  }
  public static function cleanup($key){
-  if(!is_string($key)||!preg_match('/^(?:oai_pair_code_|oai_pair_exchange_)[a-f0-9]{64}$/D',$key))return;
+  if(!is_string($key)||!preg_match('/^(?:oai_pair_code_|oai_pair_exchange_|oai_pair_browser_state_)[a-f0-9]{64}$/D',$key))return;
   $r=get_option($key,null);if(!is_array($r))return;
   if(($r['expires']??0)<=time())delete_option($key);
  }
@@ -307,7 +307,9 @@ class OAI_Gateway_Pairing {
   if(!self::cloud_initiated_browser_request()){wp_die('Запустите подключение кнопкой в кабинете WP AI Admin.','',array('response'=>403));return;}
   if(!is_user_logged_in()||!current_user_can('manage_options')){wp_die('Сначала войдите в WordPress как администратор сайта, затем повторите подключение из кабинета WP AI Admin.','',array('response'=>403));return;}
   $r=self::request($state,time());if(is_wp_error($r)){wp_die(esc_html($r->get_error_message()),'',array('response'=>400));return;}
-  $code=self::issue_code($r,time());if(is_wp_error($code)){wp_die(esc_html($code->get_error_message()),'',array('response'=>400));return;}
+  $claimKey='oai_pair_browser_state_'.hash('sha256',$state);if(!add_option($claimKey,array('expires'=>(int)$r['expires']),'',false)){wp_die('Ссылка подключения уже использована. Начните подключение заново в кабинете.','',array('response'=>409));return;}
+  $code=self::issue_code($r,time());if(is_wp_error($code)){delete_option($claimKey);wp_die(esc_html($code->get_error_message()),'',array('response'=>400));return;}
+  wp_schedule_single_event((int)$r['expires'],'oai_gateway_pair_cleanup',array($claimKey));
   nocache_headers();header('Referrer-Policy: no-referrer');header('X-Content-Type-Options: nosniff');
   $url=add_query_arg(array('state'=>$state,'code'=>$code),self::CALLBACK);
   header('Location: '.$url,true,303);exit;
