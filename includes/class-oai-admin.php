@@ -383,17 +383,6 @@ class OAI_Admin {
   </section>
 
   <section class="oai-card oai-section">
-   <div class="oai-section-head"><h2>Подключение MCP</h2><span class="oai-badge <?php echo $mcp_enabled?'':'oai-warn';?>"><?php echo $mcp_enabled?'Включено':'Выключено';?></span></div>
-   <p>Этот переключатель разрешает или останавливает доступ ИИ к этому сайту. Подключите сайт автоматически в кабинете WP AI Admin, затем разрешите доступ к нужным сайтам при авторизации.</p>
-   <p><strong>Единый адрес для ChatGPT:</strong> <code>https://wpaiadmin.ru/mcp</code></p>
-   <p>Один аккаунт и один серверный тариф могут использоваться для нескольких сайтов. Авторизация выполняется только через Cloud Core.</p>
-   <p><a class="button button-primary" href="<?php echo esc_url(OAI_Gateway_Pairing::portal_url());?>">Подключить сайт</a></p>
-   <p class="oai-kpi-note">Подключение, лицензия, тариф и квота управляются централизованно в Cloud Core. Идентификатор сайта и защищённые данные подключения сохраняются при обновлении.</p>
-   <?php if(parse_url((string)get_option('siteurl',''),PHP_URL_SCHEME)!=='https'||parse_url((string)get_option('home',''),PHP_URL_SCHEME)!=='https'):?><p class="oai-warn">Для удалённого подключения укажите HTTPS в обоих адресах WordPress. <a href="<?php echo esc_url(admin_url('options-general.php'));?>">Открыть общие настройки</a></p><?php endif;?>
-   <p class="oai-kpi-note">Этот сайт является защищённым исполнителем операций Cloud Core. Для подключения используйте только центральный кабинет WP AI Admin.</p>
-  </section>
-
-  <section class="oai-card oai-section">
    <div class="oai-section-head"><h2>Выборочное чтение больших данных</h2><span class="oai-badge">Включено</span></div>
    <p>Режим включён по умолчанию и не требует настройки. Он помогает ИИ читать большие файлы, страницы и структуру Elementor/HTML частями — обзор, диапазоны строк, краткий вид, — не загружая объект целиком. Это снижает нагрузку на сайт и риск таймаутов.</p>
    <p class="oai-kpi-note">Режим работает только на чтение и не разрешает запись. Отключение доступно только на уровне кода константой <code>OAI_DISABLE_CONTENT_NAVIGATION</code> и предназначено для экстренной диагностики.</p>
