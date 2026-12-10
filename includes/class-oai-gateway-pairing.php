@@ -38,7 +38,8 @@ class OAI_Gateway_Pairing {
   * credentials also covers pairings created before the flag option existed.
   */
  public static function is_connected(){
-  if(get_option(self::ACTIVE_CREDENTIAL_OPTION,null)==='revoked')return self::$connected=false;
+  $active=get_option(self::ACTIVE_CREDENTIAL_OPTION,null);
+  if($active==='revoked'||($active!==null&&$active!==''&&(!is_string($active)||!preg_match('/^[a-f0-9]{64}$/D',$active))))return self::$connected=false;
   if(self::$connected!==null)return self::$connected;
   if(get_option(self::CONNECTED_OPTION,false)){
    if(self::has_credentials())return self::$connected=true;
@@ -193,6 +194,7 @@ class OAI_Gateway_Pairing {
    if(is_array($r)&&($r['site_url']??'')===self::site_url()&&self::valid_public_key($r['signing_public_key']??null))return array($hash,$r);
    return array(null,null);
   }
+  if($hash!==null&&$hash!=='')return array(null,null);
   global $wpdb;
   if(!is_object($wpdb)||!isset($wpdb->options)||!method_exists($wpdb,'get_col'))return array(null,null);
   $like=$wpdb->esc_like(self::CREDENTIAL_PREFIX).'%';
