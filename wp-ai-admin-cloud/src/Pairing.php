@@ -2,7 +2,7 @@
 declare(strict_types=1);
 namespace WPAICloudGateway;
 
-/** Browser consent uses a one-use code; credentials travel only over the pinned back channel. */
+/** Cloud-initiated browser proof uses a one-use code; Native requires a live WP admin session and the trusted Cloud referrer. */
 final class Pairing {
     public const CALLBACK='https://wpaiadmin.ru/wpai-cloud/pair/callback';
     public function __construct(private readonly Core $core,private readonly Vault $vault,private readonly PairingTransport $transport) {}
