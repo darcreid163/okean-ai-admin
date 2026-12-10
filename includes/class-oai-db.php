@@ -149,18 +149,12 @@ class OAI_DB {
   $wpdb->query("DELETE FROM $table WHERE state IN ('succeeded','failed') AND created_at < UTC_TIMESTAMP() - INTERVAL 90 DAY");
  }
  public static function migrate_token(){
-  $plain_value=get_option('oai_bearer_token','');$plain=is_string($plain_value)?$plain_value:'';
-  if($plain===''){$legacy_value=get_option('oai_api_token','');$plain=is_string($legacy_value)?$legacy_value:'';}
-  $stored=get_option('oai_bearer_token_hash','');$stored_valid=is_string($stored)&&(bool)preg_match('/^[a-f0-9]{64}$/D',$stored);
-  if($plain!==''){
-   if($stored_valid){delete_option('oai_bearer_token');delete_option('oai_api_token');return true;}
-   $candidate=hash('sha256',$plain);update_option('oai_bearer_token_hash',$candidate,false);
-   $persisted=get_option('oai_bearer_token_hash','');
-   if(!is_string($persisted)||!hash_equals($candidate,$persisted))return false;
-   delete_option('oai_bearer_token');delete_option('oai_api_token');return true;
-  }
-  return $stored_valid;
+  // Retire the former site-local REST bearer identity. It is not a Cloud
+  // pairing credential and must never be accepted as an authorization source.
+  foreach(array('oai_bearer_token_hash','oai_bearer_token','oai_api_token','oai_bearer_user_id') as $option)delete_option($option);
+  return true;
  }
+
  private static $media_creation=null;
  /** Atomic first-writer claim admission for new WordPress artifacts.
   * WordPress add_option() can report success for duplicate-key no-op updates

@@ -119,7 +119,7 @@ add_action('rest_api_init', array('OAI_MCP','register_routes'), 20);
 // Browser pairing below is retained solely as proof-of-site-ownership.
 OAI_Gateway_Pairing::boot();
 add_action('admin_menu', array('OAI_Admin','menu'));
-add_action('admin_init', array('OAI_Admin','ensure_token'));
+add_action('admin_init', array('OAI_Admin','sync_build_state'));
 
 /** Initialize WordPress Filesystem for safe theme/file operations. */
 function oai_fs(){

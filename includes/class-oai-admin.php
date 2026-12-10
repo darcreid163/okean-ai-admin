@@ -6,7 +6,7 @@ if (!defined('ABSPATH')) exit;
 class OAI_Admin {
  const ACTION_TABLE_LIMIT=50;
  const OPERATIONS_PER_PAGE=25;
- public static function ensure_token(){
+ public static function sync_build_state(){
   $current_build=defined('OAI_BUILD_ID')?(string)OAI_BUILD_ID:'';
   $previous_build=(string)get_option('oai_runtime_build_id','');
   if($current_build!==''&&($previous_build===''||!hash_equals($previous_build,$current_build))){
@@ -14,23 +14,6 @@ class OAI_Admin {
    if(class_exists('OAI_Test_Automation')&&method_exists('OAI_Test_Automation','reset_for_build_change'))OAI_Test_Automation::reset_for_build_change();
    update_option('oai_runtime_build_id',$current_build,false);
    if(!defined('OAI_BUILD_CHANGED_THIS_REQUEST'))define('OAI_BUILD_CHANGED_THIS_REQUEST',true);
-  }
-  $migration_ok=OAI_DB::migrate_token();
-  $legacy_plain=(string)get_option('oai_bearer_token','');$legacy_alias=(string)get_option('oai_api_token','');
-  if($migration_ok!==true&&($legacy_plain!==''||$legacy_alias!==''))return;
-  $bearer_hash=get_option('oai_bearer_token_hash','');
-  if(!is_string($bearer_hash)||!preg_match('/^[a-f0-9]{64}$/D',$bearer_hash)){
-   $new_token=wp_generate_password(48,false,false);$new_hash=hash('sha256',$new_token);
-   update_option('oai_bearer_token_hash',$new_hash,false);
-   $persisted=get_option('oai_bearer_token_hash','');
-   if(!is_string($persisted)||!hash_equals($new_hash,$persisted))return;
-  }
-  if(!get_option('oai_bearer_user_id',0)){
-   // The bearer token is a read-only API identity, not a local licence owner.
-   // Bind it to the currently authenticated administrator during wp-admin
-   // initialization; never derive identity or entitlement from oai_license.
-   $uid=(is_user_logged_in()&&current_user_can('manage_options'))?absint(get_current_user_id()):0;
-   if($uid && user_can($uid,'manage_options')) update_option('oai_bearer_user_id',$uid,false);
   }
  }
  public static function dashboard_url(){return admin_url('admin.php?page=okean-ai-admin');}

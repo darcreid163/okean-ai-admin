@@ -13,7 +13,6 @@ class OAI_REST {
   return $response;
  }
  private static function is_list_array($a){ if(function_exists('array_is_list')) return array_is_list($a); $i=0; foreach($a as $k=>$v){if($k!==$i++) return false;} return true; }
- public static function token_hash(){ OAI_DB::migrate_token(); $hash=get_option('oai_bearer_token_hash',''); return is_string($hash)&&preg_match('/^[a-f0-9]{64}$/D',$hash)?$hash:''; }
  private static function authorization_header($req){
   $auth=(string)$req->get_header('authorization');
   if(!$auth) $auth=(string)$req->get_header('x-authorization');
@@ -21,55 +20,27 @@ class OAI_REST {
   if(!$auth && isset($_SERVER['HTTP_AUTHORIZATION'])) $auth=(string)wp_unslash($_SERVER['HTTP_AUTHORIZATION']);
   return trim($auth);
  }
- private static function external_read_only($req){
-  $method=strtoupper((string)$req->get_method());
-  return in_array($method,array('GET','HEAD'),true);
- }
- public static function application_password_user($req){
-  if(!self::external_read_only($req))return new WP_Error('oai_cloud_gateway_required','External AI write requests must use the centrally metered WP AI Admin Cloud Gateway',array('status'=>409));
-  if(!function_exists('wp_authenticate_application_password')) return new WP_Error('oai_app_password_unavailable','WordPress Application Passwords are unavailable',array('status'=>501));
-  $auth=self::authorization_header($req);
-  if($auth==='' || stripos($auth,'basic ')!==0) return new WP_Error('oai_app_password_required','Basic Application Password authorization required',array('status'=>401));
-  $raw=base64_decode(trim(substr($auth,6)),true);
-  if($raw===false || strpos($raw,':')===false) return new WP_Error('oai_app_password_invalid','Invalid Basic authorization header',array('status'=>401));
-  list($username,$password)=explode(':',$raw,2);
-  $user=wp_authenticate_application_password(null,$username,$password);
-  if(is_wp_error($user)) return new WP_Error('oai_app_password_invalid','Invalid WordPress Application Password',array('status'=>401));
-  if(!$user || !($user instanceof WP_User) || !user_can($user,'manage_options')) return new WP_Error('oai_app_password_forbidden','Application Password belongs to a user without administrator capability',array('status'=>403));
-  wp_set_current_user($user->ID);
-  return $user;
- }
  public static function perm($req){
-  // External credentials must be classified before WordPress can make their
-  // authenticated administrator the current user. Only cookie-authenticated
-  // wp-admin sessions retain the human UI write path.
-  $auth=self::authorization_header($req);
-  if($auth!==''){
-   if(!self::external_read_only($req))return false;
-   if(stripos($auth,'basic ')===0){$user=self::application_password_user($req);return !is_wp_error($user);}
-   $p=preg_split('/\\s+/',trim($auth));
-   if(count($p)!==2||strtolower($p[0])!=='bearer'||self::token_hash()===''||!hash_equals(self::token_hash(),hash('sha256',$p[1])))return false;
-   $uid=absint(get_option('oai_bearer_user_id',0));
-   if(!$uid){$legacy_license=get_option('oai_license',array());$uid=is_array($legacy_license)?absint($legacy_license['owner_user_id']??0):0;}
-   if($uid&&user_can($uid,'manage_options'))wp_set_current_user($uid);
-   return (bool)$uid&&user_can($uid,'manage_options');
-  }
+  // Only the Cloud Core paired Gateway or a human wp-admin cookie may enter
+  // plugin REST handlers. Local bearer and Application Password credentials
+  // are intentionally retired; Cloud Gateway authorization is checked first.
+  if(class_exists('OAI_MCP')&&OAI_MCP::central_gateway_dispatch_authorized())return current_user_can('manage_options');
+  if(self::authorization_header($req)!=='')return false;
   return current_user_can('manage_options');
  }
  public static function auth_status_info($req){
   $user=wp_get_current_user();
-  return array('ok'=>true,'application_passwords_supported'=>function_exists('wp_authenticate_application_password'),'authenticated_user'=>($user&&$user->exists())?array('id'=>(int)$user->ID,'login'=>$user->user_login,'display_name'=>$user->display_name,'administrator'=>user_can($user,'manage_options')):null,'authorization_modes'=>array('wordpress_admin_cookie','application_password_basic','ai_admin_bearer'));
+  return array(
+   'ok'=>true,
+   'authenticated_user'=>($user&&$user->exists())?array('id'=>(int)$user->ID,'login'=>$user->user_login,'display_name'=>$user->display_name,'administrator'=>user_can($user,'manage_options')):null,
+   'authorization_modes'=>array('wordpress_admin_cookie','cloud_gateway_paired_site'),
+   'local_bearer_auth'=>false,
+   'application_password_auth'=>false
+  );
  }
  public static function preview_token($id,$expires){ return hash_hmac('sha256',(string)(int)$id.'|'.(string)(int)$expires,wp_salt('auth')); }
  public static function preview_perm($req){
-  /*
-   * Preview supports both authentication modes used by the API:
-   * 1) Bearer token / WP admin, like the other Okean AI endpoints.
-   * 2) A short-lived signed preview_token used by the WP admin UI links.
-   *
-   * 0.5.0 accidentally exposed only mode #2 here, so direct API calls
-   * to /preview/{id} with the valid Bearer token returned 401.
-   */
+  /* wp-admin cookie or a short-lived signed preview token for human UI links. */
   if(self::perm($req)) return true;
   $id=absint($req->get_param('id')); $token=(string)$req->get_param('preview_token'); $expires=absint($req->get_param('expires'));
   if(!$id || !$token || !$expires || $expires < time()) return false;
