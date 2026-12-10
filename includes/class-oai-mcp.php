@@ -65,11 +65,11 @@ class OAI_MCP {
   $auth='';
   if(isset($_SERVER['HTTP_AUTHORIZATION']))$auth=trim((string)wp_unslash($_SERVER['HTTP_AUTHORIZATION']));
   if(!$auth&&isset($_SERVER['REDIRECT_HTTP_AUTHORIZATION']))$auth=trim((string)wp_unslash($_SERVER['REDIRECT_HTTP_AUTHORIZATION']));
-  if($auth===''||stripos($auth,'bearer ')!==0)return new WP_Error('oai_mcp_auth_required','A Cloud Gateway paired-site credential is required',array('status'=>401));
+  if($auth===''||stripos($auth,'bearer ')!==0)return new WP_Error('oai_mcp_auth_required','A short-lived Cloud Core signed site assertion is required',array('status'=>401));
   $parts=preg_split('/\\s+/',trim($auth));
   if(count($parts)!==2||strtolower($parts[0])!=='bearer')return new WP_Error('oai_mcp_auth','Invalid Cloud Gateway authorization',array('status'=>401));
   $paired=class_exists('OAI_Gateway_Pairing')?OAI_Gateway_Pairing::authenticate($parts[1],$requestBody):false;
-  if(!$paired)return new WP_Error('oai_mcp_auth','Only the Cloud Core paired-site credential is accepted',array('status'=>401));
+  if(!$paired)return new WP_Error('oai_mcp_auth','Only a valid Cloud Core signed site assertion is accepted',array('status'=>401));
   self::$auth_context=array('user_id'=>(int)$paired['user']->ID,'client_id'=>$paired['client_id'],'scope'=>$paired['scope'],'quota_authority'=>'central_gateway','site_id'=>(string)($paired['site_id']??''),'assertion_purpose'=>(string)($paired['purpose']??''));
   wp_set_current_user((int)$paired['user']->ID);
   return OAI_Rate_Limit::check('mcp',120,60);

@@ -257,7 +257,7 @@ class OAI_Gateway_Pairing {
   $key=self::CREDENTIAL_PREFIX.$hash;$r=get_option($key,null);
   if(!is_array($r)||(int)$r['user_id']!==get_current_user_id())return self::fail('oai_pair_revoke_denied',403);
   $activeHash=get_option(self::ACTIVE_CREDENTIAL_OPTION,null);
-  $isActive=$activeHash===$hash;
+  $isActive=$activeHash===null||$activeHash===$hash;
   // Fence the active key before deleting any retry material. If cleanup fails,
   // the site stays disconnected rather than retaining a usable signer.
   if($isActive)update_option(self::ACTIVE_CREDENTIAL_OPTION,'revoked',false);
