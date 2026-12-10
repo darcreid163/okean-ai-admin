@@ -23,16 +23,16 @@ function ciMcpCreate($unused,$title,array $data,$requestId=null){
  $body=array('jsonrpc'=>'2.0','id'=>$requestId,'method'=>'tools/call','params'=>array(
   'name'=>'elementor.create_draft','arguments'=>array('title'=>$title,'data'=>$data)
  ));
- $raw=\\WPAICloudGateway\\Security::canonical($body);
+ $raw=\WPAICloudGateway\Security::canonical($body);
  $signer=$GLOBALS['ci_signer']??null;
- if(!$signer instanceof \\WPAICloudGateway\\Signer)throw new RuntimeException('Cloud assertion signer fixture missing');
+ if(!$signer instanceof \WPAICloudGateway\Signer)throw new RuntimeException('Cloud assertion signer fixture missing');
  $assertion=$signer->siteAuthorization('1',(string)$GLOBALS['ci_site_url'],(string)$GLOBALS['ci_site_id'],'mcp:write',$body,time(),'dispatch');
  $_SERVER['HTTP_AUTHORIZATION']='Bearer '.$assertion;
  return OAI_MCP::handle(new CreationIntentMcpRequest($body,$raw));
 }
 function ciPairToken($userId){
  $keys=sodium_crypto_sign_keypair();
- $GLOBALS['ci_signer']=new \\WPAICloudGateway\\Signer(sodium_crypto_sign_secretkey($keys));
+ $GLOBALS['ci_signer']=new \WPAICloudGateway\Signer(sodium_crypto_sign_secretkey($keys));
  $GLOBALS['ci_site_url']=untrailingslashit(home_url('/'));
  $GLOBALS['ci_site_id']='reg_'.bin2hex(random_bytes(16));
  $token='creation-intent-cloud-fixture-'.bin2hex(random_bytes(16));
