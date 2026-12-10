@@ -1,7 +1,7 @@
 <?php
 // Run only on disposable WordPress CI via wp-cli eval-file.
-if (!defined('WP_CLI') || !WP_CLI || !defined('OAI_DB_VERSION') || OAI_DB_VERSION!==25) {
-    throw new RuntimeException('Disposable WP-CLI and Native DB schema 25 required');
+if (!defined('WP_CLI') || !WP_CLI || !defined('OAI_DB_VERSION') || OAI_DB_VERSION!==26) {
+    throw new RuntimeException('Disposable WP-CLI and Native DB schema 26 required');
 }
 global $wpdb;
 function rateLimitAssert(bool $ok,string $message): void { if(!$ok) throw new RuntimeException($message); }
@@ -27,13 +27,13 @@ $wpdb->query('DROP TABLE IF EXISTS `'.$table.'`');
 rateLimitAssert($wpdb->last_error==='','Cannot reset disposable rate counter table');
 update_option('oai_db_version',24,false);
 OAI_DB::maybe_upgrade();
-rateLimitAssert((int)get_option('oai_db_version')===25,'Schema did not upgrade from v24 to v25');
+rateLimitAssert((int)get_option('oai_db_version')===26,'Schema did not upgrade from v24 to current v26');
 $found=$wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s',$wpdb->esc_like($table)));
 rateLimitAssert($found===$table,'Rate counter table missing after v24 -> v25 upgrade');
 rateLimitAssert((int)$wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM '.OAI_DB::table().' WHERE operation_id=%s',$operationId))===1,'Existing operation was lost during rate counter migration');
 rateLimitAssert((int)$wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM '.$oauthTable.' WHERE client_id=%s',$oauthClient))===1,'Existing OAuth client was lost during rate counter migration');
 OAI_DB::maybe_upgrade();
-rateLimitAssert((int)get_option('oai_db_version')===25,'Repeated v25 migration changed schema version');
+rateLimitAssert((int)get_option('oai_db_version')===25,'Repeated v26 migration changed schema version');
 rateLimitAssert((int)$wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM '.$oauthTable.' WHERE client_id=%s',$oauthClient))===1,'Repeated migration changed OAuth client');
 
 // Run many independent PHP/WordPress processes against the same key/window.
@@ -88,4 +88,4 @@ OAI_DB::prune_rate_limits();
 $stale=$wpdb->get_var($wpdb->prepare("SELECT hits FROM $table WHERE bucket_hash=%s AND client_hash=%s AND window_start=%d AND window_seconds=%d",$staleBucket,$client,$window-172800,3600));
 rateLimitAssert($stale===null,'Expired rate counter was not pruned');
 
-echo "PASS: v24->v25 migration is additive and idempotent; 24 concurrent workers admitted exactly 10 and rejected 14; bucket/client/window isolation and cleanup verified\n";
+echo "PASS: v24->v26 migration is additive and idempotent; 24 concurrent workers admitted exactly 10 and rejected 14; bucket/client/window isolation and cleanup verified\n";
