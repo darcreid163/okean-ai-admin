@@ -162,6 +162,7 @@ class OAI_Platform {
    &&strpos($ta_source,"'action_count'=>0")!==false
   );
   $admin_source=(string)@file_get_contents(OAI_DIR.'includes/class-oai-admin.php');
+  $pairing_source=(string)@file_get_contents(OAI_DIR.'includes/class-oai-gateway-pairing.php');
   $add('commercial.cloud_core_auth_only',strpos($main_auth_source,'OAI_MCP_OAuth')===false&&strpos($admin_source,'OAI_MCP_OAuth')===false&&strpos($mcp_auth_source,'OAI_License::can')===false,array('native_oauth_disabled'=>true,'local_entitlement_checks_disabled'=>strpos($mcp_auth_source,'OAI_License::can')===false));
   $admin_source=(string)@file_get_contents(OAI_DIR.'includes/class-oai-admin.php');
   $generic_test_defaults=class_exists('OAI_Test_Automation')
@@ -175,19 +176,30 @@ class OAI_Platform {
    &&OAI_Admin::OPERATIONS_PER_PAGE===25
    &&OAI_Admin::ACTION_TABLE_LIMIT===50
    &&method_exists('OAI_Admin','page')
-   &&strpos($admin_source,'OAI_Gateway_Pairing::connections_url()')!==false
+   &&strpos($admin_source,'OAI_Gateway_Pairing::connections_url()')===false
+   &&strpos($admin_source,'OAI_Gateway_Pairing::portal_url()')===false
+   &&strpos($admin_source,'OAI_Gateway_Pairing::menu()')===false
+   &&strpos($pairing_source,"'oai-gateway-connections'")===false
+   &&strpos($pairing_source,'public static function connections_url()')===false
+   &&strpos($pairing_source,'public static function portal_url()')===false
+   &&strpos($pairing_source,'public static function menu()')===false
    &&strpos($admin_source,'OAI_MCP_OAuth')===false
    &&strpos($admin_source,'/wp-json/okean-ai/mcp')===false
    &&strpos($admin_source,'Локальный MCP')===false
    &&strpos($admin_source,'Локальный ресурс OAuth')===false
    &&strpos($admin_source,'Локальная авторизация OAuth')===false
    &&strpos($admin_source,'Прямое подключение и диагностика этого сайта')===false
-   &&strpos($admin_source,'Подключение MCP</h2>')===false;
+   &&strpos($admin_source,'Подключение MCP</h2>')===false
+   &&strpos($admin_source,'Подключите сайт к WP AI Admin')===false
+   &&strpos($admin_source,'Управление подключениями')===false
+   &&strpos($pairing_source,"'/pairing/exchange'")!==false
+   &&strpos($pairing_source,"'admin_post_oai_gateway_pair'")!==false;
   $add('commercial.admin_ui_contract',$admin_ui_ok,array(
    'operations_per_page'=>class_exists('OAI_Admin')?OAI_Admin::OPERATIONS_PER_PAGE:null,
    'action_table_limit'=>class_exists('OAI_Admin')?OAI_Admin::ACTION_TABLE_LIMIT:null,
    'page_handler'=>class_exists('OAI_Admin')&&method_exists('OAI_Admin','page'),
-   'server_managed_connections'=>strpos($admin_source,'OAI_Gateway_Pairing::connections_url()')!==false
+   'native_connection_ui_removed'=>strpos($pairing_source,'public static function menu()')===false,
+   'cloud_pairing_transport_preserved'=>strpos($pairing_source,"'/pairing/exchange'")!==false&&strpos($pairing_source,"'admin_post_oai_gateway_pair'")!==false
   ));
   $add('control_plane.entitlement_verifier',class_exists('OAI_Control_Plane')&&OAI_Control_Plane::CONTRACT_VERSION===1&&method_exists('OAI_Control_Plane','verify'),array('sodium_available'=>function_exists('sodium_crypto_sign_verify_detached'),'remote_enforcement'=>false));
   $caps=OAI_Capabilities::available();
