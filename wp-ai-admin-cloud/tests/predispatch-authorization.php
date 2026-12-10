@@ -4,7 +4,7 @@ namespace WPAICloudGateway { function time():int{return $GLOBALS['dispatch_clock
 namespace {
 $GLOBALS['dispatch_clock']=1000;
 require __DIR__.'/bootstrap.php';
-use WPAICloudGateway\{Core,Store,Vault,Transport};
+use WPAICloudGateway\{Core,Store,Vault,Transport,Signer,Security};
 $checks=0;
 function dispatchCheck(bool $ok,string $reason):void{++$GLOBALS['checks'];if(!$ok)throw new RuntimeException($reason);}
 $file=tempnam(sys_get_temp_dir(),'wpai-dispatch-');
@@ -28,7 +28,8 @@ $transport=new class implements Transport {
     }
 };
 $policy=json_decode(file_get_contents(dirname(__DIR__).'/config/plans.json'),true);
-$core=new Core($store,new Vault(str_repeat('k',32)),$transport,$policy,new \WPAICloudGateway\Signer(sodium_crypto_sign_secretkey(sodium_crypto_sign_keypair())));
+$signer=new Signer(sodium_crypto_sign_secretkey(sodium_crypto_sign_keypair()));
+$core=new Core($store,new Vault(str_repeat('k',32)),$transport,$policy,$signer);
 $now=strtotime('2026-10-22T12:00:00Z');
 $setup=static function(string $owner)use($core,$now):array{
     $core->ensureAccount($owner);
