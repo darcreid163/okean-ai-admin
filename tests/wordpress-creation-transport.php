@@ -49,8 +49,8 @@ $oldActive=get_option(OAI_Gateway_Pairing::ACTIVE_CREDENTIAL_OPTION,null);
 $pairOption=null;
 $pairToken='';
 $connectedPrior=get_option(OAI_Gateway_Pairing::CONNECTED_OPTION,null);
-$siteUrl=untrailingslashit(home_url('/'));
-// Keep the disposable localhost origin intact for the feature-only fixture.
+$siteUrl='https://transport.example.test';
+update_option('home',$siteUrl,false);update_option('siteurl',$siteUrl,false);
 $keys=sodium_crypto_sign_keypair();
 $GLOBALS['ctp_signer']=new \WPAICloudGateway\Signer(sodium_crypto_sign_secretkey($keys));
 $GLOBALS['ctp_site_url']=$siteUrl;
