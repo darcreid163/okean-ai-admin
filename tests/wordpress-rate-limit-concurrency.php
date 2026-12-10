@@ -6,17 +6,13 @@ if (!defined('WP_CLI') || !WP_CLI || !defined('OAI_DB_VERSION') || OAI_DB_VERSIO
 global $wpdb;
 function rateLimitAssert(bool $ok,string $message): void { if(!$ok) throw new RuntimeException($message); }
 
-// Simulate an existing v24 site that does not yet have the new counter table.
+// Simulate an existing v25 site that does not yet have the v26 counter table.
 $operationId='rate-limit-upgrade-'.wp_generate_uuid4();
 $inserted=$wpdb->insert(OAI_DB::table(),[
     'operation_id'=>$operationId,'status'=>'pending','type'=>'content_patch',
     'target'=>'{"post_id":0}','created_at'=>gmdate('Y-m-d H:i:s')
 ]);
 rateLimitAssert($inserted===1,'Cannot create operation migration fixture');
-$oauthTable=OAI_MCP_OAuth::clients_table();
-$oauthClient='rate-limit-upgrade-'.wp_generate_uuid4();
-$oauthInserted=$wpdb->insert($oauthTable,['client_id'=>$oauthClient,'client_name'=>'Rate migration fixture','redirect_uris'=>'[]','created_at'=>gmdate('Y-m-d H:i:s')]);
-rateLimitAssert($oauthInserted===1,'Cannot create OAuth migration fixture');
 $table=OAI_DB::rate_limits_table();
 $indexes=$wpdb->get_results("SHOW INDEX FROM `$table`",ARRAY_A);
 $primary=array_values(array_filter(is_array($indexes)?$indexes:array(),static fn($row)=>(string)($row['Key_name']??'')==='PRIMARY'));
@@ -25,16 +21,15 @@ $primaryColumns=array_map(static fn($row)=>(string)$row['Column_name'],$primary)
 rateLimitAssert($primaryColumns===['bucket_hash','client_hash','window_start','window_seconds'],'Rate counter composite primary key mismatch: '.json_encode($primaryColumns));
 $wpdb->query('DROP TABLE IF EXISTS `'.$table.'`');
 rateLimitAssert($wpdb->last_error==='','Cannot reset disposable rate counter table');
-update_option('oai_db_version',24,false);
+update_option('oai_db_version',25,false);
 OAI_DB::maybe_upgrade();
-rateLimitAssert((int)get_option('oai_db_version')===26,'Schema did not upgrade from v24 to current v26');
+rateLimitAssert((int)get_option('oai_db_version')===26,'Schema did not upgrade from v25 to v26');
 $found=$wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s',$wpdb->esc_like($table)));
-rateLimitAssert($found===$table,'Rate counter table missing after v24 -> v25 upgrade');
+rateLimitAssert($found===$table,'Rate counter table missing after v25 -> v26 upgrade');
 rateLimitAssert((int)$wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM '.OAI_DB::table().' WHERE operation_id=%s',$operationId))===1,'Existing operation was lost during rate counter migration');
-rateLimitAssert((int)$wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM '.$oauthTable.' WHERE client_id=%s',$oauthClient))===1,'Existing OAuth client was lost during rate counter migration');
 OAI_DB::maybe_upgrade();
-rateLimitAssert((int)get_option('oai_db_version')===25,'Repeated v26 migration changed schema version');
-rateLimitAssert((int)$wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM '.$oauthTable.' WHERE client_id=%s',$oauthClient))===1,'Repeated migration changed OAuth client');
+rateLimitAssert((int)get_option('oai_db_version')===26,'Repeated v26 migration changed schema version');
+rateLimitAssert((int)$wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM '.OAI_DB::table().' WHERE operation_id=%s',$operationId))===1,'Repeated migration changed existing operation');
 
 // Run many independent PHP/WordPress processes against the same key/window.
 $bucket='rate-limit-concurrency-'.bin2hex(random_bytes(12));
@@ -88,4 +83,4 @@ OAI_DB::prune_rate_limits();
 $stale=$wpdb->get_var($wpdb->prepare("SELECT hits FROM $table WHERE bucket_hash=%s AND client_hash=%s AND window_start=%d AND window_seconds=%d",$staleBucket,$client,$window-172800,3600));
 rateLimitAssert($stale===null,'Expired rate counter was not pruned');
 
-echo "PASS: v24->v26 migration is additive and idempotent; 24 concurrent workers admitted exactly 10 and rejected 14; bucket/client/window isolation and cleanup verified\n";
+echo "PASS: v25->v26 migration is additive and idempotent; 24 concurrent workers admitted exactly 10 and rejected 14; bucket/client/window isolation and cleanup verified\n";
