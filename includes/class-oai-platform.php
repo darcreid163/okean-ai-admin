@@ -176,7 +176,12 @@ class OAI_Platform {
    &&OAI_Admin::ACTION_TABLE_LIMIT===50
    &&method_exists('OAI_Admin','page')
    &&strpos($admin_source,'OAI_Gateway_Pairing::connections_url()')!==false
-   &&strpos($admin_source,'OAI_MCP_OAuth')===false;
+   &&strpos($admin_source,'OAI_MCP_OAuth')===false
+   &&strpos($admin_source,'/wp-json/okean-ai/mcp')===false
+   &&strpos($admin_source,'Локальный MCP')===false
+   &&strpos($admin_source,'Локальный ресурс OAuth')===false
+   &&strpos($admin_source,'Локальная авторизация OAuth')===false
+   &&strpos($admin_source,'Прямое подключение и диагностика этого сайта')===false;
   $add('commercial.admin_ui_contract',$admin_ui_ok,array(
    'operations_per_page'=>class_exists('OAI_Admin')?OAI_Admin::OPERATIONS_PER_PAGE:null,
    'action_table_limit'=>class_exists('OAI_Admin')?OAI_Admin::ACTION_TABLE_LIMIT:null,
