@@ -21,7 +21,7 @@ update_option('oai_mcp_token_hash',hash('sha256',$legacy),false);
 update_option('oai_api_token',$legacy,false);
 
 $operationKey='upgrade-pending-'.wp_generate_password(10,false,false);
-$wpdb->insert(OAI_DB::table(),['operation_key'=>$operationKey,'status'=>'pending','payload'=>wp_json_encode(['kind'=>'upgrade-fixture'])],['%s','%s','%s']);
+$wpdb->insert(OAI_DB::table(),['operation_id'=>$operationKey,'status'=>'pending','type'=>'content_patch','target'=>wp_json_encode(['post_id'=>0]),'created_at'=>current_time('mysql',true)],['%s','%s','%s','%s','%s']);
 foreach([OAI_DB::quota_table(),OAI_DB::quota_events_table(),OAI_DB::rate_limits_table()] as $table)$wpdb->query("DROP TABLE IF EXISTS {$table}");
 update_option('oai_db_version',OAI_DB_VERSION-1,false);
 OAI_DB::maybe_upgrade();
@@ -32,7 +32,7 @@ upgrade_cloud_assert(get_option($pairOption) === $pairRecord,'Cloud pairing cred
 upgrade_cloud_assert((bool)get_option('oai_mcp_enabled',false),'Paired site execution state was unexpectedly reset');
 upgrade_cloud_assert(get_option('oai_bearer_token',null)===null&&get_option('oai_bearer_token_hash',null)===null&&get_option('oai_api_token',null)===null&&get_option('oai_mcp_token_hash',null)===null,'Legacy local bearer credentials were not retired');
 upgrade_cloud_assert(!class_exists('OAI_MCP_OAuth'),'Native local OAuth must remain absent after upgrade');
-upgrade_cloud_assert((int)$wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM '.OAI_DB::table('operations').' WHERE operation_key=%s',$operationKey))===1,'Pending sandbox operation was lost during upgrade');
+upgrade_cloud_assert((int)$wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM '.OAI_DB::table('operations').' WHERE operation_id=%s',$operationKey))===1,'Pending sandbox operation was lost during upgrade');
 upgrade_cloud_assert($wpdb->get_var("SHOW TABLES LIKE '".OAI_DB::quota_table()."'")===OAI_DB::table('quota'),'Quota diagnostic table not restored');
 upgrade_cloud_assert($wpdb->get_var("SHOW TABLES LIKE '".OAI_DB::rate_limits_table()."'")===OAI_DB::table('rate_limits'),'Rate-limit table not restored');
 OAI_DB::maybe_upgrade();
