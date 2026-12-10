@@ -7,7 +7,7 @@ Purpose: server-authoritative Cloud tariffs and quotas; Moscow-time quota and pa
 Expected Cloud catalog: 128 tools (observed on wpaiadmin.ru, 2026-12-03); Native local registry: 44 commands / 36 handlers
 Production Native 2.1.18 self-test baseline: 79 checks (79 PASS / 0 FAIL on 2026-11-19); Integrated Native 2.1.20 QA candidate CI: PASS on 2026-12-09 (PHP 8.2–8.5; four WordPress smoke profiles; three package-install profiles; 60 browser-pairing assertions including revoked-exchange replay rejection; run 48291824089, commit 686a3105c917d4d0521c3065b192428f1080c449).
 Integrated Cloud Core 0.3.13-dev QA candidate CI: PASS on 2026-12-09 (PHP 8.2–8.5; three WordPress upgrade profiles; Chromium two-origin pairing/OAuth and Native consent; SQLite/MySQL site-limit, licence, migration and diagnostics contracts; run 48291823845, commit 686a3105c917d4d0521c3065b192428f1080c449).
-Security fuzz: historical baseline 220 PASS / 0 FAIL at 10 iterations on 2026-11-19; not executed in Native 2.1.20 candidate CI, so no current-candidate fuzz result is claimed
+Security fuzz: Native 2.1.21 candidate CI on 2026-12-10: 220 PASS / 0 FAIL across 10 iterations in each of four real WordPress profiles (880 PASS total); negative-only checks, no live writes; historical baseline 220 PASS / 0 FAIL on 2026-11-19
 Native-local OAuth schema: retired by database migration 26; Cloud Core is the only OAuth/PKCE authority; Native local OAuth classes and routes are absent
 Direct live writes: false
 Production default: human approval only
@@ -16,4 +16,4 @@ Cloud OAuth grants and PKCE state remain server-side; Native site identity and s
 Browser pairing: fixed wpaiadmin.ru gateway, S256, one-use code, Cloud-signed per-request assertions, revocable site credentials; pairing proves site ownership only
 Control Plane: verification foundation; Cloud Core owns account, FREE bootstrap, paid entitlements, quota, licences and MCP authorization; Native retains only site-local sandbox/approval safety
 
-Critical cutover 2.1.21 / Cloud Core 0.3.13-dev: implementation and CI verification in progress on critical/cloud-core-auth-cutover-20261210; not approved for production deployment until all Native and Cloud CI jobs pass.
+Critical cutover 2.1.21 / Cloud Core 0.3.13-dev: Native and Cloud CI, four real WordPress profiles, 880 negative security fuzz checks and three ZIP install profiles passed; PR #295 remains Draft; no release or production deployment is authorized without explicit approval.
