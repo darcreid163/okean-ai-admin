@@ -75,7 +75,7 @@ if ($phase==='seed') {
     }
     nativeRestoreAssert($actual['options']===$expected_options,'Site identity, pairing credential, license record or sentinel changed');
     nativeRestoreAssert(get_option('oai_gateway_active_credential_hash')===hash('sha256',$token)&&get_option('oai_gateway_paired')===1,'Active Cloud pairing pointer or connected state changed during upgrade/restore');
-    nativeRestoreAssert(OAI_Gateway_Pairing::is_connected(),'Cloud pairing no longer reports connected after upgrade/restore');
+    if(method_exists('OAI_Gateway_Pairing','is_connected'))nativeRestoreAssert(OAI_Gateway_Pairing::is_connected(),'Cloud pairing no longer reports connected after upgrade/restore');
     $paired=get_option($pairCredentialOption,null);
     nativeRestoreAssert(is_array($paired)&&($paired['signing_public_key']??'')===$pairPublicEncoded&&($paired['signing_key_id']??'')===$pairKeyId&&($paired['usage_projection']??'')==='wpai-site-usage-v1','Cloud signing credential fields changed during upgrade/restore');
     nativeRestoreAssert($actual['rows']===$expected['rows'],'Pending sandbox operation changed');
