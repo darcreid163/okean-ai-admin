@@ -121,7 +121,7 @@ final class Signer {
             'scope'=>$scope,'site_id'=>$siteId,'site_url'=>$siteUrl,
         ];
         $payload=Security::b64(Security::canonical($claims));
-        $signature=Security::b64(sodium_crypto_sign_detached("OAI-SITE-AUTH-V1\\n".$payload,$this->secret));
+        $signature=Security::b64(sodium_crypto_sign_detached("OAI-SITE-AUTH-V1\n".$payload,$this->secret));
         return 'wpai_site_'.$payload.'.'.$signature;
     }
 }

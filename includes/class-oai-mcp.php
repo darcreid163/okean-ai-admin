@@ -78,7 +78,7 @@ class OAI_MCP {
  public static function central_gateway_dispatch_authorized(){
   return (self::$auth_context['quota_authority']??'')==='central_gateway'
    && !empty(self::$auth_context['user_id'])
-   && !empty(self::$auth_context['site_id'])
+   && (!empty(self::$auth_context['site_id']) || (self::$auth_context['assertion_purpose']??'')==='pairing_proof')
    && class_exists('OAI_Gateway_Pairing')
    && OAI_Gateway_Pairing::is_connected();
  }

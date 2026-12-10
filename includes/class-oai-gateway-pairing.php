@@ -175,6 +175,11 @@ class OAI_Gateway_Pairing {
   if(is_wp_error($value))return $value;
   return new WP_REST_Response($value,200,array('Cache-Control'=>'no-store','Pragma'=>'no-cache','X-Content-Type-Options'=>'nosniff'));
  }
+ private static function site_url(){
+  $parts=parse_url(home_url('/'));
+  if(!is_array($parts)||($parts['scheme']??'')!=='https'||!is_string($parts['host']??null))return '';
+  return 'https://'.strtolower($parts['host']).rtrim((string)($parts['path']??''),'/');
+ }
  private static function unb64($value){
   if(!is_string($value)||!preg_match('/^[A-Za-z0-9_-]+$/D',$value))return false;
   return base64_decode(strtr($value,'-_','+/').str_repeat('=',(4-strlen($value)%4)%4),true);
@@ -183,7 +188,7 @@ class OAI_Gateway_Pairing {
   $hash=get_option(self::ACTIVE_CREDENTIAL_OPTION,'');
   if(is_string($hash)&&preg_match('/^[a-f0-9]{64}$/D',$hash)){
    $r=get_option(self::CREDENTIAL_PREFIX.$hash,null);
-   if(is_array($r)&&($r['site_url']??'')===untrailingslashit(home_url('/'))&&self::valid_public_key($r['signing_public_key']??null))return array($hash,$r);
+   if(is_array($r)&&($r['site_url']??'')===self::site_url()&&self::valid_public_key($r['signing_public_key']??null))return array($hash,$r);
   }
   global $wpdb;
   if(!is_object($wpdb)||!isset($wpdb->options)||!method_exists($wpdb,'get_col'))return array(null,null);
@@ -195,7 +200,7 @@ class OAI_Gateway_Pairing {
    $candidate=substr($name,strlen(self::CREDENTIAL_PREFIX));
    if(!preg_match('/^[a-f0-9]{64}$/D',$candidate))continue;
    $record=get_option($name,null);
-   if(!is_array($record)||($record['site_url']??'')!==untrailingslashit(home_url('/'))||!self::valid_public_key($record['signing_public_key']??null))continue;
+   if(!is_array($record)||($record['site_url']??'')!==self::site_url()||!self::valid_public_key($record['signing_public_key']??null))continue;
    $created=(int)($record['created_at']??0);
    if($created>$bestCreated){$bestCreated=$created;$bestHash=$candidate;$best=$record;}
   }
@@ -214,7 +219,7 @@ class OAI_Gateway_Pairing {
    ||$claims['issued_at']>$now+30||$claims['issued_at']<$now-90
    ||$claims['expires_at']<=$now||$claims['expires_at']>$claims['issued_at']+90
    ||!is_string($claims['owner']??null)||!preg_match('/^[1-9][0-9]{0,19}$/D',$claims['owner'])
-   ||!is_string($claims['site_url']??null)||$claims['site_url']!==untrailingslashit(home_url('/'))
+   ||!is_string($claims['site_url']??null)||$claims['site_url']!==self::site_url()
    ||!in_array($claims['scope']??null,array('mcp:read','mcp:write'),true)
    ||!in_array($claims['purpose']??null,array('dispatch','pairing_proof'),true)
    ||!is_string($claims['request_hash']??null)||!preg_match('/^[a-f0-9]{64}$/D',$claims['request_hash'])
