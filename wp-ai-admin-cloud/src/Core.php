@@ -235,7 +235,10 @@ final class Core {
         $this->throttle($owner,'site_proof',$now,10);
         if (!preg_match('/^[A-Za-z0-9._~-]{20,512}$/D',$token)) throw new Fault('invalid_site_token');
         if ($statusHash!==null && !preg_match('/^[a-f0-9]{64}$/D',$statusHash)) throw new Fault('invalid_site_status_hash');
-        $reply=$this->transport->rpc($home,$token,['jsonrpc'=>'2.0','id'=>'cloud-proof-'.bin2hex(random_bytes(8)),'method'=>'tools/call','params'=>['name'=>'system_manifest','arguments'=>(object)[]]]);
+        $proofRequest=['jsonrpc'=>'2.0','id'=>'cloud-proof-'.bin2hex(random_bytes(8)),'method'=>'tools/call','params'=>['name'=>'system_manifest','arguments'=>(object)[]]];
+        if(!$this->signer)throw new Fault('signer_not_configured',503);
+        $proofToken=$this->signer->siteAuthorization($owner,$home,null,'mcp:read',$proofRequest,$now,'pairing_proof');
+        $reply=$this->transport->rpc($home,$proofToken,$proofRequest);
         if (isset($reply['error']) || !empty($reply['result']['isError'])) throw new Fault('site_admin_proof_failed',403);
         $texts=$reply['result']['content']??[]; $manifest=null;
         foreach ($texts as $block) if (($block['type']??'')==='text') { $v=json_decode($block['text']??'',true); if (is_array($v) && isset($v['site_id'],$v['installation_id'])) { $manifest=$v; break; } }
@@ -544,12 +547,8 @@ final class Core {
         $report['upstream']['attempted']=true;
         try {
             $site=$this->ownedSite($owner,$siteId);
-            $secret=$this->siteCredential($site);
-            $reply=$this->transport->rpc($site['home'],$secret['token'],[
-                'jsonrpc'=>'2.0',
-                'id'=>'cloud-diagnostic-catalog',
-                'method'=>'tools/list',
-            ]);
+            $request=['jsonrpc'=>'2.0','id'=>'cloud-diagnostic-catalog','method'=>'tools/list'];
+            $reply=$this->upstream($site,$request,time(),'mcp:read');
             if (isset($reply['error'])) throw new Fault('upstream_rpc_error',502);
             $tools=$reply['result']['tools']??null;
             if (!is_array($tools) || count($tools)>500) throw new Fault('invalid_upstream_catalog',502);
@@ -588,13 +587,16 @@ final class Core {
         }
         return $report;
     }
-    private function upstream(array $site,array $request): array {
-        $credential=$this->siteCredential($site);
-        return $this->transport->rpc($site['home'],$credential['token'],$request);
+    private function siteAuthorizationToken(array $site,array $request,int $now,string $scope): string {
+        if(!$this->signer)throw new Fault('signer_not_configured',503);
+        return $this->signer->siteAuthorization((string)$site['owner'],(string)$site['home'],(string)$site['id'],$scope,$request,$now,'dispatch');
+    }
+    private function upstream(array $site,array $request,int $now,string $scope): array {
+        return $this->transport->rpc($site['home'],$this->siteAuthorizationToken($site,$request,$now,$scope),$request);
     }
     public function catalog(array $actor,string $siteId,int $now): array {
         $site=$this->authorize($actor,$siteId,'mcp:read',$now);
-        $reply=$this->upstream($site,['jsonrpc'=>'2.0','id'=>'catalog-'.bin2hex(random_bytes(8)),'method'=>'tools/list']);
+        $reply=$this->upstream($site,['jsonrpc'=>'2.0','id'=>'catalog-'.bin2hex(random_bytes(8)),'method'=>'tools/list'],$now,'mcp:read');
         $tools=$reply['result']['tools']??null;
         if (!is_array($tools) || count($tools)>500) throw new Fault('invalid_upstream_catalog',502);
         return $tools;
@@ -769,7 +771,7 @@ final class Core {
         $items=BatchAccounting::items($items);
         $site=$this->authorize($actor,$siteId,'mcp:read',$now);
         foreach($items as $item)if(self::writes($item['tool'],$item['arguments']))$this->authorize($actor,$siteId,'mcp:write',$now);
-        return $this->batchAccounting()->call($actor,$site,$items,$nonce,$stopOnError,$now,fn($scope,$at)=>$this->authorize($actor,$siteId,$scope,$at),fn($at)=>$this->catalog($actor,$siteId,$at));
+        return $this->batchAccounting()->call($actor,$site,$items,$nonce,$stopOnError,$now,fn($scope,$at)=>$this->authorize($actor,$siteId,$scope,$at),fn($at)=>$this->catalog($actor,$siteId,$at),fn($request,$scope,$at)=>$this->upstream($site,$request,$at,$scope));
     }
     public function batchReceipt(array $actor,string $siteId,string $key,int $now): array {
         $this->authorize($actor,$siteId,'mcp:read',$now);
@@ -830,7 +832,8 @@ final class Core {
             } elseif (!in_array($name,$names,true)) {
                 $reply=['jsonrpc'=>'2.0','id'=>$key,'error'=>['code'=>-32602,'message'=>'Unknown site tool']];
             } else {
-                $reply=$this->upstream($site,['jsonrpc'=>'2.0','id'=>$key,'method'=>'tools/call','params'=>['name'=>$name,'arguments'=>$args ?: (object)[]]]);
+                $request=['jsonrpc'=>'2.0','id'=>$key,'method'=>'tools/call','params'=>['name'=>$name,'arguments'=>$args ?: (object)[]]];
+                $reply=$this->upstream($site,$request,$now+max(0,time()-$started),$scope);
             }
             RpcReply::validate($reply,['jsonrpc'=>'2.0','id'=>$key,'method'=>'tools/call']);
             $success=RpcReply::succeeded($reply);

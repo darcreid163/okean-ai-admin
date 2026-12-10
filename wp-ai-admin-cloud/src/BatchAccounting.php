@@ -76,7 +76,7 @@ final class BatchAccounting {
             return in_array($r['state'],['succeeded','failed'],true)?$this->cached($r):$this->summary($r);
         });
     }
-    public function call(array $actor,array $site,array $items,string $nonce,bool $stopOnError,int $now,\Closure $authorize,\Closure $catalog): array {
+    public function call(array $actor,array $site,array $items,string $nonce,bool $stopOnError,int $now,\Closure $authorize,\Closure $catalog,\Closure $dispatch): array {
         Security::identifier($nonce);$owner=$actor['owner'];$key=hash('sha256',$owner.'|'.$nonce);$started=time();
         $fingerprint=hash('sha256',Security::canonical(['batch_v1',$site['id'],$items,$stopOnError]));
         $reserved=$this->store->transaction(function()use($owner,$key,$fingerprint,$site,$items,$now,$authorize){
@@ -118,7 +118,7 @@ final class BatchAccounting {
             $request=['jsonrpc'=>'2.0','id'=>$this->stepKey($key,$item['id']),'method'=>'tools/call','params'=>['name'=>$names[$item['tool']]??$item['tool'],'arguments'=>$item['arguments']?:(object)[]]];
             try{
                 if(!isset($names[$item['tool']]))$reply=['jsonrpc'=>'2.0','id'=>$request['id'],'error'=>['code'=>-32602,'message'=>'Unknown site tool']];
-                else $reply=$this->transport->rpc($site['home'],$this->vault->open($site['token_sealed'],'site:'.$owner.':'.$site['id']),$request);
+                else $reply=$dispatch($request,Core::writes($item['tool'],$item['arguments'])?'mcp:write':'mcp:read',$at);
                 RpcReply::validate($reply,$request);$ok=RpcReply::succeeded($reply);$operation=null;
                 if($ok&&Core::writes($item['tool'],$item['arguments'])){
                     foreach($reply['result']['content'] as $block)if(($block['type']??'')==='text'){$data=json_decode($block['text'],true);if(is_array($data)&&($parsed=self::operationId($data['id']??null))!==null){$operation=$parsed;break;}}
