@@ -1,15 +1,16 @@
 <?php
 /** Disposable real WordPress/MySQL canonical creation-intent acceptance (#122). */
-if(getenv('OAI_DISPOSABLE_WP_TEST')!=='1'||!in_array(wp_parse_url(home_url(),PHP_URL_HOST),['localhost','127.0.0.1'],true))
+if(getenv('OAI_DISPOSABLE_WP_TEST')!=='1'||(strpos((string)wp_parse_url(home_url(),PHP_URL_HOST),'localhost')===false&&strpos((string)wp_parse_url(home_url(),PHP_URL_HOST),'.test')===false))
  throw new RuntimeException('Disposable localhost WordPress required');
 final class CreationIntentChecks { public static int $count=0; }
+require_once dirname(__DIR__).'/wp-ai-admin-cloud/src/Security.php';
 function ciAssert($value,$message){++CreationIntentChecks::$count;if(!$value)throw new RuntimeException($message);}
 function ciPages(){global $wpdb;return (int)$wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type='page'");}
 final class CreationIntentMcpRequest {
- private $body;
- public function __construct($body){$this->body=$body;}
+ private $body; private $raw;
+ public function __construct($body,$raw){$this->body=$body;$this->raw=$raw;}
  public function get_json_params(){return $this->body;}
- public function get_body(){return wp_json_encode($this->body);}
+ public function get_body(){return $this->raw;}
 }
 function ciRestAliasCreate($title,array $data){
  $request=new WP_REST_Request('POST','/okean-ai/v1/elementor/create-page');
@@ -17,21 +18,30 @@ function ciRestAliasCreate($title,array $data){
  $request->set_param('data_b64',base64_encode(wp_json_encode($data)));
  return OAI_REST::elementor_create_page($request);
 }
-function ciMcpCreate($token,$title,array $data,$requestId=null){
- $_SERVER['HTTP_AUTHORIZATION']='Bearer '.$token;
- // A JSON-RPC id identifies one request for quota replay. Keep it unique
- // across distinct calls, even when the same MCP token is reused by the suite.
+function ciMcpCreate($unused,$title,array $data,$requestId=null){
  if(!is_string($requestId)||$requestId==='')$requestId='creation-intent-'.wp_generate_uuid4();
  $body=array('jsonrpc'=>'2.0','id'=>$requestId,'method'=>'tools/call','params'=>array(
   'name'=>'elementor.create_draft','arguments'=>array('title'=>$title,'data'=>$data)
  ));
- $request=new CreationIntentMcpRequest($body);
- return OAI_MCP::handle($request);
+ $raw=\\WPAICloudGateway\\Security::canonical($body);
+ $signer=$GLOBALS['ci_signer']??null;
+ if(!$signer instanceof \\WPAICloudGateway\\Signer)throw new RuntimeException('Cloud assertion signer fixture missing');
+ $assertion=$signer->siteAuthorization('1',(string)$GLOBALS['ci_site_url'],(string)$GLOBALS['ci_site_id'],'mcp:write',$body,time(),'dispatch');
+ $_SERVER['HTTP_AUTHORIZATION']='Bearer '.$assertion;
+ return OAI_MCP::handle(new CreationIntentMcpRequest($body,$raw));
 }
 function ciPairToken($userId){
- $token='oai_pair_'.rtrim(strtr(base64_encode(random_bytes(32)),'+/','-_'),'=');
- $option=OAI_Gateway_Pairing::CREDENTIAL_PREFIX.hash('sha256',$token);
- ciAssert(add_option($option,array('user_id'=>(int)$userId,'account_id'=>'creation-intent-fixture','account_label'=>'Creation intent fixture','site_url'=>untrailingslashit(home_url('/')),'created_at'=>time()),'',false),'Cannot create synthetic paired credential');
+ $keys=sodium_crypto_sign_keypair();
+ $GLOBALS['ci_signer']=new \\WPAICloudGateway\\Signer(sodium_crypto_sign_secretkey($keys));
+ $GLOBALS['ci_site_url']=untrailingslashit(home_url('/'));
+ $GLOBALS['ci_site_id']='reg_'.bin2hex(random_bytes(16));
+ $token='creation-intent-cloud-fixture-'.bin2hex(random_bytes(16));
+ $hash=hash('sha256',$token);$option=OAI_Gateway_Pairing::CREDENTIAL_PREFIX.$hash;
+ ciAssert(add_option($option,array('user_id'=>(int)$userId,'account_id'=>'1','account_label'=>'Creation intent fixture','site_url'=>$GLOBALS['ci_site_url'],'created_at'=>time(),'usage_projection'=>'wpai-site-usage-v1','signing_public_key'=>$GLOBALS['ci_signer']->publicKey(),'signing_key_id'=>$GLOBALS['ci_signer']->keyId()),'',false),'Cannot create signed Cloud pairing credential');
+ update_option(OAI_Gateway_Pairing::ACTIVE_CREDENTIAL_OPTION,$hash,false);
+ update_option(OAI_Gateway_Pairing::CONNECTED_OPTION,1,false);
+ $cache=new ReflectionProperty(OAI_Gateway_Pairing::class,'connected');$cache->setAccessible(true);$cache->setValue(null,null);
+ ciAssert(OAI_Gateway_Pairing::is_connected(),'Signed Cloud pairing fixture did not connect');
  return array($token,$option);
 }
 function ciMcpData($response){
@@ -52,6 +62,10 @@ function ciMcpResult($response){
  ciAssert(is_array($out),'MCP result is not a JSON object');
  return $out;
 }
+$ciOldHome=get_option('home');$ciOldSiteurl=get_option('siteurl');
+$ciOldActive=get_option(OAI_Gateway_Pairing::ACTIVE_CREDENTIAL_OPTION,null);$ciOldConnected=get_option(OAI_Gateway_Pairing::CONNECTED_OPTION,null);$ciOldMcpEnabled=get_option('oai_mcp_enabled',null);
+$ciPairCache=new ReflectionProperty(OAI_Gateway_Pairing::class,'connected');$ciPairCache->setAccessible(true);$ciPairCacheBefore=$ciPairCache->getValue();
+$ciSiteUrl='https://creation-intent.example.test';update_option('home',$ciSiteUrl,false);update_option('siteurl',$ciSiteUrl,false);update_option('oai_mcp_enabled',true,false);
 wp_set_current_user(1);
 ciAssert(current_user_can('manage_options'),'Disposable administrator required');
 $license=OAI_License::activate_local_owner(1);
@@ -116,5 +130,12 @@ ciAssert(ciPages()===$startPages+3&&OAI_DB::count_all()===$startOps+3,'Actor ide
 wp_set_current_user(1);
 delete_option($pairOption);
 delete_option($otherPairOption);
+if($ciOldActive===null)delete_option(OAI_Gateway_Pairing::ACTIVE_CREDENTIAL_OPTION);else update_option(OAI_Gateway_Pairing::ACTIVE_CREDENTIAL_OPTION,$ciOldActive,false);
+if($ciOldConnected===null)delete_option(OAI_Gateway_Pairing::CONNECTED_OPTION);else update_option(OAI_Gateway_Pairing::CONNECTED_OPTION,$ciOldConnected,false);
+if($ciOldMcpEnabled===null)delete_option('oai_mcp_enabled');else update_option('oai_mcp_enabled',$ciOldMcpEnabled,false);
+if($ciOldHome===false)delete_option('home');else update_option('home',$ciOldHome,false);
+if($ciOldSiteurl===false)delete_option('siteurl');else update_option('siteurl',$ciOldSiteurl,false);
+$ciPairCache->setValue(null,$ciPairCacheBefore);
+unset($GLOBALS['ci_signer'],$GLOBALS['ci_site_url'],$GLOBALS['ci_site_id']);
 unset($_SERVER['HTTP_AUTHORIZATION']);
 echo 'PASS canonical creation intent: '.CreationIntentChecks::$count." checks, REST/MCP aliases, actor isolation\n";
