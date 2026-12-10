@@ -73,16 +73,13 @@ class OAI_License {
 
  public static function can($feature='mcp'){
   $feature=sanitize_key((string)$feature);
-  // Cloud Gateway already checked account, entitlement, site ownership and quota.
+  // Cloud Core authorizes every AI request before dispatch. The only local
+  // exception is an explicit, nonce-checked human sandbox approval in wp-admin.
   if(class_exists('OAI_MCP')&&OAI_MCP::central_gateway_dispatch_authorized())return true;
-  if(class_exists('OAI_Entitlements')&&!OAI_Entitlements::can($feature))return new WP_Error('oai_feature_unavailable','Feature is not available',array('status'=>403,'feature'=>$feature));
+  if(defined('OAI_ADMIN_HUMAN_APPROVAL')&&OAI_ADMIN_HUMAN_APPROVAL
+    &&function_exists('current_user_can')&&current_user_can('manage_options'))return true;
   if(self::$disposable_test_user>0&&self::disposable_test_allowed()&&self::$disposable_test_user===get_current_user_id())return true;
-  if(!class_exists('OAI_Gateway_Pairing')||!OAI_Gateway_Pairing::is_connected())return new WP_Error('oai_cloud_pairing_required','Connect this site to the WP AI Admin Cloud Gateway first',array('status'=>402,'feature'=>$feature));
-  $cloud=self::cloud_state();
-  $projection=is_array($cloud['projection']??null)?$cloud['projection']:array();
-  if(($cloud['state']??'')!=='verified')return new WP_Error('oai_cloud_entitlement_unverified','The server entitlement is unavailable or stale; operations are blocked until it is verified',array('status'=>503,'reason'=>$cloud['reason']??'unknown'));
-  if(!self::valid_cloud_entitlement($projection))return new WP_Error('oai_cloud_entitlement_expired','The server entitlement is invalid, inactive or expired',array('status'=>402));
-  return true;
+  return new WP_Error('oai_cloud_gateway_required','AI operations must be authorized by Cloud Core; local account, plan and quota checks are disabled',array('status'=>403,'feature'=>$feature));
  }
 
  /** Test-only feature fixture; it never creates a plan, quota or licence record. */
