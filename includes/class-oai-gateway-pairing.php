@@ -8,6 +8,25 @@ class OAI_Gateway_Pairing {
  const CONNECTED_OPTION='oai_gateway_paired';
  const ACTIVE_CREDENTIAL_OPTION='oai_gateway_active_credential_hash';
  private static $connected=null;
+ public static function gateway_url(){
+  $url=defined('WPAI_CLOUD_GATEWAY_URL')?WPAI_CLOUD_GATEWAY_URL:self::GATEWAY;
+  if(!is_string($url)||$url===''||strlen($url)>512)return false;
+  $parts=parse_url($url);
+  if(!is_array($parts)||strtolower((string)($parts['scheme']??''))!=='https'||empty($parts['host'])
+   ||isset($parts['user'])||isset($parts['pass'])||isset($parts['query'])||isset($parts['fragment'])
+   ||(isset($parts['port'])&&(int)$parts['port']!==443))return false;
+  $path=(string)($parts['path']??'');
+  if($path!==''&&!preg_match('#^(?:/[A-Za-z0-9_-]+)*$#D',$path))return false;
+  return rtrim($url,'/');
+ }
+ public static function callback_url(){
+  $gateway=self::gateway_url();return $gateway===false?false:$gateway.'/wpai-cloud/pair/callback';
+ }
+ private static function gateway_origin(){
+  $url=self::gateway_url();$p=$url===false?false:parse_url($url);
+  if(!is_array($p))return false;
+  return 'https://'.strtolower((string)$p['host']).(isset($p['port'])?':'.(int)$p['port']:'');
+ }
  public static function boot(){
   add_action('admin_post_oai_gateway_pair',array(__CLASS__,'authorize'));
   add_action('admin_post_nopriv_oai_gateway_pair',array(__CLASS__,'authorize'));
@@ -114,16 +133,17 @@ class OAI_Gateway_Pairing {
  }
  public static function request($state,$now){
   if(!self::valid($state))return self::fail('oai_pair_state');
-  $response=wp_remote_get(self::GATEWAY.'/wp-json/wpai-cloud/v1/pairing/request?state='.rawurlencode($state),array('timeout'=>10,'redirection'=>0,'sslverify'=>true,'limit_response_size'=>8192,'headers'=>array('Accept'=>'application/json')));
+  $gateway=self::gateway_url();$callback=self::callback_url();if($gateway===false||$callback===false)return self::fail('oai_pair_gateway_config_invalid',503);
+  $response=wp_remote_get($gateway.'/wp-json/wpai-cloud/v1/pairing/request?state='.rawurlencode($state),array('timeout'=>10,'redirection'=>0,'sslverify'=>true,'limit_response_size'=>8192,'headers'=>array('Accept'=>'application/json')));
   if(is_wp_error($response)||wp_remote_retrieve_response_code($response)!==200)return self::fail('oai_pair_request_unavailable',502);
   $r=json_decode(wp_remote_retrieve_body($response),true);
-  if(!is_array($r)||($r['protocol']??'')!=='wpai-browser-pairing-v1'||($r['state']??'')!==$state||($r['site_url']??'')!==untrailingslashit(home_url('/'))||($r['gateway']??'')!==self::GATEWAY||($r['callback']??'')!==self::CALLBACK||!self::valid($r['challenge']??null)||!is_string($r['account_id']??null)||!preg_match('/^[1-9][0-9]{0,19}$/D',$r['account_id'])||!is_string($r['account_label']??null)||strlen($r['account_label'])>400||!is_int($r['expires']??null)||$r['expires']<=$now||$r['expires']>$now+600)return self::fail('oai_pair_request_invalid');
+  if(!is_array($r)||($r['protocol']??'')!=='wpai-browser-pairing-v1'||($r['state']??'')!==$state||($r['site_url']??'')!==untrailingslashit(home_url('/'))||($r['gateway']??'')!==$gateway||($r['callback']??'')!==$callback||!self::valid($r['challenge']??null)||!is_string($r['account_id']??null)||!preg_match('/^[1-9][0-9]{0,19}$/D',$r['account_id'])||!is_string($r['account_label']??null)||strlen($r['account_label'])>400||!is_int($r['expires']??null)||$r['expires']<=$now||$r['expires']>$now+600)return self::fail('oai_pair_request_invalid');
   if(($r['usage_projection']??null)!=='wpai-site-usage-v1'||!self::valid_public_key($r['signing_public_key']??null)||!is_string($r['signing_key_id']??null)||!preg_match('/^[a-f0-9]{16}$/D',$r['signing_key_id']))return self::fail('oai_pair_request_invalid');
   return $r;
  }
  public static function issue_code($r,$now){
   if(!is_ssl()||!current_user_can('manage_options'))return self::fail('oai_pair_admin_required',403);
-  if(!is_array($r)||($r['expires']??0)<=$now||($r['callback']??'')!==self::CALLBACK||!self::valid($r['state']??null)||!self::valid($r['challenge']??null))return self::fail('oai_pair_request_invalid');
+  if(!is_array($r)||($r['expires']??0)<=$now||($r['callback']??'')!==self::callback_url()||!self::valid($r['state']??null)||!self::valid($r['challenge']??null))return self::fail('oai_pair_request_invalid');
   // Pairing is initiated by the trusted Cloud portal; the active WordPress
   // administrator session proves site ownership. Native does not decide access,
   // account entitlement, licence, tariff, or quota.
@@ -135,7 +155,7 @@ class OAI_Gateway_Pairing {
  }
  public static function exchange($p,$now){
   if(!is_ssl())return self::fail('oai_pair_https_required',403);
-  if(!is_array($p)||array_diff(array_keys($p),array('code','state','verifier','callback'))||!self::valid($p['code']??null)||!self::valid($p['state']??null)||!self::valid($p['verifier']??null)||($p['callback']??'')!==self::CALLBACK)return self::fail('oai_pair_exchange_invalid');
+  if(!is_array($p)||array_diff(array_keys($p),array('code','state','verifier','callback'))||!self::valid($p['code']??null)||!self::valid($p['state']??null)||!self::valid($p['verifier']??null)||($p['callback']??'')!==self::callback_url())return self::fail('oai_pair_exchange_invalid');
   $exchangeKey=self::exchange_key($p['code']);
   $completed=get_option($exchangeKey,null);
   if(is_array($completed)&&($completed['expires']??0)>$now){
@@ -296,7 +316,8 @@ class OAI_Gateway_Pairing {
   $referer=(string)($_SERVER['HTTP_REFERER']??'');$parts=parse_url($referer);
   return is_array($parts)
    &&strtolower((string)($parts['scheme']??''))==='https'
-   &&strtolower((string)($parts['host']??''))==='wpaiadmin.ru'
+   &&($origin=self::gateway_origin())!==false
+   &&strtolower((string)($parts['host']??''))===strtolower((string)parse_url($origin,PHP_URL_HOST))
    &&(!isset($parts['port'])||(int)$parts['port']===443)
    &&in_array((string)($parts['path']??'/'),array('','/'),true)
    &&!isset($parts['user'])&&!isset($parts['pass']);
@@ -312,7 +333,8 @@ class OAI_Gateway_Pairing {
   $code=self::issue_code($r,time());if(is_wp_error($code)){delete_option($claimKey);wp_die(esc_html($code->get_error_message()),'',array('response'=>400));return;}
   wp_schedule_single_event((int)$r['expires'],'oai_gateway_pair_cleanup',array($claimKey));
   nocache_headers();header('Referrer-Policy: no-referrer');header('X-Content-Type-Options: nosniff');
-  $url=add_query_arg(array('state'=>$state,'code'=>$code),self::CALLBACK);
+  $callback=self::callback_url();if($callback===false)wp_die('Адрес Cloud Core настроен неверно.','',array('response'=>503));
+  $url=add_query_arg(array('state'=>$state,'code'=>$code),$callback);
   header('Location: '.$url,true,303);exit;
  }
 
