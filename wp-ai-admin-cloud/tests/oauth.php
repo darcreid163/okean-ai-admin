@@ -33,6 +33,9 @@ rejects(fn()=>$oauth->exchange($exchange,$now,fn($id)=>false),'access_denied');
 $token=$oauth->exchange($exchange,$now,$eligible);$actor=$core->authenticate($token['access_token'],$now);$oauth->binding($actor,$now);
 check($actor['site_ids']===[$site['id']] && $actor['scopes']===['mcp:read','mcp:write'],'Consent scope/site widened');
 check($token['resource']===$url && !isset($token['refresh_token']),'Access token response exposed a refresh token');
+check($token['expires_in']===43200,'OAuth access session must last exactly twelve hours');
+check($core->authenticate($token['access_token'],$now+43199)['owner']==='1','Twelve-hour session expired too early');
+rejects(fn()=>$core->authenticate($token['access_token'],$now+43200),'invalid_or_expired_token');
 rejects(fn()=>$oauth->exchange($exchange,$now,$eligible),'invalid_grant');
 rejects(fn()=>$core->catalog($actor,$other['id'],$now),'scope_or_site_denied');
 // Authenticate the second owner independently and prove isolation in both directions.

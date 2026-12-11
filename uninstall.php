@@ -99,6 +99,8 @@ if (!function_exists('wpai_admin_uninstall_delete_option_prefix')) {
             'oai_bearer_token_hash',
             'oai_bearer_user_id',
             'oai_mcp_enabled',
+            'oai_native_auth_cutover_v1',
+            'oai_native_mcp_toggle_retired_v1',
             'oai_mcp_token_hash',
             'oai_mcp_token_user_id',
             'oai_agent_key_hash',
@@ -113,6 +115,7 @@ if (!function_exists('wpai_admin_uninstall_delete_option_prefix')) {
             'oai_oauth_schema_version',
             'oai_oauth_pruned_at',
             'oai_gateway_paired',
+            'oai_gateway_active_credential_hash',
             'oai_license',
             'oai_site_id',
             'oai_installation_id',
@@ -146,6 +149,9 @@ if (!function_exists('wpai_admin_uninstall_delete_option_prefix')) {
             'oai_elementor_page_creation_',
             'oai_pair_code_',
             'oai_pair_credential_',
+            'oai_pair_exchange_',
+            'oai_pair_browser_state_',
+            'oai_site_assertion_',
         );
         foreach ($option_prefixes as $prefix) {
             wpai_admin_uninstall_delete_option_prefix($prefix);
@@ -167,6 +173,7 @@ if (!function_exists('wpai_admin_uninstall_delete_option_prefix')) {
         // Remove every scheduled instance, including events carrying arguments.
         if (function_exists('wp_unschedule_hook')) {
             wp_unschedule_hook('oai_gateway_pair_cleanup');
+            wp_unschedule_hook('oai_gateway_assertion_cleanup');
         }
     }
 }

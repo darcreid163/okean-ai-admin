@@ -50,7 +50,7 @@ $transport=new class($fixture) implements Transport {
 $policy=json_decode(file_get_contents(dirname(__DIR__).'/config/plans.json'),true);$policy['plans']['free']=50;$policy['batch']=BatchAccounting::POLICY;
 // This fixture needs two paired sites to test selected/unselected evidence projection.
 $policy['site_limits']=array_fill_keys(['free','daily','pro','business','businesspro'],50);
-$vault=new Vault(str_repeat('v',32));$core=new Core($store,$vault,$transport,$policy);$gateway=new Gateway($core);$now=strtotime('2026-10-23T12:00:00Z');
+$vault=new Vault(str_repeat('v',32));$core=new Core($store,$vault,$transport,$policy,new \WPAICloudGateway\Signer(sodium_crypto_sign_secretkey(sodium_crypto_sign_keypair())));$gateway=new Gateway($core);$now=strtotime('2026-10-23T12:00:00Z');
 try{
     $core->ensureAccount('owner-a');$core->ensureAccount('owner-b');
     $site=$core->connect('owner-a','https://view-a.example.com','synthetic-credential-owner-a',$now);
@@ -125,7 +125,7 @@ try{
     $write=$core->call($actor,$site['id'],'media.upload_sandbox',[],'old-write',$now+10);
     $outside=$core->call($actor,$unselected['id'],'wp_get_site',[],'unselected-cache',$now+10);
     $denials=[[$foreign,$args,'scope_or_site_denied',$now+11],[$selected,array_replace($args,['site_id'=>$unselected['id'],'idempotency_key'=>'unselected-cache']),'scope_or_site_denied',$now+11],
-        [$selected,array_replace($args,['tool'=>'media.upload_sandbox','idempotency_key'=>'old-write']),'scope_or_site_denied',$now+11],[$actor,$args,'invalid_or_expired_token',$now+4000]];
+        [$selected,array_replace($args,['tool'=>'media.upload_sandbox','idempotency_key'=>'old-write']),'scope_or_site_denied',$now+11],[$actor,$args,'invalid_or_expired_token',$now+43200]];
     $preCalls=$transport->calls;$preUsage=$core->usage('owner-a',$now);$preQuota=array_intersect_key($preUsage,array_flip(['limit','used','reserved','remaining']));
     $deny=function(array $who,array $input,string $reason,int $at)use($gateway):void{
         $denied=viewReply($gateway,$who,'cloud_site_tool_call',$input,$at);$error=viewValue($denied);

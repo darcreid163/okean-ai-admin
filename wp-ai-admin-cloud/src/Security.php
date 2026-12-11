@@ -103,4 +103,32 @@ final class Signer {
         return ['alg'=>'Ed25519','key_id'=>$this->keyId(),'payload'=>$payload,
             'signature'=>Security::b64(sodium_crypto_sign_detached(self::USAGE_DOMAIN.$payload,$this->secret))];
     }
+    /**
+     * Per-request delegation to one paired Native site. The bearer is short-lived,
+     * bound to the exact canonical JSON-RPC body, site, owner and scope. Native
+     * verifies this signature; it does not decide plans, quotas or account access.
+     */
+    public function siteAuthorization(string $owner,string $siteUrl,?string $siteId,string $scope,array $request,int $now,string $purpose='dispatch'): string {
+        $owner=Security::identifier($owner,64);
+        $siteUrl=Security::home($siteUrl);
+        if($siteId!==null)$siteId=Security::identifier($siteId,120);
+        $method=$request['method']??null;
+        $tool=$request['params']['name']??null;
+        $arguments=$request['params']['arguments']??null;
+        $emptyArguments=$arguments===null||$arguments===[]||(is_object($arguments)&&get_object_vars($arguments)===[]);
+        if(!in_array($scope,['mcp:read','mcp:write'],true)||!in_array($purpose,['dispatch','pairing_proof'],true)
+            ||($purpose==='dispatch'&&($siteId===null||!in_array($method,['tools/list','tools/call'],true)
+                ||($method==='tools/list'&&$scope!=='mcp:read')||($method==='tools/call'&&(!is_string($tool)||$tool===''||$tool==='system_manifest'))))
+            ||($purpose==='pairing_proof'&&($siteId!==null||$scope!=='mcp:read'||$method!=='tools/call'
+                ||$tool!=='system_manifest'||!$emptyArguments)))throw new Fault('invalid_site_authorization');
+        $claims=[
+            'audience'=>'wpai-admin-native','contract_version'=>1,'expires_at'=>$now+60,
+            'issued_at'=>$now,'issuer'=>'okean-cloud-gateway','jti'=>Security::b64(random_bytes(16)),
+            'key_id'=>$this->keyId(),'owner'=>$owner,'purpose'=>$purpose,'request_hash'=>hash('sha256',Security::canonical($request)),
+            'scope'=>$scope,'site_id'=>$siteId,'site_url'=>$siteUrl,
+        ];
+        $payload=Security::b64(Security::canonical($claims));
+        $signature=Security::b64(sodium_crypto_sign_detached("OAI-SITE-AUTH-V1\n".$payload,$this->secret));
+        return 'wpai_site_'.$payload.'.'.$signature;
+    }
 }

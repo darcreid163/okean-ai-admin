@@ -70,13 +70,6 @@ class OAI_DB {
   KEY expires_at (expires_at)
   ) ENGINE=InnoDB $charset;";
   dbDelta($rlsql);
-  $rate_table_found=$wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s',$wpdb->esc_like($rl)));
-  if((string)$rate_table_found!==$rl) return new WP_Error('oai_rate_limit_schema','Rate counter table is unavailable',array('status'=>503));
-  $rate_indexes=$wpdb->get_results("SHOW INDEX FROM `$rl`",ARRAY_A);
-  $rate_primary=array_values(array_filter(is_array($rate_indexes)?$rate_indexes:array(),static fn($row)=>(string)($row['Key_name']??'')==='PRIMARY'));
-  usort($rate_primary,static fn($a,$b)=>(int)$a['Seq_in_index']<=>(int)$b['Seq_in_index']);
-  $rate_primary_columns=array_map(static fn($row)=>(string)$row['Column_name'],$rate_primary);
-  if($rate_primary_columns!==array('bucket_hash','client_hash','window_start','window_seconds')) return new WP_Error('oai_rate_limit_schema','Rate counter composite key is invalid',array('status'=>503));
  $qsql="CREATE TABLE $q (
  plan varchar(32) NOT NULL,
  period_key varchar(32) NOT NULL,
@@ -101,10 +94,19 @@ class OAI_DB {
  KEY event (event),
  KEY created_at (created_at)
  ) $charset;";
- dbDelta($asql); update_option('oai_db_version',OAI_DB_VERSION); if(class_exists('OAI_MCP_OAuth')) OAI_MCP_OAuth::install(); self::migrate_token(); }
+ dbDelta($asql);
+  // Finish all independent schema creation before validating the rate-limit table.
+  // A rate-limit schema failure must not prevent quota/audit tables from being restored.
+  $rate_table_found=$wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s',$wpdb->esc_like($rl)));
+  if((string)$rate_table_found!==$rl) return new WP_Error('oai_rate_limit_schema','Rate counter table is unavailable',array('status'=>503));
+  $rate_indexes=$wpdb->get_results("SHOW INDEX FROM `$rl`",ARRAY_A);
+  $rate_primary=array_values(array_filter(is_array($rate_indexes)?$rate_indexes:array(),static fn($row)=>(string)($row['Key_name']??'')==='PRIMARY'));
+  usort($rate_primary,static fn($a,$b)=>(int)$a['Seq_in_index']<=>(int)$b['Seq_in_index']);
+  $rate_primary_columns=array_map(static fn($row)=>(string)$row['Column_name'],$rate_primary);
+  if($rate_primary_columns!==array('bucket_hash','client_hash','window_start','window_seconds')) return new WP_Error('oai_rate_limit_schema','Rate counter composite key is invalid',array('status'=>503));
+  update_option('oai_db_version',OAI_DB_VERSION); self::migrate_token(); }
  public static function maybe_upgrade(){
   if((int)get_option('oai_db_version',0)<OAI_DB_VERSION)self::install();
-  elseif(class_exists('OAI_MCP_OAuth')&&(int)get_option('oai_oauth_schema_version',0)<OAI_MCP_OAuth::SCHEMA_VERSION)OAI_MCP_OAuth::install();
   self::migrate_token();self::prune_quota_events();
  }
  /** Atomically admit a request up to the configured fixed-window limit. */
@@ -150,18 +152,49 @@ class OAI_DB {
   $wpdb->query("DELETE FROM $table WHERE state IN ('succeeded','failed') AND created_at < UTC_TIMESTAMP() - INTERVAL 90 DAY");
  }
  public static function migrate_token(){
-  $plain_value=get_option('oai_bearer_token','');$plain=is_string($plain_value)?$plain_value:'';
-  if($plain===''){$legacy_value=get_option('oai_api_token','');$plain=is_string($legacy_value)?$legacy_value:'';}
-  $stored=get_option('oai_bearer_token_hash','');$stored_valid=is_string($stored)&&(bool)preg_match('/^[a-f0-9]{64}$/D',$stored);
-  if($plain!==''){
-   if($stored_valid){delete_option('oai_bearer_token');delete_option('oai_api_token');return true;}
-   $candidate=hash('sha256',$plain);update_option('oai_bearer_token_hash',$candidate,false);
-   $persisted=get_option('oai_bearer_token_hash','');
-   if(!is_string($persisted)||!hash_equals($candidate,$persisted))return false;
-   delete_option('oai_bearer_token');delete_option('oai_api_token');return true;
+  // This is a one-time upgrade migration, not a per-request cleanup job.
+  // maybe_upgrade() runs on every WordPress request; without this marker it
+  // would execute DROP TABLE IF EXISTS four times on every page load.
+  // Retire the UI toggle independently from the older auth migration marker.
+  // Some sites may already have completed the bearer/OAuth cutover before this
+  // option was added to the retirement list; the separate marker guarantees
+  // those installations also lose the obsolete local MCP switch.
+  $toggle_marker='oai_native_mcp_toggle_retired_v1';
+  if(get_option($toggle_marker,'')!=='1'){
+   if(get_option('oai_mcp_enabled',null)!==null&&!delete_option('oai_mcp_enabled')&&get_option('oai_mcp_enabled',null)!==null){
+    return new WP_Error('oai_native_mcp_toggle_migration_failed','Could not retire the obsolete local MCP enable toggle; migration will retry on the next request.',array('status'=>503));
+   }
+   if(!add_option($toggle_marker,'1','',false)&&get_option($toggle_marker,'')!=='1'){
+    return new WP_Error('oai_native_mcp_toggle_marker_failed','Could not persist the Native MCP toggle retirement marker.',array('status'=>503));
+   }
   }
-  return $stored_valid;
+
+  $marker='oai_native_auth_cutover_v1';
+  if(get_option($marker,'')==='1')return true;
+
+  // Retire the former site-local REST bearer identity. It is not a Cloud
+  // pairing credential and must never be accepted as an authorization source.
+  foreach(array('oai_bearer_token_hash','oai_bearer_token','oai_api_token','oai_bearer_user_id','oai_mcp_token_hash','oai_mcp_token','oai_mcp_token_user_id') as $option)delete_option($option);
+  delete_option('oai_oauth_schema_version');
+
+  global $wpdb;
+  // Drop only the retired Native-local OAuth tables. Cloud Core's OAuth
+  // registry lives in its separate server database and is never touched here.
+  $tables=array();
+  foreach(array('oai_oauth_clients','oai_oauth_registry','oai_oauth_codes','oai_oauth_tokens') as $suffix){
+   $tables[]='`'.$wpdb->prefix.$suffix.'`';
+  }
+  if($wpdb->query('DROP TABLE IF EXISTS '.implode(',',$tables))===false){
+   return new WP_Error('oai_native_auth_migration_failed','Could not retire legacy Native OAuth tables; migration will retry on the next request.',array('status'=>503));
+  }
+  // Write the marker only after all retired credentials and tables are gone.
+  // add_option is atomic; a concurrent request may win with the same value.
+  if(!add_option($marker,'1','',false)&&get_option($marker,'')!=='1'){
+   return new WP_Error('oai_native_auth_migration_marker_failed','Could not persist Native authorization migration marker.',array('status'=>503));
+  }
+  return true;
  }
+
  private static $media_creation=null;
  /** Atomic first-writer claim admission for new WordPress artifacts.
   * WordPress add_option() can report success for duplicate-key no-op updates

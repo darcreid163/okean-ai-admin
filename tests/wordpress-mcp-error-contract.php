@@ -17,13 +17,28 @@ function meBody($response){
 }
 function meText(array $body){return json_decode((string)($body['result']['content'][0]['text']??''),true);}
 
+require_once dirname(__DIR__).'/wp-ai-admin-cloud/src/Security.php';
 wp_set_current_user(1);
+$oldHome=get_option('home');$oldSiteurl=get_option('siteurl');
+$oldActive=get_option(OAI_Gateway_Pairing::ACTIVE_CREDENTIAL_OPTION,null);
+$oldConnected=get_option(OAI_Gateway_Pairing::CONNECTED_OPTION,null);
+$oldEnabled=get_option('oai_mcp_enabled',null);
+$testSite='https://mcp-error.example.test';
+update_option('home',$testSite,false);update_option('siteurl',$testSite,false);
+$keys=sodium_crypto_sign_keypair();
+$GLOBALS['me_signer']=new \WPAICloudGateway\Signer(sodium_crypto_sign_secretkey($keys));
+$GLOBALS['me_site_url']=$testSite;$GLOBALS['me_site_id']='reg_'.bin2hex(random_bytes(16));
 $license=OAI_License::activate_local_owner(1);
 meAssert(!is_wp_error($license),'Disposable license activation failed');
-// Real metered tool calls must use the same paired Gateway identity as production.
-$token='oai_pair_'.rtrim(strtr(base64_encode(random_bytes(32)),'+/','-_'),'=');
+// The fixture stores only the Cloud public key; every MCP request below uses
+// a fresh, short-lived assertion bound to its exact JSON-RPC body.
+$token='mcp-error-contract-cloud-fixture-'.bin2hex(random_bytes(12));
 $pairOption=OAI_Gateway_Pairing::CREDENTIAL_PREFIX.hash('sha256',$token);
-meAssert(add_option($pairOption,array('user_id'=>1,'account_id'=>'mcp-error-contract-fixture','account_label'=>'MCP error contract fixture','site_url'=>untrailingslashit(home_url('/')),'created_at'=>time()),'',false),'Cannot create synthetic paired Gateway credential');
+meAssert(add_option($pairOption,array('user_id'=>1,'account_id'=>'1','account_label'=>'MCP error contract fixture','site_url'=>untrailingslashit(home_url('/')),'created_at'=>time(),'signing_public_key'=>$GLOBALS['me_signer']->publicKey(),'signing_key_id'=>$GLOBALS['me_signer']->keyId()),'',false),'Cannot create signed paired Gateway credential');
+update_option(OAI_Gateway_Pairing::ACTIVE_CREDENTIAL_OPTION,hash('sha256',$token),false);
+update_option(OAI_Gateway_Pairing::CONNECTED_OPTION,1,false);
+update_option('oai_mcp_enabled',true,false);
+$pairCache=new ReflectionProperty(OAI_Gateway_Pairing::class,'connected');$pairCache->setAccessible(true);$pairCache->setValue(null,null);
 
 // Successful business result: no isError flag.
 $ok=meBody(OAI_MCP::tool_result('ok',['ok'=>true,'id'=>7,'status'=>'publish']));
@@ -62,13 +77,17 @@ meAssert(!isset($entity['result']['isError']),'Entity status "publish" was mista
 // Real tools/call through the public handler: success is unflagged, a real
 // WordPress failure is a JSON-RPC error. Use a dedicated test client address
 // so earlier MCP acceptance suites cannot exhaust this client's shared bucket.
-final class McpErrorRequest { public function __construct(private $body){} public function get_json_params(){return $this->body;} }
-function meCall($token,string $name,array $arguments){
+final class McpErrorRequest { public function __construct(private $body,private string $raw){} public function get_json_params(){return $this->body;} public function get_body(){return $this->raw;} }
+function meCall($unused,string $name,array $arguments){
+    static $requestId=0;$requestId++;
+    $rpc=['jsonrpc'=>'2.0','id'=>'contract-'.$requestId,'method'=>'tools/call','params'=>['name'=>$name,'arguments'=>$arguments]];
+    $raw=\WPAICloudGateway\Security::canonical($rpc);
+    $assertion=$GLOBALS['me_signer']->siteAuthorization('1',(string)$GLOBALS['me_site_url'],(string)$GLOBALS['me_site_id'],'mcp:read',$rpc,time(),'dispatch');
     $previous_remote_addr=$_SERVER['REMOTE_ADDR']??null;
     $_SERVER['REMOTE_ADDR']='198.51.100.136'; // RFC 5737 TEST-NET-2; disposable test only.
-    $_SERVER['HTTP_AUTHORIZATION']='Bearer '.$token;
+    $_SERVER['HTTP_AUTHORIZATION']='Bearer '.$assertion;
     try {
-        return OAI_MCP::handle(new McpErrorRequest(['jsonrpc'=>'2.0','id'=>'contract','method'=>'tools/call','params'=>['name'=>$name,'arguments'=>$arguments]]));
+        return OAI_MCP::handle(new McpErrorRequest($rpc,$raw));
     } finally {
         if($previous_remote_addr===null) unset($_SERVER['REMOTE_ADDR']);
         else $_SERVER['REMOTE_ADDR']=$previous_remote_addr;
@@ -81,6 +100,13 @@ $realFail=meBody(meCall($token,'wp_read_post',['post_id'=>99999999]));
 meAssert(isset($realFail['error'])&&!isset($realFail['result']),'Real missing post was not a JSON-RPC error');
 
 unset($_SERVER['HTTP_AUTHORIZATION']);
+OAI_License::deactivate_local_owner();
 delete_option($pairOption);
+if($oldActive===null)delete_option(OAI_Gateway_Pairing::ACTIVE_CREDENTIAL_OPTION);else update_option(OAI_Gateway_Pairing::ACTIVE_CREDENTIAL_OPTION,$oldActive,false);
+if($oldConnected===null)delete_option(OAI_Gateway_Pairing::CONNECTED_OPTION);else update_option(OAI_Gateway_Pairing::CONNECTED_OPTION,$oldConnected,false);
+if($oldEnabled===null)delete_option('oai_mcp_enabled');else update_option('oai_mcp_enabled',$oldEnabled,false);
+update_option('home',$oldHome,false);update_option('siteurl',$oldSiteurl,false);
+$pairCache=new ReflectionProperty(OAI_Gateway_Pairing::class,'connected');$pairCache->setAccessible(true);$pairCache->setValue(null,null);
+unset($GLOBALS['me_signer'],$GLOBALS['me_site_url'],$GLOBALS['me_site_id']);
 wp_set_current_user(1);
 echo 'PASS '.$mcp_error_checks." real WordPress MCP error-contract assertions\n";

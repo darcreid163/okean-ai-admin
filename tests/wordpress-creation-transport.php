@@ -12,8 +12,24 @@
 if(getenv('OAI_DISPOSABLE_WP_TEST')!=='1'||(strpos(home_url(),'localhost')===false&&strpos(home_url(),'.test')===false))throw new RuntimeException('Disposable WordPress required');
 final class CreationTransportFixture{public static int $checks=0;public static array $ops=[];public static array $posts=[];}
 function ctpOk($ok,$why){++CreationTransportFixture::$checks;if(!$ok)throw new RuntimeException($why);}
-final class CtpMcpRequest{private array $body;public function __construct(array $body){$this->body=$body;}public function get_json_params(){return $this->body;}}
-function ctpMcp($token,$tool,array $args,$id){$_SERVER['HTTP_AUTHORIZATION']='Bearer '.$token;return OAI_MCP::handle(new CtpMcpRequest(['jsonrpc'=>'2.0','id'=>$id,'method'=>'tools/call','params'=>['name'=>$tool,'arguments'=>$args]]))->get_data();}
+require_once dirname(__DIR__).'/wp-ai-admin-cloud/src/Security.php';
+final class CtpMcpRequest{private array $body;private string $raw;public function __construct(array $body,string $raw){$this->body=$body;$this->raw=$raw;}public function get_json_params(){return $this->body;}public function get_body(){return $this->raw;}}
+function ctpMcp($unused,$tool,array $args,$id){
+ $rpc=['jsonrpc'=>'2.0','id'=>$id,'method'=>'tools/call','params'=>['name'=>$tool,'arguments'=>$args]];
+ $raw=\WPAICloudGateway\Security::canonical($rpc);
+ $scope=in_array($tool,['wordpress_create_draft','elementor_create_draft'],true)?'mcp:write':'mcp:read';
+ $signer=$GLOBALS['ctp_signer']??null;
+ if(!$signer instanceof \WPAICloudGateway\Signer)throw new RuntimeException('Cloud assertion signer fixture missing');
+ $assertion=$signer->siteAuthorization('1',(string)$GLOBALS['ctp_site_url'],(string)$GLOBALS['ctp_site_id'],$scope,$rpc,time(),'dispatch');
+ $_SERVER['HTTP_AUTHORIZATION']='Bearer '.$assertion;
+ return OAI_MCP::handle(new CtpMcpRequest($rpc,$raw))->get_data();
+}
+function ctpMcpLegacy($token,$tool,array $args,$id){
+ $rpc=['jsonrpc'=>'2.0','id'=>$id,'method'=>'tools/call','params'=>['name'=>$tool,'arguments'=>$args]];
+ $raw=\WPAICloudGateway\Security::canonical($rpc);
+ $_SERVER['HTTP_AUTHORIZATION']='Bearer '.$token;
+ return OAI_MCP::handle(new CtpMcpRequest($rpc,$raw))->get_data();
+}
 function ctpRestPost($key,$title,$content){$r=new WP_REST_Request('POST','/okean-ai/v1/posts/create');foreach(['title'=>$title,'content'=>$content,'post_type'=>'post','final_status'=>'draft','idempotency_key'=>$key] as $k=>$v)$r->set_param($k,$v);return OAI_REST::post_create_draft($r);}
 function ctpRestElementor($key,$title){$r=new WP_REST_Request('POST','/okean-ai/v1/elementor/create-page');$r->set_param('title',$title);$r->set_param('idempotency_key',$key);$r->set_param('data',[['id'=>'a1b2c3d','elType'=>'container','settings'=>[],'elements'=>[]]]);return OAI_REST::elementor_create_page($r);}
 function ctpError($body,$status,$why){ctpOk(is_array($body)&&empty($body['result'])&&isset($body['error']),'MCP error expected: '.$why);ctpOk(($body['error']['code']??0)===-32000,'Unexpected MCP error code: '.$why);ctpOk(($body['error']['data']['status']??0)===$status,'Expected HTTP-like status '.$status.': '.$why);return $body['error'];}
@@ -28,25 +44,35 @@ $licensePrior=get_option('oai_license',null);
 $tokenPrior=get_option('oai_mcp_token_hash',null);
 $tokenUserPrior=get_option('oai_mcp_token_user_id',null);
 $enabledPrior=get_option('oai_mcp_enabled',null);
+$oldHome=get_option('home');$oldSiteurl=get_option('siteurl');
+$oldActive=get_option(OAI_Gateway_Pairing::ACTIVE_CREDENTIAL_OPTION,null);
 $pairOption=null;
 $pairToken='';
 $connectedPrior=get_option(OAI_Gateway_Pairing::CONNECTED_OPTION,null);
+$siteUrl='https://transport.example.test';
+update_option('home',$siteUrl,false);update_option('siteurl',$siteUrl,false);
+$keys=sodium_crypto_sign_keypair();
+$GLOBALS['ctp_signer']=new \WPAICloudGateway\Signer(sodium_crypto_sign_secretkey($keys));
+$GLOBALS['ctp_site_url']=$siteUrl;
+$GLOBALS['ctp_site_id']='reg_'.bin2hex(random_bytes(16));
 try{
- // Disposable localhost fixture grants feature permission only. It never
+ // Disposable .test fixture grants feature permission only. It never
  // creates a local plan, tariff, quota balance or usage ledger.
  $testFixture=OAI_License::activate_local_owner(1);
  ctpOk(!is_wp_error($testFixture)&&($testFixture['mode']??'')==='disposable-test-only','Disposable permission fixture unavailable');
  ctpOk(OAI_Quota::is_engineering_access()===false,'Test fixture must not enable engineering access');
  ctpOk(OAI_Quota::current_plan()==='unknown'&&OAI_Quota::status()['limit']===null,'Test fixture must not create a local plan or quota');
- $token=OAI_MCP::generate_token(1);
- ctpOk(is_string($token)&&$token!=='','Cannot create an MCP token');
+ $token='legacy-local-mcp-token-'.bin2hex(random_bytes(32));
+ ctpOk(is_string($token)&&strlen($token)>=32,'Cannot create synthetic legacy MCP token');
  // Paired Gateway writes are the only supported MCP write path.
- $pairToken='oai_pair_'.rtrim(strtr(base64_encode(random_bytes(32)),'+/','-_'),'=');
+ $pairToken='transport-cloud-fixture-'.bin2hex(random_bytes(16));
  $pairOption=OAI_Gateway_Pairing::CREDENTIAL_PREFIX.hash('sha256',$pairToken);
- ctpOk(add_option($pairOption,['user_id'=>1,'account_id'=>'124','account_label'=>'Transport fixture','site_url'=>untrailingslashit(home_url('/')),'created_at'=>time(),'usage_projection'=>'wpai-site-usage-v1'],'',false),'Cannot create a paired credential');
+ ctpOk(add_option($pairOption,['user_id'=>1,'account_id'=>'1','account_label'=>'Transport fixture','site_url'=>untrailingslashit(home_url('/')),'created_at'=>time(),'usage_projection'=>'wpai-site-usage-v1','signing_public_key'=>$GLOBALS['ctp_signer']->publicKey(),'signing_key_id'=>$GLOBALS['ctp_signer']->keyId()],'',false),'Cannot create a paired credential');
+ update_option(OAI_Gateway_Pairing::ACTIVE_CREDENTIAL_OPTION,hash('sha256',$pairToken),false);
  update_option(OAI_Gateway_Pairing::CONNECTED_OPTION,1,false);
+ update_option('oai_mcp_enabled',true,false);
  $pairCache=new ReflectionProperty(OAI_Gateway_Pairing::class,'connected');$pairCache->setAccessible(true);$pairCache->setValue(null,null);
- ctpOk(OAI_Gateway_Pairing::authenticate($pairToken)!==false,'Paired Gateway fixture did not authenticate');
+ ctpOk(OAI_Gateway_Pairing::is_connected(),'Paired Gateway fixture did not connect');
 
  // --- 1. REST creates the durable claim; MCP cannot create a second one. ---
  $key='transport-post-'.bin2hex(random_bytes(8));
@@ -107,16 +133,17 @@ try{
  ctpOk(OAI_Quota::status()['used']===$usedBefore,'Central-gateway 409 wrote local quota');
  ctpOk((int)$wpdb->get_var('SELECT COUNT(*) FROM '.OAI_DB::quota_events_table())===$eventsBefore,'Central-gateway 409 wrote a local quota event');
 
- // --- 4. Direct Native MCP: reads remain available; writes require Cloud. ---
- $local=ctpSuccess(ctpMcp($token,'wp_get_site',[],'local-read-1'));
- ctpOk(is_array($local),'Read-only Native MCP request failed');
- ctpOk(OAI_Quota::status()['used']===$usedBefore,'Direct Native read must not create a local usage charge');
- ctpOk((int)$wpdb->get_var('SELECT COUNT(*) FROM '.OAI_DB::quota_events_table())===$eventsBefore,'Direct Native read must not create a local quota event');
+ // --- 4. Direct Native MCP: legacy local bearer credentials cannot authenticate. ---
+ $local=ctpMcpLegacy($token,'wp_get_site',[],'local-read-1');
+ ctpOk(isset($local['error'])&&($local['error']['code']??0)===-32001,'Legacy local MCP bearer unexpectedly authenticated');
+ ctpOk(OAI_Quota::status()['used']===$usedBefore,'Rejected direct Native read must not create a local usage charge');
+ ctpOk((int)$wpdb->get_var('SELECT COUNT(*) FROM '.OAI_DB::quota_events_table())===$eventsBefore,'Rejected direct Native read must not create a local quota event');
 
  $directKey='transport-direct-write-'.bin2hex(random_bytes(8));
  $opsBeforeDirect=OAI_DB::count_all();
  $claimsBeforeDirect=ctpClaimCount('post');
- $directWrite=ctpQuotaError(ctpMcp($token,'wordpress_create_draft',['title'=>'Direct Native write must block','content'=>'no local write','post_type'=>'post','final_status'=>'draft','idempotency_key'=>$directKey],'local-write-1'),409,'Direct Native MCP write without Cloud Gateway');
+ $directWrite=ctpMcpLegacy($token,'wordpress_create_draft',['title'=>'Direct Native write must block','content'=>'no local write','post_type'=>'post','final_status'=>'draft','idempotency_key'=>$directKey],'local-write-1');
+ ctpOk(isset($directWrite['error'])&&($directWrite['error']['code']??0)===-32001,'Legacy local MCP bearer unexpectedly authorized a write');
  ctpOk(OAI_DB::count_all()===$opsBeforeDirect,'Blocked direct Native write created an operation');
  ctpOk(ctpClaimCount('post')===$claimsBeforeDirect,'Blocked direct Native write created a creation claim');
  ctpOk(ctpTitleCount('Direct Native write must block')===0,'Blocked direct Native write created a post');
@@ -127,8 +154,11 @@ try{
 }finally{
  unset($_SERVER['HTTP_AUTHORIZATION'],$_SERVER['REDIRECT_HTTP_AUTHORIZATION']);
  if($pairOption!==null)delete_option($pairOption);
+ if($oldActive===null)delete_option(OAI_Gateway_Pairing::ACTIVE_CREDENTIAL_OPTION);else update_option(OAI_Gateway_Pairing::ACTIVE_CREDENTIAL_OPTION,$oldActive,false);
  if($connectedPrior===null)delete_option(OAI_Gateway_Pairing::CONNECTED_OPTION);else update_option(OAI_Gateway_Pairing::CONNECTED_OPTION,$connectedPrior,false);
+ update_option('home',$oldHome,false);update_option('siteurl',$oldSiteurl,false);
  $pairCache=new ReflectionProperty(OAI_Gateway_Pairing::class,'connected');$pairCache->setAccessible(true);$pairCache->setValue(null,null);
+ unset($GLOBALS['ctp_signer'],$GLOBALS['ctp_site_url'],$GLOBALS['ctp_site_id']);
  OAI_License::deactivate_local_owner();
  if($licensePrior===null)delete_option('oai_license');else update_option('oai_license',$licensePrior,false);
  if($tokenPrior===null)delete_option('oai_mcp_token_hash');else update_option('oai_mcp_token_hash',$tokenPrior,false);

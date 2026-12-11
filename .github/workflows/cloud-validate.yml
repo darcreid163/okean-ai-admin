@@ -1,7 +1,7 @@
 name: Cloud Core 0.3.13-dev validation (restored 0.3.11 baseline)
 on:
   push:
-    branches: [main, 'integration/**']
+    branches: [main, 'integration/**', 'critical/**']
   pull_request:
   workflow_dispatch:
 permissions:
@@ -115,11 +115,11 @@ jobs:
         run: |
           set -euo pipefail
           npm install --prefix "$RUNNER_TEMP/wpai-browser-runner" --no-save --ignore-scripts playwright@1.62.1
-          "$RUNNER_TEMP/wpai-browser-runner/node_modules/.bin/playwright" install --with-deps chromium
+          "$RUNNER_TEMP/wpai-browser-runner/node_modules/.bin/playwright" install chromium
           echo "NODE_PATH=$RUNNER_TEMP/wpai-browser-runner/node_modules" >> "$GITHUB_ENV"
       - name: Actual Cloud two-origin pairing and OAuth navigation
         run: node wp-ai-admin-cloud/tests/browser-navigation.js
-      - name: Actual Native consent allow, deny, manual and security boundaries
+      - name: Actual Native Cloud-origin ownership proof and local-consent removal
         run: node wp-ai-admin-cloud/tests/native-consent-navigation.js
 
   wordpress-upgrade:

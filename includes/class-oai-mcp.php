@@ -16,7 +16,7 @@ class OAI_MCP {
    ? 'sandbox; administrator-enabled AI Lifecycle Control permits this authenticated administrator to approve/apply; operation ownership, snapshot, expiry, conflict and verification guards remain enforced'
    : 'sandbox + human wp-admin approval; an administrator may enable AI Lifecycle Control for their own authenticated MCP identity';
   $quota=class_exists('OAI_Quota')?OAI_Quota::status():array();
-  return array('name'=>'WP AI Admin MCP','version'=>OAI_VERSION,'protocol'=>'MCP Streamable HTTP / JSON-RPC 2.0','enabled'=>(bool)get_option('oai_mcp_enabled',false),'license'=>OAI_License::user_status(),'plan'=>array('slug'=>(string)($quota['plan']??'unknown'),'name'=>(string)($quota['label']??'Тариф не подтверждён'),'source'=>(string)($quota['source']??'cloud'),'state'=>(string)($quota['state']??'unknown')),'quota'=>$quota,'auth'=>'Bearer access token','write_model'=>$write_model,'ai_lifecycle'=>$lifecycle);
+  return array('name'=>'WP AI Admin MCP','version'=>OAI_VERSION,'protocol'=>'MCP Streamable HTTP / JSON-RPC 2.0','enabled'=>(class_exists('OAI_Gateway_Pairing')&&OAI_Gateway_Pairing::is_connected()),'license'=>OAI_License::user_status(),'plan'=>array('slug'=>(string)($quota['plan']??'unknown'),'name'=>(string)($quota['label']??'Тариф не подтверждён'),'source'=>(string)($quota['source']??'cloud'),'state'=>(string)($quota['state']??'unknown')),'quota'=>$quota,'auth'=>'Cloud Core paired-site credential only','write_model'=>$write_model,'ai_lifecycle'=>$lifecycle);
  }
  private static function lifecycle_capability($principal_id=null){
   $status=class_exists('OAI_AI_Lifecycle_Control')?OAI_AI_Lifecycle_Control::status():array('active'=>false,'owner_user_id'=>0);
@@ -60,76 +60,35 @@ class OAI_MCP {
   }
   return new WP_Error('oai_human_approval_required','Human wp-admin '.$action.' is required. Enable AI Lifecycle Control for this authenticated administrator to authorize AI lifecycle actions.',array('status'=>403,'ai_lifecycle_enabled'=>false,'human_approval_required'=>true));
  }
- private static function token_hash(){return (string)get_option('oai_mcp_token_hash','');}
- public static function generate_token($user_id=0){ $token='oai_mcp_'.wp_generate_password(56,false,false); update_option('oai_mcp_token_hash',hash('sha256',$token),false); if($user_id) update_option('oai_mcp_token_user_id',absint($user_id),false); else delete_option('oai_mcp_token_user_id'); update_option('oai_mcp_enabled',true,false); return $token; }
- public static function admin_generate_token(){
-  if(!current_user_can('manage_options')) return new WP_Error('oai_forbidden','Administrator capability required',array('status'=>403));
-  $token=self::generate_token(get_current_user_id());
-  return array('ok'=>true,'token'=>$token,'enabled'=>true,'message'=>'MCP token generated. Store it securely; it will not be shown again.');
- }
- private static function auth(){
-  if(!get_option('oai_mcp_enabled',false))return new WP_Error('oai_mcp_disabled','MCP is disabled',array('status'=>403));
+ private static function auth($requestBody=''){
   $auth='';
-  if(isset($_SERVER['HTTP_AUTHORIZATION'])) $auth=trim((string)wp_unslash($_SERVER['HTTP_AUTHORIZATION']));
-  if(!$auth && isset($_SERVER['REDIRECT_HTTP_AUTHORIZATION'])) $auth=trim((string)wp_unslash($_SERVER['REDIRECT_HTTP_AUTHORIZATION']));
-  if(!$auth)return new WP_Error('oai_mcp_auth_required','Bearer token or WordPress Application Password required',array('status'=>401));
-  if(stripos($auth,'basic ')===0 && function_exists('wp_authenticate_application_password')){
-   $license=OAI_License::can('mcp');if(is_wp_error($license))return $license;
-   $raw=base64_decode(trim(substr($auth,6)),true);
-   if($raw!==false && strpos($raw,':')!==false){
-    list($username,$password)=explode(':',$raw,2);
-    $user=wp_authenticate_application_password(null,$username,$password);
-    if(!is_wp_error($user) && $user instanceof WP_User && user_can($user,'manage_options')){
-     self::$auth_context=array('user_id'=>(int)$user->ID,'client_id'=>'application_password','scope'=>'mcp:read mcp:write');
-     wp_set_current_user($user->ID);
-     return OAI_Rate_Limit::check('mcp',120,60);
-    }
-   }
-   return new WP_Error('oai_mcp_auth','Invalid WordPress Application Password',array('status'=>401));
-  }
-  $parts=preg_split('/\s+/',trim($auth)); if(count($parts)!==2||strtolower($parts[0])!=='bearer')return new WP_Error('oai_mcp_auth','Bearer token or WordPress Application Password required',array('status'=>401));
-  $paired=class_exists('OAI_Gateway_Pairing')?OAI_Gateway_Pairing::authenticate($parts[1]):false;
-  if($paired){
-   self::$auth_context=array('user_id'=>(int)$paired['user']->ID,'client_id'=>$paired['client_id'],'scope'=>$paired['scope'],'quota_authority'=>'central_gateway');
-   wp_set_current_user((int)$paired['user']->ID);
-   // Pairing is deliberately completed before Cloud entitlement exists. Use
-   // the cached signed projection first; force one refresh only when missing,
-   // then permit exactly one bootstrap proof tool if it remains unavailable.
-   $license=OAI_License::can('mcp');
-   if(is_wp_error($license)&&class_exists('OAI_Cloud_Usage')){
-    OAI_Cloud_Usage::status(true,false);
-    $license=OAI_License::can('mcp');
-   }
-   if(is_wp_error($license))self::$auth_context['bootstrap_only']=true;
-   return OAI_Rate_Limit::check('mcp',120,60);
-  }
-  $oauth=class_exists('OAI_MCP_OAuth')?OAI_MCP_OAuth::authenticate_access_token($parts[1]):false;
-  if($oauth){ $license=OAI_License::can('mcp');if(is_wp_error($license))return $license; self::$auth_context=array('user_id'=>(int)$oauth['user']->ID,'client_id'=>(string)$oauth['client_id'],'scope'=>(string)$oauth['scope']); wp_set_current_user((int)$oauth['user']->ID); return OAI_Rate_Limit::check('mcp',120,60); }
-  if(!self::token_hash()||!hash_equals(self::token_hash(),hash('sha256',$parts[1])))return new WP_Error('oai_mcp_auth','Invalid MCP token',array('status'=>401));
-  $license=OAI_License::can('mcp');if(is_wp_error($license))return $license;
-  $uid=absint(get_option('oai_mcp_token_user_id',0));
-  $user=$uid?get_user_by('id',$uid):false;
-  if(!$user || !user_can($user,'manage_options')) return new WP_Error('oai_mcp_auth','MCP token owner is not a valid administrator',array('status'=>403));
-  self::$auth_context=array('user_id'=>(int)$user->ID,'client_id'=>'legacy_token','scope'=>'mcp:read mcp:write');
-  wp_set_current_user($user->ID);
+  if(isset($_SERVER['HTTP_AUTHORIZATION']))$auth=trim((string)wp_unslash($_SERVER['HTTP_AUTHORIZATION']));
+  if(!$auth&&isset($_SERVER['REDIRECT_HTTP_AUTHORIZATION']))$auth=trim((string)wp_unslash($_SERVER['REDIRECT_HTTP_AUTHORIZATION']));
+  if($auth===''||stripos($auth,'bearer ')!==0)return new WP_Error('oai_mcp_auth_required','A short-lived Cloud Core signed site assertion is required',array('status'=>401));
+  $parts=preg_split('/\\s+/',trim($auth));
+  if(count($parts)!==2||strtolower($parts[0])!=='bearer')return new WP_Error('oai_mcp_auth','Invalid Cloud Gateway authorization',array('status'=>401));
+  $paired=class_exists('OAI_Gateway_Pairing')?OAI_Gateway_Pairing::authenticate($parts[1],$requestBody):false;
+  if(!$paired)return new WP_Error('oai_mcp_auth','Only a valid Cloud Core signed site assertion is accepted',array('status'=>401));
+  self::$auth_context=array('user_id'=>(int)$paired['user']->ID,'client_id'=>$paired['client_id'],'scope'=>$paired['scope'],'quota_authority'=>'central_gateway','site_id'=>(string)($paired['site_id']??''),'assertion_purpose'=>(string)($paired['purpose']??''));
+  wp_set_current_user((int)$paired['user']->ID);
   return OAI_Rate_Limit::check('mcp',120,60);
  }
  /** True only while handling a request authenticated by the paired Cloud Gateway credential. */
  public static function central_gateway_dispatch_authorized(){
   return (self::$auth_context['quota_authority']??'')==='central_gateway'
    && !empty(self::$auth_context['user_id'])
+   && (!empty(self::$auth_context['site_id']) || (self::$auth_context['assertion_purpose']??'')==='pairing_proof')
    && class_exists('OAI_Gateway_Pairing')
    && OAI_Gateway_Pairing::is_connected();
  }
  public static function permission($req){ return true; }
- private static function unauthorized($id,$err){ $message=is_wp_error($err)?$err->get_error_message():'Authorization required'; $r=self::response($id,null,array('code'=>-32001,'message'=>$message)); $r->set_status(401); $r->header('WWW-Authenticate','Bearer resource_metadata="'.esc_url_raw(home_url('/.well-known/oauth-protected-resource')).'", scope="mcp:read mcp:write"'); return $r; }
+ private static function unauthorized($id,$err){ $message=is_wp_error($err)?$err->get_error_message():'Cloud Gateway authorization required'; $r=self::response($id,null,array('code'=>-32001,'message'=>$message)); $r->set_status(401); return $r; }
  private static function has_scope($scope){
   $scope_tokens=preg_split('/\s+/',trim((string)(self::$auth_context['scope']??'')));
   return in_array($scope,$scope_tokens,true);
  }
  private static function scope_error($id,$scope){
-  $meta=array('mcp/www_authenticate'=>'Bearer resource_metadata="'.esc_url_raw(home_url('/.well-known/oauth-protected-resource')).'", scope="'.esc_attr($scope).'"');
-  return self::response($id,null,array('code'=>-32010,'message'=>'OAuth scope required: '.$scope,'_meta'=>$meta));
+  return self::response($id,null,array('code'=>-32010,'message'=>'Cloud Gateway grant lacks required scope: '.$scope));
  }
  private static function tool_requires_write($name,$args){
   if(in_array($name,array('woodmart_update_setting_sandbox','wp_option_update_sandbox','system_regression_run','system_regression_matrix','system_operations_cleanup','batch_create','batch_resume','batch_pause','batch_retry','batch_cancel','batch_rollback','gutenberg_patch','content_patch','woocommerce_patch','woocommerce_update_product_sandbox','woocommerce_update_order_sandbox','woocommerce_create_product_sandbox','woocommerce_create_coupon_sandbox','woocommerce_update_coupon_sandbox','media_upload_sandbox','media_import_url_sandbox','media_update_alt_sandbox','media_update_title_sandbox','media_set_featured_sandbox','menu_create_sandbox','menu_add_item_sandbox','menu_remove_item_sandbox','menu_move_item_sandbox','menu_assign_location_sandbox','elementor_patch_container_settings','elementor_patch_page_layout','elementor_create_draft','elementor_patch_widget','elementor_patch_fragment','elementor_patch_settings','file_write_sandbox','wordpress_create_draft','wordpress_update_sandbox','operation_reject','operation_approve','operation_apply','operation_rollback'),true)) return true;
@@ -142,23 +101,9 @@ class OAI_MCP {
   if(class_exists('OAI_Gateway_Pairing')&&OAI_Gateway_Pairing::is_connected()&&class_exists('OAI_Cloud_Usage'))OAI_Cloud_Usage::status(true,false);
  }
  public static function handle($req){
-  $auth=self::auth();if(is_wp_error($auth))return self::unauthorized(($req->get_json_params()['id']??null),$auth);
   $body=$req->get_json_params();if(!is_array($body))return self::response(null,null,array('code'=>-32600,'message'=>'Invalid Request'));
+  $auth=self::auth((string)$req->get_body());if(is_wp_error($auth))return self::unauthorized(($body['id']??null),$auth);
   $id=$body['id']??null;$method=(string)($body['method']??'');$params=is_array($body['params']??null)?$body['params']:array();
-  if(!empty(self::$auth_context['bootstrap_only'])){
-   // MCP clients must complete protocol negotiation before calling a tool.
-   // Keep the bootstrap surface deliberately narrow: protocol handshake,
-   // discovery of one proof tool, and that proof call with no arguments.
-   $bootstrapProtocolAllowed=in_array($method,array('initialize','notifications/initialized','ping','tools/list'),true);
-   $bootstrapToolAllowed=false;
-   if($method==='tools/call'){
-    $bootstrapTool=strtolower((string)($params['name']??''));
-    $bootstrapArgs=is_array($params['arguments']??null)?$params['arguments']:array();
-    $bootstrapToolAllowed=$bootstrapTool==='system_manifest'&&$bootstrapArgs===array();
-   }
-   if(!$bootstrapProtocolAllowed&&!$bootstrapToolAllowed)
-    return self::response($id,null,array('code'=>-32031,'message'=>'Cloud entitlement must be verified before MCP access; bootstrap permits protocol negotiation and only the argument-free system_manifest proof'));
-  }
   if($method==='initialize'){return self::response($id,array('protocolVersion'=>OAI_MCP_VERSION,'capabilities'=>array('tools'=>array('listChanged'=>false),'resources'=>array('subscribe'=>false,'listChanged'=>false),'prompts'=>array('listChanged'=>false)),'serverInfo'=>array('name'=>'okean-ai-admin','version'=>OAI_VERSION,'vendor'=>'Андриянов Н.Г.')));}
   if($method==='notifications/initialized'){
    // MCP notifications have no JSON-RPC id and must not receive a JSON-RPC
@@ -167,22 +112,7 @@ class OAI_MCP {
    return new WP_REST_Response(null,202,array('Cache-Control'=>'no-store'));
   }
   if($method==='ping')return self::response($id,array());
-  if($method==='tools/list'){
-   if(!empty(self::$auth_context['bootstrap_only'])){
-    // Recheck the cached signed projection only. Authentication already made
-    // the single bounded Cloud refresh for this connection; do not repeat it
-    // for every MCP handshake/discovery request.
-    $license=OAI_License::can('mcp');
-    if(!is_wp_error($license))unset(self::$auth_context['bootstrap_only']);
-   }
-   $availableTools=self::tools();
-   if(!empty(self::$auth_context['bootstrap_only'])){
-    $availableTools=array_values(array_filter($availableTools,static function($tool){
-     return is_array($tool)&&strtolower((string)($tool['name']??''))==='system_manifest';
-    }));
-   }
-   return self::response($id,array('tools'=>$availableTools));
-  }
+  if($method==='tools/list')return self::response($id,array('tools'=>self::tools()));
   if($method==='resources/list')return self::response($id,array('resources'=>self::resources()));
   if($method==='resources/read'){ if(!self::has_scope('mcp:read')) return self::scope_error($id,'mcp:read'); return self::resource_read($id,$params); }
   if($method==='prompts/list')return self::response($id,array('prompts'=>self::prompts()));
@@ -190,30 +120,11 @@ class OAI_MCP {
    $tool_name=sanitize_key(str_replace('.','_',strtolower((string)($params['name']??''))));
    $write=self::tool_requires_write($tool_name,is_array($params['arguments']??null)?$params['arguments']:array());
    if($write && !self::has_scope('mcp:write')) return self::scope_error($id,'mcp:write');
-   if($write){
-    $feature='mcp_apply';
-    if($tool_name==='operation_rollback') $feature='mcp_rollback';
-    $license=OAI_License::can($feature);
-    if(is_wp_error($license)) return self::response($id,null,array('code'=>-32030,'message'=>$license->get_error_message(),'data'=>$license->get_error_data()));
-   }
    if(!$write && !self::has_scope('mcp:read')) return self::scope_error($id,'mcp:read');
-   if($tool_name==='batch_resume' && class_exists('OAI_Quota') && !OAI_Quota::is_engineering_access())
-    return self::response($id,null,array('code'=>-32029,'message'=>'Use the centrally metered per-object batch endpoint; legacy Native resume has no per-object accounting'));
-   // One quota unit represents one user-visible MCP tool request. Internal
-   // resolver steps are not charged separately.
-   if(class_exists('OAI_Quota')){
-    $callback=static function()use($id,$params){return self::call_tool($id,$params);};
-    if((self::$auth_context['quota_authority']??'')==='central_gateway')return OAI_Quota::without_local_metering($callback);
-    $arguments=is_array($params['arguments']??null)?$params['arguments']:array();
-    $fingerprint=wp_json_encode(array('method'=>'tools/call','tool'=>$tool_name,'arguments'=>$arguments),JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);
-    $request_id=(string)($id??'');
-    if($request_id==='') $request_id=hash('sha256',$fingerprint);
-    $request_key=OAI_Quota::request_key('mcp',$request_id,$fingerprint,(string)(self::$auth_context['client_id']??'direct'));
-    $result=OAI_Quota::run_metered($request_key,'mcp',$fingerprint,$callback,OAI_Quota::units($tool_name),OAI_Quota::legacy_request_key('mcp',$request_id,$fingerprint));
-    if(is_wp_error($result)) return self::response($id,null,array('code'=>-32029,'message'=>$result->get_error_message(),'data'=>$result->get_error_data()));
-    if(is_array($result)&&!empty($result['_oai_quota_replay']))return self::response($id,array('content'=>array(array('type'=>'text','text'=>wp_json_encode($result))),'isError'=>$result['state']!=='succeeded'));
-    return $result;
-   }
+   if($tool_name==='batch_resume')return self::response($id,null,array('code'=>-32029,'message'=>'Legacy Native batch resume is disabled; use the Cloud Core metered batch endpoint'));
+   // Cloud Core performs account, entitlement and quota authorization before this site call.
+   $callback=static function()use($id,$params){return self::call_tool($id,$params);};
+   if(class_exists('OAI_Quota'))return OAI_Quota::without_local_metering($callback);
    return self::call_tool($id,$params);
   }
   return self::response($id,null,array('code'=>-32601,'message'=>'Method not found'));
@@ -243,14 +154,7 @@ class OAI_MCP {
  }
  private static function tool($name,$description,$schema=array('type'=>'object'),$annotations=array()){
   $tool=array('name'=>$name,'description'=>$description,'inputSchema'=>$schema);
-  // Advertise the same OAuth policy that the runtime enforces. ChatGPT uses
-  // securitySchemes to know which tools require linking and which scope is needed.
-  $normalized=sanitize_key(str_replace('.','_',strtolower((string)$name)));
-  $write=self::tool_requires_write($normalized,array());
-  $scopes=$normalized==='wordpress_execute'?array('mcp:read','mcp:write'):array($write?'mcp:write':'mcp:read');
-  $tool['securitySchemes']=array(array('type'=>'oauth2','scopes'=>array_values($scopes)));
-  // Mirror securitySchemes in _meta for clients that still inspect the legacy MCP Apps field.
-  $tool['_meta']=array('securitySchemes'=>$tool['securitySchemes']);
+  // Authentication is performed only by Cloud Core. Native exposes no local OAuth metadata.
   // Keep MCP annotations explicit for ChatGPT/Codex safety and confirmation UX.
   // Okean tools operate only inside the authenticated WordPress workspace and
   // do not access arbitrary public internet resources.
@@ -751,11 +655,9 @@ class OAI_MCP {
     $out=self::perform_operation_lifecycle(absint($a['id']??0),'approve');
     break;
    case 'operation_apply':
-    $license=OAI_License::can('mcp_apply');if(is_wp_error($license))return self::response($id,null,array('code'=>-32004,'message'=>$license->get_error_message()));
     $out=self::perform_operation_lifecycle(absint($a['id']??0),'apply');
     break;
    case 'operation_rollback':
-    $license=OAI_License::can('mcp_rollback');if(is_wp_error($license))return self::response($id,null,array('code'=>-32004,'message'=>$license->get_error_message()));
     $out=self::perform_operation_lifecycle(absint($a['id']??0),'rollback');
     break;
    default:return self::response($id,null,array('code'=>-32602,'message'=>'Unknown tool'));

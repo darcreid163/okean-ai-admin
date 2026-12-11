@@ -39,6 +39,7 @@ $GLOBALS['test_options']=array(
 );
 
 class OAI_DB { public static function quota_table(){return 'wp_oai_quota';} }
+class OAI_MCP { public static $central=false; public static function central_gateway_dispatch_authorized(){return self::$central;} }
 class OAI_Cloud_Usage {
  public static $state='verified';
  public static $projection=array('plan'=>'businesspro','plan_label'=>'PRO++','limit'=>10000,'used'=>125,'reserved'=>5,'remaining'=>9870,'period'=>'2026-12-01','period_kind'=>'calendar_day_moscow','period_end_utc'=>'2026-12-01T21:00:00Z','quota_status'=>'approved','expires_at'=>1893456000,'license_status'=>'active','license_expires_at'=>null);
@@ -84,12 +85,15 @@ $paid=OAI_Quota::status();
 check($paid['plan']==='businesspro'&&$paid['label']==='PRO++'&&$paid['limit']===10000&&$paid['remaining']===9870&&$paid['source']==='cloud','paired status uses the signed Cloud projection verbatim');
 check(OAI_Quota::current_plan()==='businesspro','current plan comes from the fresh signed server projection');
 check(OAI_License::user_status()['plan']==='businesspro'&&OAI_License::user_status()['quota']['limit']===10000,'license and MCP status expose the server-issued PRO++ values');
-check(OAI_License::can('mcp')===true,'fresh server entitlement authorizes paired MCP access');
+check(is_wp_error(OAI_License::can('mcp')),'A locally verified Cloud projection must not authorize direct Native access');
+OAI_MCP::$central=true;
+check(OAI_License::can('mcp')===true,'A request already authorized by Cloud Core may enter the local executor');
+OAI_MCP::$central=false;
 check(OAI_License::status()['active']===true&&OAI_License::status()['expires_at']===null,'perpetual Cloud licence remains active with a null licence expiry');
 OAI_Cloud_Usage::$projection['license_expires_at']=time()+300;
-check(OAI_License::can('mcp')===true,'unexpired paid Cloud licence is accepted');
+check(is_wp_error(OAI_License::can('mcp')),'A locally checked paid licence must not authorize direct Native access');
 OAI_Cloud_Usage::$projection['license_expires_at']=time()-1;
-check(is_wp_error(OAI_License::can('mcp'))&&OAI_License::status()['active']===false,'expired Cloud licence is denied even when the projection signature is fresh');
+check(is_wp_error(OAI_License::can('mcp'))&&OAI_License::status()['active']===false,'Expired projection is display-only and cannot authorize local operations');
 unset(OAI_Cloud_Usage::$projection['license_expires_at']);
 
 // Tampering with local options cannot alter server plan or quota.
@@ -101,11 +105,11 @@ OAI_Cloud_Usage::$state='stale';
 check(OAI_Quota::status()['state']==='stale'&&OAI_Quota::status()['plan']==='businesspro','last signed projection may be displayed as stale');
 check(OAI_Quota::status()['limit']===null&&OAI_Quota::status()['used']===null&&OAI_Quota::status()['remaining']===null&&!OAI_Quota::status()['available'],'stale projection must not expose quota balances or be marked available');
 check(OAI_Quota::current_plan()==='unknown','stale projection cannot be treated as an active plan');
-check(is_wp_error(OAI_License::can('mcp')),'stale server projection blocks operations');
+check(is_wp_error(OAI_License::can('mcp')),'Stale server projection cannot authorize local operations');
 
 OAI_Cloud_Usage::$state='unknown';
 check(OAI_Quota::status()['plan']==='unknown'&&OAI_Quota::status()['limit']===null,'unavailable server projection clears entitlement and quota');
-check(is_wp_error(OAI_License::can('mcp')),'unknown server entitlement blocks operations');
+check(is_wp_error(OAI_License::can('mcp')),'Unknown server projection cannot authorize local operations');
 
 unset($GLOBALS['test_options']['oai_pair_credential_'.str_repeat('a',64)]);
 $reset();

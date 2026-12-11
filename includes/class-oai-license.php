@@ -20,11 +20,14 @@ class OAI_License {
   return class_exists('OAI_Cloud_Usage')?OAI_Cloud_Usage::status(false,false):array('state'=>'unknown','projection'=>null,'reason'=>'projection_unavailable','checked_at'=>0);
  }
 
- /** A narrowly scoped feature-only fixture for disposable localhost WP-CLI tests. */
+ /** A narrowly scoped feature-only fixture for disposable WP-CLI tests.
+  * Reserved .test hosts are allowed so signed HTTPS transport contracts can
+  * be exercised without weakening production site-identity validation.
+  */
  private static function disposable_test_allowed(){
   if(!defined('WP_CLI')||!WP_CLI||getenv('OAI_DISPOSABLE_WP_TEST')!=='1'||!function_exists('current_user_can')||!current_user_can('manage_options'))return false;
-  $host=(string)parse_url(home_url('/'),PHP_URL_HOST);
-  return in_array(strtolower($host),array('localhost','127.0.0.1','::1'),true);
+  $host=strtolower((string)parse_url(home_url('/'),PHP_URL_HOST));
+  return in_array($host,array('localhost','127.0.0.1','::1'),true)||str_ends_with($host,'.test');
  }
 
  private static function valid_cloud_entitlement($projection){
@@ -73,19 +76,18 @@ class OAI_License {
 
  public static function can($feature='mcp'){
   $feature=sanitize_key((string)$feature);
-  if(class_exists('OAI_Entitlements')&&!OAI_Entitlements::can($feature))return new WP_Error('oai_feature_unavailable','Feature is not available',array('status'=>403,'feature'=>$feature));
+  // Cloud Core authorizes every AI request before dispatch. The only local
+  // exception is an explicit, nonce-checked human sandbox approval in wp-admin.
+  if(class_exists('OAI_MCP')&&OAI_MCP::central_gateway_dispatch_authorized())return true;
+  if(defined('OAI_ADMIN_HUMAN_APPROVAL')&&OAI_ADMIN_HUMAN_APPROVAL
+    &&function_exists('current_user_can')&&current_user_can('manage_options'))return true;
   if(self::$disposable_test_user>0&&self::disposable_test_allowed()&&self::$disposable_test_user===get_current_user_id())return true;
-  if(!class_exists('OAI_Gateway_Pairing')||!OAI_Gateway_Pairing::is_connected())return new WP_Error('oai_cloud_pairing_required','Connect this site to the WP AI Admin Cloud Gateway first',array('status'=>402,'feature'=>$feature));
-  $cloud=self::cloud_state();
-  $projection=is_array($cloud['projection']??null)?$cloud['projection']:array();
-  if(($cloud['state']??'')!=='verified')return new WP_Error('oai_cloud_entitlement_unverified','The server entitlement is unavailable or stale; operations are blocked until it is verified',array('status'=>503,'reason'=>$cloud['reason']??'unknown'));
-  if(!self::valid_cloud_entitlement($projection))return new WP_Error('oai_cloud_entitlement_expired','The server entitlement is invalid, inactive or expired',array('status'=>402));
-  return true;
+  return new WP_Error('oai_cloud_gateway_required','AI operations must be authorized by Cloud Core; local account, plan and quota checks are disabled',array('status'=>403,'feature'=>$feature));
  }
 
  /** Test-only feature fixture; it never creates a plan, quota or licence record. */
  public static function activate_local_owner($user_id=0){
-  if(!self::disposable_test_allowed())return new WP_Error('oai_local_entitlements_disabled','Local licences are disabled outside explicitly opted-in disposable localhost tests',array('status'=>403));
+  if(!self::disposable_test_allowed())return new WP_Error('oai_local_entitlements_disabled','Local licences are disabled outside explicitly opted-in disposable WP-CLI tests',array('status'=>403));
   $userId=absint($user_id?:get_current_user_id());
   if(!$userId||$userId!==get_current_user_id()||!user_can($userId,'manage_options'))return new WP_Error('oai_test_fixture_forbidden','Disposable test fixture must belong to the current administrator',array('status'=>403));
   self::$disposable_test_user=$userId;
@@ -93,7 +95,7 @@ class OAI_License {
  }
 
  public static function deactivate_local_owner(){
-  if(!self::disposable_test_allowed())return new WP_Error('oai_local_entitlements_disabled','Local licence management is disabled outside disposable localhost tests',array('status'=>403));
+  if(!self::disposable_test_allowed())return new WP_Error('oai_local_entitlements_disabled','Local licence management is disabled outside disposable WP-CLI tests',array('status'=>403));
   self::$disposable_test_user=0;
   return true;
  }

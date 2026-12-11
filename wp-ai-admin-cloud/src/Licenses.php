@@ -76,12 +76,12 @@ final class Licenses {
         if (!in_array($source,[self::SOURCE_AUTOMATIC,self::SOURCE_MANUAL],true)) throw new Fault('invalid_license_source');
         $status=(string)($options['status']??($owner===null?self::UNUSED:self::ACTIVE));
         $status=self::normalizeStatus($status);
-        // A bound licence becomes the account's current entitlement at once.
-        // Issuing it suspended/unused would either strand a paid plan or leak
-        // an unlinked licence, so operators issue active and then suspend.
+        // A bound licence can be ACTIVE (immediate operator grant) or UNUSED
+        // (purchaser-bound key waiting for explicit activation from a paired site).
+        // Unbound licences remain unused until the first valid activation.
         if ($owner===null) {
             if (!in_array($status,[self::UNUSED,self::SUSPENDED],true)) throw new Fault('invalid_license_status');
-        } elseif ($status!==self::ACTIVE) throw new Fault('invalid_license_status');
+        } elseif (!in_array($status,[self::ACTIVE,self::UNUSED],true)) throw new Fault('invalid_license_status');
         if ($owner!==null&&$startsAt>$now) throw new Fault('invalid_license_dates');
 
         $key=self::key(); $id=self::id(); $hash=hash('sha256',$key); $prefix=self::prefix($key);
@@ -92,7 +92,10 @@ final class Licenses {
             }
             $store->execute('INSERT INTO '.$store->table('licenses').' (id,key_hash,key_prefix,owner,plan,quota_scheme,status,activation_limit,activations,issued_at,starts_at,expires_at,activated_at,revoked_at,replaced_by,replaces,comment,issued_by,source,sequence) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',[$id,$hash,$prefix,$owner,$plan,$scheme,$status,$activationLimit,0,$now,$startsAt,$expiresAt,$status===self::ACTIVE?$now:null,null,null,null,$comment,$operator,$source,1]);
             self::event($store,$id,$owner??'','issued',$operator,['plan'=>$plan,'scheme'=>$scheme,'source'=>$source,'status'=>$status,'activation_limit'=>$activationLimit],$now);
-            if ($owner!==null) {
+            // A paid key may be pre-bound to its purchaser but remain UNUSED
+            // until the customer enters it on a paired Native site. Only ACTIVE
+            // bound licences replace the account entitlement at issue time.
+            if ($owner!==null && $status===self::ACTIVE) {
                 self::retireCurrent($store,$owner,$id,$now);
                 self::applyAccount($store,$owner,$plan,$scheme,$id,true);
                 self::event($store,$id,$owner,'plan_applied',$operator,['plan'=>$plan,'scheme'=>$scheme],$now);
@@ -244,14 +247,16 @@ final class Licenses {
             $license=self::refreshExpiry($store,$license,$now);
             if ($license['status']===self::EXPIRED) throw new Fault('license_expired',403);
             $key=self::key(); $id=self::id(); $hash=hash('sha256',$key); $prefix=self::prefix($key);
-            $status=$license['status']===self::SUSPENDED?self::SUSPENDED:($license['owner']===null?self::UNUSED:self::ACTIVE);
+            $status=$license['status']===self::SUSPENDED?self::SUSPENDED:($license['owner']===null||$license['status']===self::UNUSED?self::UNUSED:self::ACTIVE);
             $startsAt=$license['owner']===null?max($now,(int)$license['starts_at']):$now;
-            $store->execute('INSERT INTO '.$store->table('licenses').' (id,key_hash,key_prefix,owner,plan,quota_scheme,status,activation_limit,activations,issued_at,starts_at,expires_at,activated_at,revoked_at,replaced_by,replaces,comment,issued_by,source,sequence) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',[$id,$hash,$prefix,$license['owner'],$license['plan'],$license['quota_scheme'],$status,(int)$license['activation_limit'],0,$now,$startsAt,$license['expires_at'],$status===self::ACTIVE?$now:null,null,null,$licenseId,$license['comment'],$operator,$license['source'],1]);
+            $activatedAt=$license['activated_at']??null;
+            if($status===self::ACTIVE&&$activatedAt===null)$activatedAt=$now;
+            $store->execute('INSERT INTO '.$store->table('licenses').' (id,key_hash,key_prefix,owner,plan,quota_scheme,status,activation_limit,activations,issued_at,starts_at,expires_at,activated_at,revoked_at,replaced_by,replaces,comment,issued_by,source,sequence) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',[$id,$hash,$prefix,$license['owner'],$license['plan'],$license['quota_scheme'],$status,(int)$license['activation_limit'],0,$now,$startsAt,$license['expires_at'],$activatedAt,null,null,$licenseId,$license['comment'],$operator,$license['source'],1]);
             $store->execute('UPDATE '.$store->table('licenses').' SET status=?,replaced_by=?,revoked_at=?,sequence=sequence+1 WHERE id=?',[self::REPLACED,$id,$now,$licenseId]);
             $store->execute('UPDATE '.$store->table('license_activations').' SET status=?,deactivated_at=? WHERE license_id=? AND status=?',['revoked',$now,$licenseId,'active']);
-            if ($license['owner']!==null) {
+            if ($license['owner']!==null && $status===self::ACTIVE) {
                 self::retireCurrent($store,$license['owner'],$id,$now);
-                if ($status===self::ACTIVE) self::applyAccount($store,$license['owner'],$license['plan'],$license['quota_scheme'],$id,true);
+                self::applyAccount($store,$license['owner'],$license['plan'],$license['quota_scheme'],$id,true);
             }
             self::event($store,$licenseId,$license['owner']??'','reissued',$operator,['replacement'=>$id],$now);
             self::event($store,$id,$license['owner']??'','reissue_created',$operator,['replaces'=>$licenseId,'status'=>$status],$now);
@@ -303,9 +308,12 @@ final class Licenses {
             if (in_array($license['status'],[self::REVOKED,self::REPLACED,self::EXPIRED],true)) throw new Fault('license_not_reactivatable',409);
             $license=self::refreshExpiry($store,$license,$now);
             if ($license['status']===self::EXPIRED) throw new Fault('license_expired',403);
-            $status=$license['owner']===null?self::UNUSED:self::ACTIVE;
+            // A bound key with no activation timestamp is still pending; a
+            // suspended already-activated entitlement returns to ACTIVE.
+            $wasActivated=!empty($license['activated_at'])||(int)($license['activations']??0)>0;
+            $status=$license['owner']===null||!$wasActivated?self::UNUSED:self::ACTIVE;
             $store->execute('UPDATE '.$store->table('licenses').' SET status=?,sequence=sequence+1 WHERE id=?',[$status,$licenseId]);
-            if ($license['owner']!==null) {
+            if ($license['owner']!==null && $status===self::ACTIVE) {
                 self::retireCurrent($store,$license['owner'],$licenseId,$now);
                 self::applyAccount($store,$license['owner'],$license['plan'],$license['quota_scheme'],$licenseId,true);
             }
@@ -420,7 +428,7 @@ final class Licenses {
         }
     }
     private static function retireCurrent(Store $store,string $owner,string $keepId,int $now): void {
-        $rows=$store->rows('SELECT id,status FROM '.$store->table('licenses').' WHERE owner=? AND id<>? AND status IN (?,?,?)'.$store->lock(),[$owner,$keepId,self::UNUSED,self::ACTIVE,self::SUSPENDED]);
+        $rows=$store->rows('SELECT id,status FROM '.$store->table('licenses').' WHERE owner=? AND id<>? AND status IN (?,?)'.$store->lock(),[$owner,$keepId,self::ACTIVE,self::SUSPENDED]);
         foreach ($rows as $row) {
             $changed=$store->execute('UPDATE '.$store->table('licenses').' SET status=?,replaced_by=?,revoked_at=?,sequence=sequence+1 WHERE id=? AND status=?',[self::REPLACED,$keepId,$now,$row['id'],$row['status']])->rowCount();
             if ($changed!==1) continue;

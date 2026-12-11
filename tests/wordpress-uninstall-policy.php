@@ -28,6 +28,9 @@ function uninstallPolicyRun(bool $with_guard): string {
         $tableName=$GLOBALS['wpdb']->prefix.'oai_operations';
         $code.='$table='.var_export($tableName,true).';'
             .'echo "uninstall-returned|optin=".rawurlencode((string)get_option("oai_delete_data_on_uninstall","<missing>"))'
+            .'."|db=".rawurlencode((string)$GLOBALS["wpdb"]->get_var("SELECT DATABASE()"))'
+            .'."|prefix=".rawurlencode((string)$GLOBALS["wpdb"]->prefix)'
+            .'."|table_name=".rawurlencode($table)'
             .'."|table=".(($GLOBALS["wpdb"]->get_var($GLOBALS["wpdb"]->prepare("SHOW TABLES LIKE %s",$GLOBALS["wpdb"]->esc_like($table)))===$table)?"1":"0")'
             .'."|db_error=".rawurlencode((string)$GLOBALS["wpdb"]->last_error);';
     } else {
@@ -48,7 +51,12 @@ function uninstallPolicyRun(bool $with_guard): string {
 }
 
 OAI_DB::install();
-OAI_MCP_OAuth::install();
+// Recreate retired OAuth tables as historical schema fixtures. The Native
+// OAuth implementation is intentionally absent from the current plugin.
+foreach(['oai_oauth_clients','oai_oauth_codes','oai_oauth_tokens'] as $legacySuffix){
+ $legacyTable=$wpdb->prefix.$legacySuffix;
+ $wpdb->query('CREATE TABLE IF NOT EXISTS '.$legacyTable.' (id bigint(20) unsigned NOT NULL AUTO_INCREMENT, PRIMARY KEY (id)) ENGINE=InnoDB');
+}
 $table_suffixes=['oai_operations','oai_audit_log','oai_quota_usage','oai_quota_events','oai_oauth_clients','oai_oauth_codes','oai_oauth_tokens'];
 $tables=[];
 foreach($table_suffixes as $suffix){$tables[]=$wpdb->prefix.$suffix;uninstallPolicyAssert(uninstallPolicyTableExists($wpdb->prefix.$suffix),'Missing fixture table '.$suffix);}
@@ -67,6 +75,10 @@ $static_options=[
  'oai_site_id'=>'fixture-site-id',
  'oai_test_automation'=>['enabled'=>true],
  'oai_oauth_pruned_at'=>1234567890,
+ 'oai_gateway_active_credential_hash'=>str_repeat('f',64),
+ 'oai_gateway_paired'=>1,
+ 'oai_native_auth_cutover_v1'=>'1',
+ 'oai_native_mcp_toggle_retired_v1'=>'1',
 ];
 foreach($static_options as $key=>$value)update_option($key,$value,false);
 update_option('oai_third_party_sentinel','must-survive',false);
@@ -75,6 +87,9 @@ delete_option('oai_delete_data_on_uninstall');
 $dynamic_options=[
  'oai_pair_code_'.str_repeat('a',64)=>['state'=>'fixture'],
  'oai_pair_credential_'.str_repeat('b',64)=>['token'=>'fixture'],
+ 'oai_pair_exchange_'.str_repeat('f',64)=>['token_ciphertext'=>'sealed-fixture'],
+ 'oai_pair_browser_state_'.str_repeat('9',64)=>['expires'=>time()+600],
+ 'oai_site_assertion_'.str_repeat('e',32)=>time()+60,
  'oai_operation_lease_999999'=>['token_hash'=>'fixture'],
  'oai_media_creation_'.str_repeat('c',64)=>['claim'=>'fixture'],
  'oai_cloud_usage_'.str_repeat('d',32)=>['used'=>1],
@@ -90,6 +105,10 @@ $transients=['oai_rl_fixture','oai_cimd_fixture','oai_oauth_login_fixture','oai_
 foreach($transients as $key)set_transient($key,'fixture',600);
 $pair_code='oai_pair_code_'.str_repeat('a',64);
 wp_schedule_single_event(time()+3600,'oai_gateway_pair_cleanup',array($pair_code));
+$browser_state='oai_pair_browser_state_'.str_repeat('9',64);
+wp_schedule_single_event(time()+600,'oai_gateway_pair_cleanup',array($browser_state));
+$assertion_key='oai_site_assertion_'.str_repeat('e',32);
+wp_schedule_single_event(time()+60,'oai_gateway_assertion_cleanup',array($assertion_key));
 $post_id=wp_insert_post(['post_title'=>'WP AI Admin uninstall sentinel','post_type'=>'page','post_status'=>'draft'],true);
 uninstallPolicyAssert(!is_wp_error($post_id)&&$post_id>0,'Unable to create page sentinel');
 
@@ -112,9 +131,12 @@ $assert_preserved('malformed opt-in');
 
 update_option('oai_delete_data_on_uninstall','1',false);
 $uninstallDiagnostic=uninstallPolicyRun(true);
+// The uninstall worker performs DDL on a separate connection. Reconnect the
+// parent before verifying table absence so no connection-local metadata is reused.
+$wpdb->close();$wpdb->db_connect(false);$wpdb->flush();
 foreach($tables as $table) {
     if(uninstallPolicyTableExists($table)) {
-        throw new RuntimeException('Opt-in did not remove plugin table '.$table.'; worker='.$uninstallDiagnostic);
+        throw new RuntimeException('Opt-in did not remove plugin table '.$table.'; worker='.$uninstallDiagnostic.'; parent_db='.(string)$wpdb->get_var('SELECT DATABASE()').'; parent_prefix='.$wpdb->prefix.'; parent_last_error='.$wpdb->last_error);
     }
 }
 foreach(array_keys($static_options) as $key)uninstallPolicyAssert(!uninstallPolicyOptionExists($key),'Opt-in did not remove option '.$key);
@@ -128,7 +150,11 @@ foreach($transients as $key){
     uninstallPolicyAssert(!uninstallPolicyOptionExists('_transient_timeout_'.$key),'Opt-in left transient timeout '.$key);
 }
 $cron=uninstallPolicyOptionValue('cron');$cron_found=false;
-foreach((array)$cron as $timestamp=>$hooks)if(isset($hooks['oai_gateway_pair_cleanup']))$cron_found=true;
+foreach((array)$cron as $timestamp=>$hooks){
+ if(isset($hooks['oai_gateway_pair_cleanup']))$cron_found=true;
+ if(isset($hooks['oai_gateway_assertion_cleanup']))$assertion_cron_found=true;
+}
 uninstallPolicyAssert(!$cron_found,'Opt-in left pairing cleanup cron event');
+uninstallPolicyAssert(empty($assertion_cron_found),'Opt-in left signed assertion cleanup cron event');
 
 echo "PASS: uninstall guard, missing/malformed opt-in preservation, explicit cleanup allowlist, unrelated content/table/option preservation, transient and cron cleanup verified".PHP_EOL;

@@ -57,7 +57,7 @@ final class OAuth {
     }
     private function issue(array $grant,int $now): array {
         $scopes=json_decode($grant['scopes'],true);$sites=json_decode($grant['sites'],true);
-        $token=$this->core->mint($grant['owner'],$sites,array_values(array_intersect($scopes,['mcp:read','mcp:write'])),$now);
+        $token=$this->core->mint($grant['owner'],$sites,array_values(array_intersect($scopes,['mcp:read','mcp:write'])),$now,Core::SESSION_TTL);
         $this->store->execute('INSERT INTO '.$this->store->table('oauth_access').' (hash,grant_id,resource) VALUES (?,?,?)',[hash('sha256',$token['access_token']),$grant['id'],$grant['resource']]);
         $token['scope']=implode(' ',$scopes);$token['resource']=$grant['resource'];unset($token['site_ids']);
         return $token;
@@ -65,27 +65,31 @@ final class OAuth {
     public function exchange(array $p,int $now,callable $eligible): array {
         if(!is_string($p['client_id']??null))throw new Fault('invalid_client',401);
         $this->client($p['client_id']);
-        if(($p['grant_type']??'')==='authorization_code') {
-            foreach(['code','redirect_uri','code_verifier','resource'] as $k)if(!is_string($p[$k]??null))throw new Fault('invalid_request');
-            if(!preg_match('/^[A-Za-z0-9._~-]{43,128}$/D',$p['code_verifier']))throw new Fault('invalid_grant');
-            return $this->store->transaction(function()use($p,$now,$eligible){
-                $hash=hash('sha256',$p['code']);
-                // Discover owner without a row lock, then establish the global
-                // account-first lock order shared with suspension/connect/mint.
-                $probe=$this->store->row('SELECT owner FROM '.$this->store->table('oauth_codes').' WHERE hash=?',[$hash]);
-                if(!$probe)throw new Fault('invalid_grant');
-                try { $this->core->assertActiveAccount((string)$probe['owner'],true,$now); }
-                catch(Fault $e) { if($e->reason==='account_unavailable')throw new Fault('invalid_grant'); throw $e; }
-                $c=$this->store->row('SELECT * FROM '.$this->store->table('oauth_codes').' WHERE hash=?'.$this->store->lock(),[$hash]);
-                if(!$c||$c['owner']!==$probe['owner']||(int)$c['used']!==0||(int)$c['expires']<=$now||$c['client']!==$p['client_id']||$c['redirect']!==$p['redirect_uri']||$c['resource']!==$p['resource']||$c['resource']!==$this->resource||!hash_equals($c['challenge'],Security::b64(hash('sha256',$p['code_verifier'],true))))throw new Fault('invalid_grant');
-                if(!$eligible($c['owner']))throw new Fault('access_denied',403);
-                $grant=['id'=>bin2hex(random_bytes(16)),'owner'=>$c['owner'],'client'=>$c['client'],'resource'=>$c['resource'],'scopes'=>$c['scopes'],'sites'=>$c['sites'],'expires'=>$now+2592000];
-                $this->store->execute('UPDATE '.$this->store->table('oauth_codes').' SET used=1 WHERE hash=?',[$c['hash']]);
-                $this->store->execute('INSERT INTO '.$this->store->table('oauth_grants').' (id,owner,client,resource,scopes,sites,expires) VALUES (?,?,?,?,?,?,?)',array_values($grant));
-                return $this->issue($grant,$now);
-            });
-        }
-        throw new Fault('unsupported_grant_type');
+        if(($p['grant_type']??'')!=='authorization_code')throw new Fault('unsupported_grant_type');
+        foreach(['code','redirect_uri','code_verifier','resource'] as $k)if(!is_string($p[$k]??null))throw new Fault('invalid_request');
+        if(!preg_match('/^[A-Za-z0-9._~-]{43,128}$/D',$p['code_verifier']))throw new Fault('invalid_grant');
+
+        // Validate the immutable code binding and provision/check the server
+        // account before opening the transaction. The eligible callback may
+        // idempotently create the default FREE licence and must never perform
+        // nested DDL/licence transactions while the OAuth code row is locked.
+        $hash=hash('sha256',$p['code']);
+        $probe=$this->store->row('SELECT owner,client,redirect,resource,challenge,expires,used FROM '.$this->store->table('oauth_codes').' WHERE hash=?',[$hash]);
+        if(!$probe||(int)$probe['used']!==0||(int)$probe['expires']<=$now||$probe['client']!==$p['client_id']||$probe['redirect']!==$p['redirect_uri']||$probe['resource']!==$p['resource']||$probe['resource']!==$this->resource||!hash_equals($probe['challenge'],Security::b64(hash('sha256',$p['code_verifier'],true))))throw new Fault('invalid_grant');
+        if(!$eligible((string)$probe['owner']))throw new Fault('access_denied',403);
+
+        return $this->store->transaction(function()use($p,$now,$hash,$probe){
+            // Re-check the active account and every one-use code binding while
+            // holding the account-first lock order shared with suspension/mint.
+            try { $this->core->assertActiveAccount((string)$probe['owner'],true,$now); }
+            catch(Fault $e) { if($e->reason==='account_unavailable')throw new Fault('invalid_grant'); throw $e; }
+            $c=$this->store->row('SELECT * FROM '.$this->store->table('oauth_codes').' WHERE hash=?'.$this->store->lock(),[$hash]);
+            if(!$c||$c['owner']!==$probe['owner']||(int)$c['used']!==0||(int)$c['expires']<=$now||$c['client']!==$p['client_id']||$c['redirect']!==$p['redirect_uri']||$c['resource']!==$p['resource']||$c['resource']!==$this->resource||!hash_equals($c['challenge'],Security::b64(hash('sha256',$p['code_verifier'],true))))throw new Fault('invalid_grant');
+            $grant=['id'=>bin2hex(random_bytes(16)),'owner'=>$c['owner'],'client'=>$c['client'],'resource'=>$c['resource'],'scopes'=>$c['scopes'],'sites'=>$c['sites'],'expires'=>$now+2592000];
+            $this->store->execute('UPDATE '.$this->store->table('oauth_codes').' SET used=1 WHERE hash=?',[$c['hash']]);
+            $this->store->execute('INSERT INTO '.$this->store->table('oauth_grants').' (id,owner,client,resource,scopes,sites,expires) VALUES (?,?,?,?,?,?,?)',array_values($grant));
+            return $this->issue($grant,$now);
+        });
     }
     private function revokeGrant(string $id): void {
         $this->store->execute('UPDATE '.$this->store->table('oauth_grants').' SET revoked=1 WHERE id=?',[$id]);

@@ -4,7 +4,7 @@ Tags: ai, mcp, woocommerce, elementor, gutenberg
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 8.2
-Stable tag: 2.1.20
+Stable tag: 2.1.21
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -84,11 +84,11 @@ Supported operations retain a before-state for conflict-checked rollback. Rollba
 
 = Which AI assistants can connect? =
 
-WP AI Admin exposes an MCP connection for compatible clients. The client must support the authentication and connection method configured for your site. Availability may also depend on the client's product, plan and settings.
+Native does not provide a standalone local MCP/OAuth connection screen. Pairing is initiated and managed in the WP AI Admin Cloud cabinet. The Native MCP REST endpoint remains an internal transport for Cloud Core and accepts only short-lived, signed Cloud Core site assertions. Compatible AI clients connect through the Cloud cabinet; availability may also depend on the client's product, plan and settings.
 
 = Do I need WP AI Admin Cloud? =
 
-Direct Native MCP/OAuth access is limited to read-only tools. Billable MCP/Agent actions and all Native MCP writes must go through an active WP AI Admin Cloud Gateway connection so the server can authorize and account for usage. The Cloud service is the source of truth for licences, plans and quotas; an unpaired or unverified Native site has no local tariff fallback.
+Native-local MCP/OAuth authorization and token issuance are retired. All AI requests, including reads and writes, are brokered by WP AI Admin Cloud, which authenticates the account and site, applies permissions, and accounts for usage. The Cloud service is the sole source of truth for licences, plans and quotas; an unpaired, disconnected or unverified Native site has no local tariff or authorization fallback.
 
 = Are WooCommerce and Elementor required? =
 
@@ -114,7 +114,7 @@ The plugin stores operation records and audit data required for verification and
 
 == Uninstall and data retention ==
 
-By default, uninstall preserves local operation history, audit records, OAuth connections, pairing identity and license settings. To remove plugin-owned data, an administrator must explicitly enable the uninstall deletion option in the dashboard before deleting the plugin. Deactivation and upgrades do not delete this data. WordPress pages, products, media, users and other plugins' data are not removed. On Multisite, consent is checked separately for each site.
+By default, uninstall preserves local operation history, audit records, Cloud pairing identity and license settings. Native-local OAuth clients, authorization codes and tokens are retired and are not retained. To remove plugin-owned data, an administrator must explicitly enable the uninstall deletion option in the dashboard before deleting the plugin. Deactivation and upgrades do not delete this data. WordPress pages, products, media, users and other plugins' data are not removed. On Multisite, consent is checked separately for each site.
 
 == Support ==
 
@@ -123,6 +123,12 @@ For usage questions, use the plugin's WordPress.org support forum when available
 For security issues, follow the private reporting instructions in the project's SECURITY.md file: https://github.com/darcreid163/okean-ai-admin/blob/main/SECURITY.md
 
 == Changelog ==
+
+= 2.1.21 =
+* Security: remove the Native local OAuth server, local token issuance and local MCP entitlement/quota authorization; paired-site credentials are accepted only from Cloud Core.
+* Security: Cloud Core is the sole authority for account eligibility, FREE/paid licences, activation keys, tariffs, quota and 12-hour MCP sessions.
+* Fix: make server entitlement eligibility use the Cloud Core account/licence registry; preserve only exact owner-bound legacy migration receipts.
+* Compatibility: preserve existing site pairing credentials and the wp-admin manual sandbox approval lifecycle.
 
 = 2.1.20 =
 * Quota accounting and paid calendar terms use Europe/Moscow.
@@ -148,6 +154,9 @@ For security issues, follow the private reporting instructions in the project's 
 * Earlier security, compatibility and lifecycle improvements.
 
 == Upgrade Notice ==
+
+= 2.1.21 =
+Cloud Core now owns all account, licence, tariff, quota and AI authorization decisions. Update Native and Cloud Core as a matched pair; do not uninstall the Native plugin during upgrade, so existing site pairing credentials and WordPress sandbox records remain intact. Manual wp-admin sandbox approvals remain available.
 
 = 2.1.19 =
 Cloud now owns all plan and quota decisions. Paired sites display the signed server entitlement; unpaired or unverified sites no longer receive a local Free fallback. Reconnect a site if its existing pairing does not provide a current signed usage projection. As a safety measure, the build update disables AI Lifecycle Control and Test Automation sessions; an administrator must review and re-enable them if still required.

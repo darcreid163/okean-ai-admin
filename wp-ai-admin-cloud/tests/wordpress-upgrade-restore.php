@@ -28,9 +28,35 @@ function cloudUpgradeMcp(string $token,string $method,array $params): WP_REST_Re
 }
 final class CloudUpgradeTransport implements Transport {
     public int $executions=0;
+    public function __construct(private readonly string $publicKey,private readonly bool $requireSigned=true) {}
+    private function decode(string $value): string|false {
+        return base64_decode(strtr($value,'-_','+/').str_repeat('=',(4-strlen($value)%4)%4),true);
+    }
     public function rpc(string $home,string $token,array $request): array {
-        $expected=['https://upgrade-a.example.com'=>'synthetic-cloud-site-a-token','https://upgrade-b.example.com'=>'synthetic-cloud-site-b-token'];
-        cloudUpgradeAssert(isset($expected[$home]) && hash_equals($expected[$home],$token),'Sealed site credential changed');
+        if(!$this->requireSigned) {
+            $expected=['https://upgrade-a.example.com'=>'synthetic-cloud-site-a-token','https://upgrade-b.example.com'=>'synthetic-cloud-site-b-token'];
+            cloudUpgradeAssert(isset($expected[$home])&&hash_equals($expected[$home],$token),'Historical sealed site credential changed');
+        } else {
+            cloudUpgradeAssert(str_starts_with($token,'wpai_site_'),'Cloud Core sent a legacy long-lived site bearer to Native');
+            $parts=explode('.',substr($token,strlen('wpai_site_')),2);
+            cloudUpgradeAssert(count($parts)===2,'Signed site assertion is malformed');
+            $payload=$this->decode($parts[0]);$signature=$this->decode($parts[1]);$public=$this->decode($this->publicKey);
+            $claims=is_string($payload)?json_decode($payload,true):null;
+            cloudUpgradeAssert(is_array($claims)&&is_string($signature)&&is_string($public)
+                &&sodium_crypto_sign_verify_detached($signature,"OAI-SITE-AUTH-V1\n".$parts[0],$public),'Cloud Core site assertion signature invalid');
+            cloudUpgradeAssert(($claims['site_url']??'')===$home
+                &&($claims['request_hash']??'')===hash('sha256',Security::canonical($request))
+                &&($claims['issuer']??'')==='okean-cloud-gateway'
+                &&($claims['audience']??'')==='wpai-admin-native'
+                &&($claims['expires_at']??0)-($claims['issued_at']??0)===60,'Cloud Core site assertion binding/TTL invalid');
+            if(($claims['purpose']??'')==='pairing_proof') {
+                cloudUpgradeAssert(array_key_exists('site_id',$claims)&&$claims['site_id']===null
+                    &&($request['params']['name']??'')==='system_manifest','Pairing proof was not limited to system_manifest');
+            } else {
+                cloudUpgradeAssert(($claims['purpose']??'')==='dispatch'
+                    &&is_string($claims['site_id']??null)&&preg_match('/^reg_[a-f0-9]{32}$/D',$claims['site_id'])===1,'MCP dispatch assertion lacks a registered site binding');
+            }
+        }
         if ($request['method']==='tools/list') return ['jsonrpc'=>'2.0','id'=>$request['id'],'result'=>['tools'=>[['name'=>'wp_get_site','inputSchema'=>['type'=>'object']],['name'=>'operation_apply','inputSchema'=>['type'=>'object']]]]];
         if (($request['params']['name']??'')==='system_manifest') return ['jsonrpc'=>'2.0','id'=>$request['id'],'result'=>['content'=>[['type'=>'text','text'=>Security::canonical(['plugin_name'=>'WP AI Admin','site_id'=>'synthetic-site-'.hash('sha256',$home),'installation_id'=>'synthetic-install-'.hash('sha256',$home),'release'=>['production_defaults'=>['direct_live_writes'=>false]]])]]]];
         $this->executions++;
@@ -166,7 +192,7 @@ if (WPAI_CLOUD_VERSION==='0.3.13-dev') {
 $expectBatch=in_array($phase,['upgraded','repeat','upgraded-again'],true);
 cloudUpgradeAssert(WordPress::operatorCore()->batchAvailable()===$expectBatch,'Batch state does not match the installed source');
 $keys=Settings::keys(); $vault=new Vault($keys['vault']); $signer=new Signer($keys['signing']);
-$transport=new CloudUpgradeTransport();
+$transport=new CloudUpgradeTransport($signer->publicKey(),WPAI_CLOUD_VERSION==='0.3.13-dev');
 $core=new Core($store,$vault,$transport,Settings::policy(),$signer);
 $oauth=WordPress::oauth();
 if($phase==='seed') {

@@ -102,13 +102,23 @@ final class Reconciliation {
                 if ((string)$license['plan']!==(string)$payment['plan'] || (string)$license['quota_scheme']!=='tariffs_v3') {
                     self::add($issues,'license_plan_mismatch',$orderId,'План или схема лицензии не совпадает с платёжной записью.');
                 }
-                if (in_array((string)$payment['status'],['settled','partially_refunded'],true)
-                    && !in_array((string)$license['status'],[Licenses::ACTIVE,Licenses::SUSPENDED],true)
-                    && empty($license['replaced_by'])) {
-                    self::add($issues,'settled_payment_license_inactive',$orderId,'Оплаченный платёж числится действующим, но лицензия не active/suspended.');
+                $licenseStatus=(string)$license['status'];
+                $validReplaced=false;
+                if($licenseStatus===Licenses::REPLACED && !empty($license['replaced_by'])) {
+                    $successor=$store->row('SELECT owner,status FROM '.$store->table('licenses').' WHERE id=?',[(string)$license['replaced_by']]);
+                    // Replaced is an immutable historical state. Its successor
+                    // may later be activated, suspended, expired or refunded; the
+                    // old paid order must still reconcile as superseded, not lost.
+                    $validReplaced=$successor && (string)$successor['owner']===$owner;
                 }
-                if ((string)$payment['status']==='refunded' && (string)$license['status']===Licenses::ACTIVE) {
-                    self::add($issues,'refunded_payment_license_active',$orderId,'Полный возврат записан в Cloud, но связанная лицензия остаётся активной.');
+                if (in_array((string)$payment['status'],['settled','partially_refunded'],true)
+                    && !in_array($licenseStatus,[Licenses::ACTIVE,Licenses::SUSPENDED,Licenses::UNUSED],true)
+                    && !$validReplaced) {
+                    self::add($issues,'settled_payment_license_inactive',$orderId,'Оплаченная лицензия не активирована, не ожидает активации и не имеет действующей замены.');
+                }
+                if ((string)$payment['status']==='refunded'
+                    && in_array($licenseStatus,[Licenses::ACTIVE,Licenses::SUSPENDED,Licenses::UNUSED],true)) {
+                    self::add($issues,'refunded_payment_license_usable',$orderId,'Полный возврат записан в Cloud, но связанная лицензия ещё может быть использована.');
                 }
             }
 

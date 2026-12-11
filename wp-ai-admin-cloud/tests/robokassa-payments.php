@@ -61,6 +61,7 @@ function robokassaPaymentCheck(bool $ok,string $message): void {
 }
 function runRobokassaPaymentsTests(\WPAICloudGateway\Store $store,\WPAICloudGateway\Core $core): void {
     $owner='991';
+    $now=time();
     $baseOrderId=random_int(100000000,999999999);
     $transactionSeed=bin2hex(random_bytes(8));
     $core->ensureAccount($owner);
@@ -72,7 +73,9 @@ function runRobokassaPaymentsTests(\WPAICloudGateway\Store $store,\WPAICloudGate
     $first=\WPAICloudGateway\WooCommercePayments::settle($store,$policy,$order,new \WPAICloudGateway\Vault(str_repeat('z',32)));
     robokassaPaymentCheck($first['settled']===true && $first['idempotent']===false,'first verified order must issue a licence');
     $license=$store->row('SELECT * FROM '.$store->table('licenses').' WHERE id=?',[$first['license_id']]);
-    robokassaPaymentCheck($license!==null && $license['owner']===$owner && $license['plan']==='pro' && $license['quota_scheme']==='tariffs_v3','licence must be bound to the registered Woo customer');
+    $freeAfterPurchase=$store->row('SELECT plan,license_id FROM '.$store->table('accounts').' WHERE owner=?',[$owner]);
+    robokassaPaymentCheck($license!==null && $license['owner']===$owner && $license['plan']==='pro' && $license['quota_scheme']==='tariffs_v3' && $license['status']===\WPAICloudGateway\Licenses::UNUSED,'purchased licence must be bound to the buyer but remain unused until key activation');
+    robokassaPaymentCheck($freeAfterPurchase['plan']==='free' && $freeAfterPurchase['license_id']!==$first['license_id'],'payment settlement must not activate a paid plan before the customer enters the key');
     robokassaPaymentCheck($license['expires_at']!==null && (int)$license['expires_at']>(int)$license['starts_at'],'paid licence must have a finite expiry');
     $delivery=$store->row('SELECT * FROM '.$store->table('license_deliveries').' WHERE order_id=?',[(string)$order->get_id()]);
     robokassaPaymentCheck($delivery!==null && $delivery['owner']===$owner && $delivery['license_id']===$first['license_id'],'paid settlement must create an order-scoped delivery row');
@@ -80,6 +83,13 @@ function runRobokassaPaymentsTests(\WPAICloudGateway\Store $store,\WPAICloudGate
     $deliveryVault=new \WPAICloudGateway\Vault(str_repeat('z',32));
     $revealed=\WPAICloudGateway\LicenseDelivery::reveal($store,$deliveryVault,(string)$order->get_id(),$owner,time());
     robokassaPaymentCheck(preg_match(\WPAICloudGateway\Licenses::KEY_PATTERN,$revealed)===1,'one-time reveal must return the generated key');
+    $siteHome='https://robokassa-activation-'.$transactionSeed.'.example.com';
+    $siteStatusKey=hash('sha256','site-status-'.$transactionSeed);
+    $site=$core->connect($owner,$siteHome,'fixture-site-token-'.$transactionSeed,$now,false,hash('sha256',$siteStatusKey));
+    $activation=$core->siteActivateLicense($siteHome,$siteStatusKey,$revealed,time());
+    robokassaPaymentCheck($activation['activated']===true&&$activation['site_id']===$site['id'],'the paired-site Cloud endpoint must activate the purchased key');
+    $paidAfterActivation=$store->row('SELECT plan,license_id FROM '.$store->table('accounts').' WHERE owner=?',[$owner]);
+    robokassaPaymentCheck($paidAfterActivation['plan']==='pro'&&$paidAfterActivation['license_id']===$first['license_id'],'the plan must change only after server-side key activation');
     try { \WPAICloudGateway\LicenseDelivery::reveal($store,$deliveryVault,(string)$order->get_id(),$owner,time()); throw new RuntimeException('Robokassa payment test failed: reveal replay returned key'); }
     catch (\WPAICloudGateway\Fault $e) { robokassaPaymentCheck($e->reason==='license_reveal_already_consumed','reveal replay must be rejected'); }
     $consumed=$store->row('SELECT reveal_ciphertext,reveal_consumed,email_ciphertext FROM '.$store->table('license_deliveries').' WHERE order_id=?',[(string)$order->get_id()]);
@@ -95,6 +105,13 @@ function runRobokassaPaymentsTests(\WPAICloudGateway\Store $store,\WPAICloudGate
     $renewal=new WC_Order($baseOrderId+2,991,[new WC_Order_Item_Product(296,'WPAI-PRO-1M',1499)],1499.0,'RUB','robokassa','rk-op-'.$transactionSeed.'-renewal');
     $second=\WPAICloudGateway\WooCommercePayments::settle($store,$policy,$renewal,new \WPAICloudGateway\Vault(str_repeat('z',32)));
     robokassaPaymentCheck((int)$second['expires_at']>(int)$first['expires_at'],'same-plan renewal must extend from the existing expiry');
+    $secondBeforeActivation=$store->row('SELECT plan,license_id FROM '.$store->table('accounts').' WHERE owner=?',[$owner]);
+    robokassaPaymentCheck($secondBeforeActivation['plan']==='pro'&&$secondBeforeActivation['license_id']===$first['license_id'],'renewal purchase must leave the current entitlement in place until the new key is entered');
+    $secondDeliveryKey=\WPAICloudGateway\LicenseDelivery::reveal($store,new \WPAICloudGateway\Vault(str_repeat('z',32)),(string)$renewal->get_id(),$owner,time());
+    $secondActivation=$core->siteActivateLicense($siteHome,$siteStatusKey,$secondDeliveryKey,time());
+    robokassaPaymentCheck($secondActivation['activated']===true&&$secondActivation['idempotent']===false,'renewal key must activate through the paired site');
+    $secondCurrent=$store->row('SELECT plan,license_id FROM '.$store->table('accounts').' WHERE owner=?',[$owner]);
+    robokassaPaymentCheck($secondCurrent['plan']==='pro'&&$secondCurrent['license_id']===$second['license_id'],'activated renewal must become the account entitlement');
 
 
     // A confirmed full refund of the current order revokes only the matching
@@ -118,6 +135,9 @@ function runRobokassaPaymentsTests(\WPAICloudGateway\Store $store,\WPAICloudGate
     // Partial refunds are recorded but must never reduce or revoke the active plan.
     $thirdOrder=new WC_Order($baseOrderId+5,991,[new WC_Order_Item_Product(296,'WPAI-PRO-1M',1499)],1499.0,'RUB','robokassa','rk-op-'.$transactionSeed.'-third');
     $third=\WPAICloudGateway\WooCommercePayments::settle($store,$policy,$thirdOrder,new \WPAICloudGateway\Vault(str_repeat('z',32)));
+    $thirdKey=\WPAICloudGateway\LicenseDelivery::reveal($store,new \WPAICloudGateway\Vault(str_repeat('z',32)),(string)$thirdOrder->get_id(),$owner,time());
+    $thirdActivation=$core->siteActivateLicense($siteHome,$siteStatusKey,$thirdKey,time());
+    robokassaPaymentCheck($thirdActivation['activated']===true,'third paid key must activate before partial-refund tests');
     $partial=\WPAICloudGateway\WooCommercePayments::refund($store,$policy,$thirdOrder,'rk_refund_partial_'.$transactionSeed,300.0,false);
     robokassaPaymentCheck($partial['outcome']==='partial_recorded' && $partial['entitlement_revoked']===false,'partial refund must be ledger-only');
     $activeAfterPartial=$store->row('SELECT plan,license_id FROM '.$store->table('accounts').' WHERE owner=?',[$owner]);
@@ -139,9 +159,13 @@ function runRobokassaPaymentsTests(\WPAICloudGateway\Store $store,\WPAICloudGate
     $partialTwo=\WPAICloudGateway\WooCommercePayments::refund($store,$policy,$fourthOrder,'rk_refund_part2_'.$transactionSeed,1198.75,true);
     robokassaPaymentCheck($partialTwo['refund_kind']==='partial' && !$partialTwo['entitlement_revoked'],'pending earlier refund means the later callback is not yet cumulatively full');
     $partialOne=\WPAICloudGateway\WooCommercePayments::refund($store,$policy,$fourthOrder,'rk_refund_part1_'.$transactionSeed,300.25,false);
-    robokassaPaymentCheck($partialOne['refund_kind']==='full' && $partialOne['entitlement_revoked'],'cumulative confirmed refunds must revoke after reaching paid total');
+    robokassaPaymentCheck($partialOne['refund_kind']==='full' && $partialOne['outcome']==='pending_license_revoked' && $partialOne['license_revoked']===true && $partialOne['entitlement_revoked']===false,'cumulative full refund must revoke an unused key without revoking the active account entitlement');
     $fourthLicense=$store->row('SELECT status FROM '.$store->table('licenses').' WHERE id=?',[$fourth['license_id']]);
     robokassaPaymentCheck($fourthLicense['status']==='revoked','out-of-order partial completion did not revoke current licence');
+    $accountAfterPendingRefund=$store->row('SELECT plan,license_id FROM '.$store->table('accounts').' WHERE owner=?',[$owner]);
+    robokassaPaymentCheck($accountAfterPendingRefund['plan']==='pro'&&$accountAfterPendingRefund['license_id']===$third['license_id'],'refunding an unused pending key must not revoke the already active account plan');
+    $pendingRefundReplay=\WPAICloudGateway\WooCommercePayments::refund($store,$policy,$fourthOrder,'rk_refund_part1_'.$transactionSeed,300.25,false);
+    robokassaPaymentCheck($pendingRefundReplay['idempotent']===true&&$pendingRefundReplay['license_revoked']===true&&$pendingRefundReplay['entitlement_revoked']===false,'replayed pending-key refund must remain idempotent without claiming an account entitlement was revoked');
 
     // Read-only reconciliation must detect no inconsistencies in the valid
     // fixture set and must not mutate either payment or refund ledgers.
@@ -256,7 +280,7 @@ function runRobokassaPaymentsTests(\WPAICloudGateway\Store $store,\WPAICloudGate
     robokassaPaymentCheck($racePaymentBefore['status']==='settled' && $raceDeliveryBefore['email_status']==='sent' && $raceDeliveryBefore['email_ciphertext']==='','deferred refund must leave completed email delivery consistent until retry');
     $raceRefund=\WPAICloudGateway\WooCommercePayments::refund($store,$policy,$mailRaceOrder,$raceRequestId,1499.0,true);
     $raceDeliveryAfter=$store->row('SELECT email_status,email_ciphertext FROM '.$store->table('license_deliveries').' WHERE order_id=?',[(string)$mailRaceOrder->get_id()]);
-    robokassaPaymentCheck($raceRefund['entitlement_revoked']===true && $raceDeliveryAfter['email_status']==='revoked' && $raceDeliveryAfter['email_ciphertext']==='','retry must revoke the entitlement and keep delivery secrets erased');
+    robokassaPaymentCheck($raceRefund['entitlement_revoked']===false && $raceRefund['license_revoked']===true && $raceRefund['outcome']==='pending_license_revoked' && $raceDeliveryAfter['email_status']==='revoked' && $raceDeliveryAfter['email_ciphertext']==='','retry must revoke the unused key, not the existing account entitlement, and erase delivery secrets');
 
     // The twelfth attempt is terminal for automatic delivery; no thirteenth
     // attempt may consume the retained encrypted copy.

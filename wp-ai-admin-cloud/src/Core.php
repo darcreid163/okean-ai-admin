@@ -10,6 +10,8 @@ final class Core {
     // fences local settlement; it never proves a remote mutation did not occur.
     public const DISPATCH_LEASE_SECONDS = 300;
     public const MAX_SITES = 50;
+    /** Server-issued MCP access session lifetime: twelve hours. */
+    public const SESSION_TTL = 43200;
     public const READ_TOOLS = ['woodmart_status','woodmart_list_settings','woodmart_get_setting','wp_get_site','wp_inspect_html','wp_visual_qa_start','wp_visual_qa_result','system_page_qa_run','wp_get_theme_mods','wp_list_plugins','wp_list_themes','wp_list_post_types','wp_list_taxonomies','wp_list_media','wp_list_menus','wp_list_options','wp_list_users','wp_list_comments','wp_list_widgets','wp_health','wp_diagnostics','wp_list_operations','operation_get','operation_verify','operation_proof','operation_preview_link','wp_list_files','wp_search_files','wp_execution_readiness','elementor_get_structure','elementor_get_widget','elementor_get_schema','elementor_get_globals','elementor_get_container','elementor_get_page_layout','woocommerce_get_product','operation_get_receipt','gutenberg_get_blocks','gutenberg_get_outline','gutenberg_locate_block','builder_catalog','builder_detect','system_capabilities','wp_read_content','wp_read_post','wp_read_meta','wp_read_option','wp_rest_routes','wp_rest_read','file_read','wp_file_outline','woocommerce_search_products','woocommerce_get_variations','woocommerce_search_orders','woocommerce_get_product_full','operation_status','operation_diff','preview_get','verify_operation','proof_operation','elementor_inspect_page','elementor_inspect_widget','system_manifest','batch_plan','batch_preflight','batch_dry_run','batch_list','batch_status','batch_receipt','batch_proof','file_diff','system_tool_catalog','system_self_test','system_security_status','system_test_automation_status','system_regression_history','system_coverage_report','woocommerce_search_customers','woocommerce_get_customer','woocommerce_get_order','woocommerce_search_coupons','woocommerce_get_coupon','system_security_fuzz'];
     public const FREE_TOOLS = ['operation_get','operation_status','operation_verify','operation_proof','operation_preview_link','operation_get_receipt','operation_diff','operation_rollback','verify_operation','proof_operation','preview_get','batch_receipt','batch_proof','batch_status','batch_list','batch_rollback'];
     public static function units(string $name): int { return in_array(str_replace('.','_',$name),self::FREE_TOOLS,true)?0:1; }
@@ -142,12 +144,33 @@ final class Core {
         });
     }
     private function account(string $owner,bool $lock=false,?int $now=null): array {
+        $now=$now??time();
         $a=$this->store->row('SELECT * FROM '.$this->store->table('accounts').' WHERE owner=?'.($lock?$this->store->lock():''),[$owner]);
         if (!$a || (int)$a['disabled']!==0) throw new Fault('account_unavailable',403);
-        // Historical databases predate the lazy licence schema: accounts.license_id
-        // does not exist until licence provisioning runs. Such accounts keep their
-        // previous entitlement and must not emit an undefined-key warning.
-        if (array_key_exists('license_id',$a) && !empty($a['license_id'])) $a=Licenses::syncAccount($this->store,$this->policy,$owner,$now??time(),$a);
+        if (!array_key_exists('license_id',$a)) {
+            // Pre-licence-schema legacy accounts remain readable only on the
+            // retired legacy quota scheme, whose policy is fail-closed/pending.
+            if ((string)($a['quota_scheme']??'')!==QuotaPolicy::LEGACY) throw new Fault('license_schema_required',503);
+        } elseif (!empty($a['license_id'])) {
+            $a=Licenses::syncAccount($this->store,$this->policy,$owner,$now,$a);
+        } else {
+            // The only unlicensed paid accounts that remain valid are exact,
+            // owner+scheme+plan-bound legacy cutover receipts. New paid access
+            // must always be represented by an active server-issued licence.
+            $plan=(string)($a['plan']??'');
+            $scheme=(string)($a['quota_scheme']??'');
+            if ($plan!=='free') {
+                $receipt=hash('sha256',$owner.'|'.$scheme.'|'.$plan);
+                $approved=$this->store->row(
+                    'SELECT id FROM '.$this->store->table('audit').' WHERE owner=? AND event=? AND request_key=? LIMIT 1',
+                    [$owner,'quota_scheme_retired',$receipt]
+                );
+                if (!$approved) throw new Fault('license_required',403);
+            }
+            // FREE is a server-created baseline entitlement and may be represented
+            // directly by the account row on pre-licence-schema fixtures. Paid plans
+            // still require an active licence or exact legacy migration receipt.
+        }
         QuotaPolicy::terms($this->policy,$a);
         return $a;
     }
@@ -212,7 +235,10 @@ final class Core {
         $this->throttle($owner,'site_proof',$now,10);
         if (!preg_match('/^[A-Za-z0-9._~-]{20,512}$/D',$token)) throw new Fault('invalid_site_token');
         if ($statusHash!==null && !preg_match('/^[a-f0-9]{64}$/D',$statusHash)) throw new Fault('invalid_site_status_hash');
-        $reply=$this->transport->rpc($home,$token,['jsonrpc'=>'2.0','id'=>'cloud-proof-'.bin2hex(random_bytes(8)),'method'=>'tools/call','params'=>['name'=>'system_manifest','arguments'=>(object)[]]]);
+        $proofRequest=['jsonrpc'=>'2.0','id'=>'cloud-proof-'.bin2hex(random_bytes(8)),'method'=>'tools/call','params'=>['name'=>'system_manifest','arguments'=>(object)[]]];
+        if(!$this->signer)throw new Fault('signer_not_configured',503);
+        $proofToken=$this->signer->siteAuthorization($owner,$home,null,'mcp:read',$proofRequest,$now,'pairing_proof');
+        $reply=$this->transport->rpc($home,$proofToken,$proofRequest);
         if (isset($reply['error']) || !empty($reply['result']['isError'])) throw new Fault('site_admin_proof_failed',403);
         $texts=$reply['result']['content']??[]; $manifest=null;
         foreach ($texts as $block) if (($block['type']??'')==='text') { $v=json_decode($block['text']??'',true); if (is_array($v) && isset($v['site_id'],$v['installation_id'])) { $manifest=$v; break; } }
@@ -235,11 +261,18 @@ final class Core {
                 }
                 $id=$existing['status']==='active'?$existing['id']:'reg_'.bin2hex(random_bytes(16));
                 $effectiveStatusHash=$statusHash;
-                if($existing['status']==='active'&&$effectiveStatusHash===null) {
+                $sealedCredential=null;
+                if($existing['status']==='active') {
                     $previous=$this->siteCredential($existing);
-                    $effectiveStatusHash=$previous['status_hash'];
+                    if($effectiveStatusHash===null)$effectiveStatusHash=$previous['status_hash'];
+                    // Preserve ciphertext on a true reconnect. Rotating a pairing
+                    // secret/status key or restoring a revoked registration must
+                    // re-seal against the new credential binding.
+                    if($id===$existing['id']&&hash_equals((string)$previous['token'],$token)
+                        &&$previous['status_hash']===$effectiveStatusHash)$sealedCredential=$existing['token_sealed'];
                 }
-                $this->store->execute('UPDATE '.$this->store->table('sites').' SET id=?,token_sealed=?,status=?,created_at=? WHERE id=?',[$id,$this->sealSiteCredential($token,$owner,$id,$effectiveStatusHash),'active',$now,$existing['id']]);
+                if(!is_string($sealedCredential))$sealedCredential=$this->sealSiteCredential($token,$owner,$id,$effectiveStatusHash);
+                $this->store->execute('UPDATE '.$this->store->table('sites').' SET id=?,token_sealed=?,status=?,created_at=? WHERE id=?',[$id,$sealedCredential,'active',$now,$existing['id']]);
                 $this->store->audit($owner,$id,'site_reconnected','',$now);
                 return ['id'=>$id,'home'=>$home,'plugin_site_id'=>$pluginSite,'installation_id'=>$installation,'status'=>'active'];
             }
@@ -278,9 +311,9 @@ final class Core {
             $this->store->audit($owner,$id,'site_disconnected','',$now);
         });
     }
-    public function mint(string $owner,array $siteIds,array $scopes,int $now,int $ttl=3600): array {
+    public function mint(string $owner,array $siteIds,array $scopes,int $now,int $ttl=self::SESSION_TTL): array {
         if (!$siteIds || count($siteIds)>self::MAX_SITES || !array_is_list($siteIds) || !array_is_list($scopes) || count($scopes)>2 || array_filter($siteIds,fn($v)=>!is_string($v)) || array_filter($scopes,fn($v)=>!is_string($v))) throw new Fault('invalid_token_policy');
-        if (count(array_unique($siteIds,SORT_STRING))!==count($siteIds) || !in_array('mcp:read',$scopes,true) || array_diff($scopes,['mcp:read','mcp:write']) || count(array_unique($scopes))!==count($scopes) || $ttl<60 || $ttl>3600) throw new Fault('invalid_token_policy');
+        if (count(array_unique($siteIds,SORT_STRING))!==count($siteIds) || !in_array('mcp:read',$scopes,true) || array_diff($scopes,['mcp:read','mcp:write']) || count(array_unique($scopes))!==count($scopes) || $ttl<60 || $ttl>self::SESSION_TTL) throw new Fault('invalid_token_policy');
 
         // Serialize bearer issuance with account suspension. Without the account
         // row lock, a mint that read "active" just before suspension could
@@ -299,6 +332,9 @@ final class Core {
         if (!preg_match('/^wpai_cloud_[A-Za-z0-9_-]{43}$/D',$token)) throw new Fault('bearer_required',401);
         $row=$this->store->row('SELECT * FROM '.$this->store->table('tokens').' WHERE hash=? AND revoked=0 AND expires_at>?',[hash('sha256',$token),$now]);
         if (!$row) throw new Fault('invalid_or_expired_token',401);
+        // The token hash has now established the owner; reconcile FREE/licence
+        // state outside any transaction before checking the active account.
+        $this->ensureAccount((string)$row['owner']);
         $this->account($row['owner'],false,$now);
         $this->throttle($row['owner'],'mcp_http',$now,120);
         return ['owner'=>$row['owner'],'scopes'=>json_decode($row['scopes'],true,8,JSON_THROW_ON_ERROR),'site_ids'=>json_decode($row['site_ids'],true,8,JSON_THROW_ON_ERROR),'token_hash'=>$row['hash']];
@@ -518,12 +554,8 @@ final class Core {
         $report['upstream']['attempted']=true;
         try {
             $site=$this->ownedSite($owner,$siteId);
-            $secret=$this->siteCredential($site);
-            $reply=$this->transport->rpc($site['home'],$secret['token'],[
-                'jsonrpc'=>'2.0',
-                'id'=>'cloud-diagnostic-catalog',
-                'method'=>'tools/list',
-            ]);
+            $request=['jsonrpc'=>'2.0','id'=>'cloud-diagnostic-catalog','method'=>'tools/list'];
+            $reply=$this->upstream($site,$request,time(),'mcp:read');
             if (isset($reply['error'])) throw new Fault('upstream_rpc_error',502);
             $tools=$reply['result']['tools']??null;
             if (!is_array($tools) || count($tools)>500) throw new Fault('invalid_upstream_catalog',502);
@@ -562,13 +594,16 @@ final class Core {
         }
         return $report;
     }
-    private function upstream(array $site,array $request): array {
-        $credential=$this->siteCredential($site);
-        return $this->transport->rpc($site['home'],$credential['token'],$request);
+    private function siteAuthorizationToken(array $site,array $request,int $now,string $scope): string {
+        if(!$this->signer)throw new Fault('signer_not_configured',503);
+        return $this->signer->siteAuthorization((string)$site['owner'],(string)$site['home'],(string)$site['id'],$scope,$request,$now,'dispatch');
+    }
+    private function upstream(array $site,array $request,int $now,string $scope): array {
+        return $this->transport->rpc($site['home'],$this->siteAuthorizationToken($site,$request,$now,$scope),$request);
     }
     public function catalog(array $actor,string $siteId,int $now): array {
         $site=$this->authorize($actor,$siteId,'mcp:read',$now);
-        $reply=$this->upstream($site,['jsonrpc'=>'2.0','id'=>'catalog-'.bin2hex(random_bytes(8)),'method'=>'tools/list']);
+        $reply=$this->upstream($site,['jsonrpc'=>'2.0','id'=>'catalog-'.bin2hex(random_bytes(8)),'method'=>'tools/list'],$now,'mcp:read');
         $tools=$reply['result']['tools']??null;
         if (!is_array($tools) || count($tools)>500) throw new Fault('invalid_upstream_catalog',502);
         return $tools;
@@ -743,7 +778,7 @@ final class Core {
         $items=BatchAccounting::items($items);
         $site=$this->authorize($actor,$siteId,'mcp:read',$now);
         foreach($items as $item)if(self::writes($item['tool'],$item['arguments']))$this->authorize($actor,$siteId,'mcp:write',$now);
-        return $this->batchAccounting()->call($actor,$site,$items,$nonce,$stopOnError,$now,fn($scope,$at)=>$this->authorize($actor,$siteId,$scope,$at),fn($at)=>$this->catalog($actor,$siteId,$at));
+        return $this->batchAccounting()->call($actor,$site,$items,$nonce,$stopOnError,$now,fn($scope,$at)=>$this->authorize($actor,$siteId,$scope,$at),fn($at)=>$this->catalog($actor,$siteId,$at),fn($request,$scope,$at)=>$this->upstream($site,$request,$at,$scope));
     }
     public function batchReceipt(array $actor,string $siteId,string $key,int $now): array {
         $this->authorize($actor,$siteId,'mcp:read',$now);
@@ -804,7 +839,8 @@ final class Core {
             } elseif (!in_array($name,$names,true)) {
                 $reply=['jsonrpc'=>'2.0','id'=>$key,'error'=>['code'=>-32602,'message'=>'Unknown site tool']];
             } else {
-                $reply=$this->upstream($site,['jsonrpc'=>'2.0','id'=>$key,'method'=>'tools/call','params'=>['name'=>$name,'arguments'=>$args ?: (object)[]]]);
+                $request=['jsonrpc'=>'2.0','id'=>$key,'method'=>'tools/call','params'=>['name'=>$name,'arguments'=>$args ?: (object)[]]];
+                $reply=$this->upstream($site,$request,$now+max(0,time()-$started),$scope);
             }
             RpcReply::validate($reply,['jsonrpc'=>'2.0','id'=>$key,'method'=>'tools/call']);
             $success=RpcReply::succeeded($reply);

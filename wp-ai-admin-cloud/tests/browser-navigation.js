@@ -51,7 +51,7 @@ async function ready(url, matches) {
   try {
     await Promise.all([
       ready(central+'/fixture-cookies',(response)=>String(response.headers.get('content-type')||'').includes('application/json')),
-      ready(native+'/fixture-site-consent',(_response,body)=>body.includes('Подключить этот сайт?'))
+      ready(native+'/fixture-ready',(_response,body)=>body.includes('ready'))
     ]);
     console.log('[browser-navigation] checkpoint: both isolated PHP origins ready');
     browser = await chromium.launch({headless:true,args:['--no-sandbox']});
@@ -121,8 +121,13 @@ async function ready(url, matches) {
       }
     });
     const response = await page.goto(central+'/wpai-cloud/connect');
+    const portalMarkup=await page.content();
+    verify(portalMarkup.includes('Подключить автоматически'),'Cloud portal must expose browser pairing as the only site connection path');
+    verify(!portalMarkup.includes('Подключить существующим MCP-токеном')&&!portalMarkup.includes('name="site_token"'),'Legacy local MCP-token connection fallback must be absent');
+    verify(!portalMarkup.includes('В тестовом режиме доступно'),'Customer portal must not advertise beta-only site admission');
     const connectCsp=response.headers()['content-security-policy'];
     verify(connectCsp.includes("form-action 'self'"), 'Strict form-action policy missing');
+    verify(response.headers()['referrer-policy']==='origin','Cloud portal must send only its origin to the Native ownership proof endpoint');
     verify(!connectCsp.includes('form-action https:'), 'Policy widened to every HTTPS origin');
     verify(!connectCsp.includes('*'), 'Wildcard source is forbidden in form-action policy');
     await page.locator('input[name=home]').first().fill('https://wpaiadmin.ru');
@@ -139,13 +144,11 @@ async function ready(url, matches) {
       verify(page.url().startsWith(central+'/wpai-cloud/connect'), 'Baseline must block cross-origin form redirect');
       verify(violations.length>0, 'Baseline did not produce CSP form-action violation');
     } else {
-      await page.waitForURL(native+'/fixture-site-consent?state=*',{timeout:5000});
-      verify((await page.content()).includes('Подключить этот сайт?'), 'Second-site consent not reached');
-      verify(violations.length===0, 'Candidate still violates CSP');
-      await page.getByRole('button',{name:'Подключить сайт',exact:true}).click({noWaitAfter:true});
       await page.waitForURL(central+'/wpai-cloud/connect?connected=1',{timeout:5000});
+      verify(violations.length===0, 'Candidate still violates CSP');
+      verify(!page.url().startsWith(native+'/fixture-site-consent'),'Native consent page must not be shown');
       verify((await page.content()).includes('second-site'), 'Second site not shown after callback');
-      verify((await page.content()).includes('Подключено сайтов: <strong>2</strong>'), 'Multi-site account count wrong');
+      verify((await page.content()).includes('Подключено сайтов: <strong>2 из '), 'Multi-site account count or tariff site limit wrong');
       verify((await page.content()).includes('Осталось: 1992'), 'Shared account balance missing');
       const dashboard = await page.content();
       verify(dashboard.includes('История действий'), 'Account action history section missing');

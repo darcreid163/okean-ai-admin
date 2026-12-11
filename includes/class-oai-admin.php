@@ -6,7 +6,7 @@ if (!defined('ABSPATH')) exit;
 class OAI_Admin {
  const ACTION_TABLE_LIMIT=50;
  const OPERATIONS_PER_PAGE=25;
- public static function ensure_token(){
+ public static function sync_build_state(){
   $current_build=defined('OAI_BUILD_ID')?(string)OAI_BUILD_ID:'';
   $previous_build=(string)get_option('oai_runtime_build_id','');
   if($current_build!==''&&($previous_build===''||!hash_equals($previous_build,$current_build))){
@@ -15,55 +15,14 @@ class OAI_Admin {
    update_option('oai_runtime_build_id',$current_build,false);
    if(!defined('OAI_BUILD_CHANGED_THIS_REQUEST'))define('OAI_BUILD_CHANGED_THIS_REQUEST',true);
   }
-  $migration_ok=OAI_DB::migrate_token();
-  $legacy_plain=(string)get_option('oai_bearer_token','');$legacy_alias=(string)get_option('oai_api_token','');
-  if($migration_ok!==true&&($legacy_plain!==''||$legacy_alias!==''))return;
-  $bearer_hash=get_option('oai_bearer_token_hash','');
-  if(!is_string($bearer_hash)||!preg_match('/^[a-f0-9]{64}$/D',$bearer_hash)){
-   $new_token=wp_generate_password(48,false,false);$new_hash=hash('sha256',$new_token);
-   update_option('oai_bearer_token_hash',$new_hash,false);
-   $persisted=get_option('oai_bearer_token_hash','');
-   if(!is_string($persisted)||!hash_equals($new_hash,$persisted))return;
-  }
-  if(!get_option('oai_bearer_user_id',0)){
-   // The bearer token is a read-only API identity, not a local licence owner.
-   // Bind it to the currently authenticated administrator during wp-admin
-   // initialization; never derive identity or entitlement from oai_license.
-   $uid=(is_user_logged_in()&&current_user_can('manage_options'))?absint(get_current_user_id()):0;
-   if($uid && user_can($uid,'manage_options')) update_option('oai_bearer_user_id',$uid,false);
-  }
  }
  public static function dashboard_url(){return admin_url('admin.php?page=okean-ai-admin');}
  public static function menu(){
   add_menu_page('WP AI Admin','WP AI Admin','manage_options','okean-ai-admin',array(__CLASS__,'page'),'dashicons-admin-generic',58);
-  // Register the parent and explicit first child before any connection submenu.
-  // WordPress uses the first child as the top-level link and resolves its page hook from the parent.
+  // The Native dashboard is not a connection manager. Site pairing and access
+  // management are initiated and governed by the Cloud Core cabinet.
   add_submenu_page('okean-ai-admin','WP AI Admin — Рабочий стол','Рабочий стол','manage_options','okean-ai-admin',array(__CLASS__,'page'),0);
-  if(class_exists('OAI_Gateway_Pairing'))OAI_Gateway_Pairing::menu();
  }
- public static function handle_mcp_toggle(){
-  if(!isset($_POST['oai_mcp_state']))return null;
-  if(!current_user_can('manage_options'))return new WP_Error('oai_forbidden','Administrator capability required',array('status'=>403));
-  if(($_SERVER['REQUEST_METHOD']??'')!=='POST')return new WP_Error('oai_mcp_method','MCP settings require POST',array('status'=>405));
-  $nonce=$_POST['_wpnonce']??'';
-  if(!is_string($nonce)||!wp_verify_nonce(wp_unslash($nonce),'oai_mcp_toggle'))return new WP_Error('oai_mcp_nonce','Invalid MCP settings confirmation',array('status'=>403));
-  $state=$_POST['oai_mcp_state'];
-  if(!is_string($state)||!in_array($state,array('enabled','disabled'),true))return new WP_Error('oai_mcp_state','Invalid MCP state',array('status'=>400));
-  $enabled=$state==='enabled';
-  // update_option(false) does not create a missing option because WordPress
-  // treats the missing/default false value as unchanged. Persist the explicit
-  // disabled state so a later read with a different default cannot re-enable MCP.
-  if(get_option('oai_mcp_enabled',null)===null)add_option('oai_mcp_enabled',$enabled,'',false);
-  else update_option('oai_mcp_enabled',$enabled,false);
-  if(!$enabled){
-   if(class_exists('OAI_AI_Lifecycle_Control'))OAI_AI_Lifecycle_Control::disable(get_current_user_id());
-   if(class_exists('OAI_Test_Automation'))OAI_Test_Automation::disable('mcp_disabled',get_current_user_id());
-  }
-  return array('enabled'=>$enabled);
- }
- /** Dashboard "update server quota" button handler: render the confirmation or
-  *  error notice for the server-projection state. Extracted so tests execute the
-  *  exact button path; a missing "$" here is invisible to php -l and green CI. */
  public static function cloud_usage_refresh_notice($fresh_usage){
   $confirmed=in_array($fresh_usage['state'],array('verified','stale'),true);
   $reason=(string)($fresh_usage['reason']??'unknown');
@@ -189,10 +148,6 @@ class OAI_Admin {
    update_option('oai_delete_data_on_uninstall',$enabled,false);
    echo '<div class="notice notice-success"><p>'.esc_html($enabled==='1'?'Согласие на удаление данных при деинсталляции сохранено.':'Данные будут сохранены при удалении плагина.').'</p></div>';
   }
-  $mcp_toggle=self::handle_mcp_toggle();
-  if($mcp_toggle!==null){
-   echo '<div class="notice '.(is_wp_error($mcp_toggle)?'notice-error':'notice-success').'"><p>'.esc_html(is_wp_error($mcp_toggle)?$mcp_toggle->get_error_message():($mcp_toggle['enabled']?'Доступ ИИ включён. Подключите этот сайт через OAuth.':'Доступ ИИ выключен. Автоматические режимы остановлены; OAuth-подключения сохранены.')).'</p></div>';
-  }
   if(isset($_POST['oai_cloud_usage_refresh']) && check_admin_referer('oai_cloud_usage_refresh')){
    echo self::cloud_usage_refresh_notice(OAI_Cloud_Usage::status(true));
   }
@@ -229,22 +184,14 @@ class OAI_Admin {
    echo '<div class="notice '.(is_wp_error($result)?'notice-error':'notice-success').'"><p>'.esc_html(is_wp_error($result)?$result->get_error_message():'Операция #'.$sid.': '.$action.' выполнена.').'</p></div>';
   }
   global $wpdb;
-  if(isset($_POST['oai_disconnect_all']) && check_admin_referer('oai_disconnect_all')){
-   $count=(int)$wpdb->query('UPDATE '.OAI_MCP_OAuth::tokens_table().' SET revoked=1 WHERE revoked=0 AND (expires_at > UTC_TIMESTAMP() OR refresh_expires_at > UTC_TIMESTAMP())');
-   if(class_exists('OAI_AI_Lifecycle_Control'))OAI_AI_Lifecycle_Control::disable(get_current_user_id());
-   if(class_exists('OAI_Test_Automation'))OAI_Test_Automation::disable('disconnect',get_current_user_id());
-   echo '<div class="notice notice-success"><p>'.esc_html(sprintf('Доступ ИИ отключён. Активных OAuth-токенов отозвано: %d.',max(0,$count))).'</p></div>';
-  }
-  $active_clients=(int)$wpdb->get_var('SELECT COUNT(DISTINCT client_id) FROM '.OAI_MCP_OAuth::tokens_table().' WHERE revoked=0 AND (expires_at > UTC_TIMESTAMP() OR refresh_expires_at > UTC_TIMESTAMP())');
   $ai_lifecycle=OAI_AI_Lifecycle_Control::status();
   $cloud_usage=OAI_Cloud_Usage::status();
   $projection=is_array($cloud_usage['projection']??null)?$cloud_usage['projection']:null;
   $server_ready=$projection!==null&&!empty($cloud_usage['available']);
   $quota_pending=$server_ready&&(($projection['quota_status']??'approved')!=='approved');
   $local_quota=OAI_Quota::status();
-  $mcp_enabled=(bool)get_option('oai_mcp_enabled',false);
   $uninstall_data=get_option('oai_delete_data_on_uninstall','0')==='1';
-  $connected=class_exists('OAI_Gateway_Pairing')&&OAI_Gateway_Pairing::is_connected();
+  $connected=class_exists('OAI_Gateway_Pairing')&&OAI_Gateway_Pairing::is_connected()&&!empty($cloud_usage['available']);
   $account_label=trim((string)($cloud_usage['account_label']??''));
   $plan_label=$server_ready?trim((string)($projection['plan_label']??'')):'';
   if($plan_label==='')$plan_label=$server_ready?ucfirst((string)($projection['plan']??'')):'Тариф не подтверждён сервером';
@@ -294,36 +241,13 @@ class OAI_Admin {
   @media(max-width:900px){.oai-hero,.oai-licence,.oai-kpis{grid-template-columns:1fr}}
   </style>
   <div class="wrap oai-dash">
-  <div class="oai-head"><div class="oai-mark" aria-hidden="true">✦</div><div><h1>WP AI Admin</h1><div class="oai-muted">Подключение, тариф и контроль изменений сайта</div></div></div>
-
-  <section class="oai-hero">
-   <div>
-    <span class="oai-eyebrow">Рабочий стол</span>
-    <h2>Подключите сайт к WP AI Admin</h2>
-    <p>Подключение открывает ИИ-помощнику доступ к этому сайту: он читает разрешённые данные и готовит изменения в песочнице. Каждое изменение вы проверяете, подтверждаете и применяете сами — а при необходимости откатываете.</p>
-    <ul class="oai-points">
-     <li>Один аккаунт и один тариф работают для всех подключённых сайтов.</li>
-     <li>Без подключения ИИ не получает доступ к сайту.</li>
-     <li>Доступ можно отозвать в любой момент.</li>
-    </ul>
-    <p><a class="button button-primary" href="<?php echo esc_url(OAI_Gateway_Pairing::portal_url());?>">Подключить сайт</a> <a class="button oai-hero-secondary" href="<?php echo esc_url(OAI_Gateway_Pairing::connections_url());?>">Управление подключениями</a></p>
-   </div>
-   <aside class="oai-hero-status">
-    <h3>Состояние</h3>
-    <dl>
-     <dt>Сайт</dt><dd><?php echo $connected?'Подключён к WP AI Admin':($active_clients?'Подключён напрямую':'Не подключён');?></dd>
-     <dt>Аккаунт</dt><dd><?php echo $account_label!==''?esc_html($account_label):'—';?></dd>
-     <dt>Доступ ИИ</dt><dd><?php echo $mcp_enabled?'Включён':'Выключен';?></dd>
-    </dl>
-   </aside>
-  </section>
+  <div class="oai-head"><div class="oai-mark" aria-hidden="true">✦</div><div><h1>WP AI Admin</h1><div class="oai-muted">Тариф и контроль изменений сайта</div></div></div>
 
   <div class="oai-kpis">
    <section class="oai-card">
     <h2>Подключение</h2>
-    <span class="oai-badge <?php echo $connected?'':'oai-warn';?>"><?php echo $connected?'Сайт подключён':($active_clients?'Прямое подключение':'Нет подключения');?></span>
-    <p class="oai-kpi-note"><?php echo $account_label!==''?'Аккаунт: '.esc_html($account_label).'. ':'';?>Доступ ИИ <?php echo $mcp_enabled?'включён':'выключен';?>. <?php echo $active_clients?'Активных AI-клиентов: '.(int)$active_clients.'.':'AI-клиенты пока не подключены.';?></p>
-    <?php if($active_clients):?><form method="post"><?php wp_nonce_field('oai_disconnect_all');?><button class="button oai-danger" name="oai_disconnect_all" value="1" onclick="return confirm('Отключить всех AI-клиентов от этого сайта? Для повторного подключения потребуется авторизация.')">Отключить доступ</button></form><?php endif;?>
+    <span class="oai-badge <?php echo $connected?'':'oai-warn';?>"><?php echo $connected?'Сайт подключён':'Нет подключения';?></span>
+    <p class="oai-kpi-note"><?php echo $account_label!==''?'Аккаунт: '.esc_html($account_label).'. ':'';?>Состояние подключения определяется сервером Cloud Core.</p>
    </section>
    <section class="oai-card">
     <h2>Ожидают решения</h2>
@@ -345,7 +269,7 @@ class OAI_Admin {
      <p class="oai-kpi-note">Сайт подключён к Cloud, но подтверждённые серверные данные квоты недоступны. Локальный счётчик не заменяет серверный тариф и баланс.</p>
     <?php else:?>
      <div class="oai-kpi">—</div>
-     <p class="oai-kpi-note">Тариф и квота не подтверждены сервером. Подключите сайт к WP AI Admin Cloud; до подтверждения платные операции недоступны.</p>
+     <p class="oai-kpi-note">Тариф и квота не подтверждены сервером. Подключите сайт из кабинета WP AI Admin Cloud; до подтверждения платные операции недоступны.</p>
     <?php endif;?>
     <?php if($cloud_usage['state']==='stale'):?><p class="oai-note oai-note-warn">Показаны последние подтверждённые серверные данные; связь с сервером временно недоступна.</p><?php endif;?>
    </section>
@@ -435,19 +359,6 @@ class OAI_Admin {
   </section>
 
   <section class="oai-card oai-section">
-   <div class="oai-section-head"><h2>Подключение MCP</h2><span class="oai-badge <?php echo $mcp_enabled?'':'oai-warn';?>"><?php echo $mcp_enabled?'Включено':'Выключено';?></span></div>
-   <p>Этот переключатель разрешает или останавливает доступ ИИ к этому сайту. Подключите сайт автоматически в кабинете WP AI Admin, затем разрешите доступ к нужным сайтам при авторизации.</p>
-   <p><strong>Единый адрес для ChatGPT:</strong> <code>https://wpaiadmin.ru/mcp</code></p>
-   <p>Один аккаунт и один тариф могут использоваться для нескольких сайтов. Отдельное OAuth-подключение для каждого сайта не требуется.</p>
-   <p><a class="button button-primary" href="<?php echo esc_url(OAI_Gateway_Pairing::portal_url());?>">Подключить сайт</a></p>
-   <p class="oai-kpi-note">Включение доступа ИИ не включает автоматическое подтверждение операций. Идентификаторы сайта и OAuth-подключения сохраняются при обновлении плагина.</p>
-   <?php if(parse_url((string)get_option('siteurl',''),PHP_URL_SCHEME)!=='https'||parse_url((string)get_option('home',''),PHP_URL_SCHEME)!=='https'):?><p class="oai-warn">Для удалённого подключения укажите HTTPS в обоих адресах WordPress. <a href="<?php echo esc_url(admin_url('options-general.php'));?>">Открыть общие настройки</a></p><?php endif;?>
-   <form method="post"><?php wp_nonce_field('oai_mcp_toggle');?><button class="button <?php echo $mcp_enabled?'':'button-primary';?>" name="oai_mcp_state" value="<?php echo $mcp_enabled?'disabled':'enabled';?>"><?php echo $mcp_enabled?'Выключить доступ ИИ':'Включить доступ ИИ';?></button></form>
-   <p><a href="https://wpaiadmin.ru/.well-known/oauth-protected-resource/mcp" target="_blank" rel="noopener noreferrer">Проверить ресурс gateway</a> · <a href="https://wpaiadmin.ru/.well-known/oauth-authorization-server/wpai-cloud" target="_blank" rel="noopener noreferrer">Проверить авторизацию gateway</a></p>
-   <details><summary>Прямое подключение и диагностика этого сайта</summary><p>Для отдельного подключения к этому сайту используется локальный адрес. Он отличается от общего gateway.</p><p><strong>Локальный MCP:</strong> <code><?php echo esc_html(rest_url('okean-ai/mcp'));?></code></p><p><a href="<?php echo esc_url(home_url('/.well-known/oauth-protected-resource'));?>" target="_blank" rel="noopener noreferrer">Локальный ресурс OAuth</a> · <a href="<?php echo esc_url(home_url('/.well-known/oauth-authorization-server'));?>" target="_blank" rel="noopener noreferrer">Локальная авторизация OAuth</a></p></details>
-  </section>
-
-  <section class="oai-card oai-section">
    <div class="oai-section-head"><h2>Выборочное чтение больших данных</h2><span class="oai-badge">Включено</span></div>
    <p>Режим включён по умолчанию и не требует настройки. Он помогает ИИ читать большие файлы, страницы и структуру Elementor/HTML частями — обзор, диапазоны строк, краткий вид, — не загружая объект целиком. Это снижает нагрузку на сайт и риск таймаутов.</p>
    <p class="oai-kpi-note">Режим работает только на чтение и не разрешает запись. Отключение доступно только на уровне кода константой <code>OAI_DISABLE_CONTENT_NAVIGATION</code> и предназначено для экстренной диагностики.</p>
@@ -466,7 +377,7 @@ class OAI_Admin {
   </section>
   <section class="oai-card oai-section" id="oai-uninstall-data">
    <div class="oai-section-head"><h2>Удаление данных при деинсталляции</h2><span class="oai-badge <?php echo $uninstall_data?'oai-warn':'';?>"><?php echo $uninstall_data?'Удалять данные':'Сохранять данные';?></span></div>
-   <p>По умолчанию удаление файлов плагина <strong>не удаляет</strong> историю операций, аудит, OAuth-подключения, идентификатор сайта и настройки лицензии. При необходимости можно отдельно разрешить удаление только данных WP AI Admin при полном удалении плагина.</p>
+   <p>По умолчанию удаление файлов плагина <strong>не удаляет</strong> историю операций, аудит, серверные подключения, идентификатор сайта и настройки лицензии. При необходимости можно отдельно разрешить удаление только данных WP AI Admin при полном удалении плагина.</p>
    <p><strong>Это не затрагивает деактивацию и обновление.</strong> При включении будут удалены локальные таблицы и настройки WP AI Admin; страницы, товары, медиафайлы, пользователи, темы и данные других плагинов останутся. Действие необратимо.</p>
    <form method="post"><?php wp_nonce_field('oai_uninstall_data_save');?>
     <input type="hidden" name="oai_delete_data_on_uninstall" value="0">

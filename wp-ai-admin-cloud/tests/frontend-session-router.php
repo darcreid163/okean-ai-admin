@@ -27,8 +27,9 @@ namespace WPAICloudGateway {
             $policy=json_decode(file_get_contents(dirname(__DIR__).'/config/plans.json'),true,32,JSON_THROW_ON_ERROR);
             $plan=($_COOKIE['fixture_plan']??'')==='free'?'free':'pro';
             $terms=QuotaPolicy::terms($policy,['plan'=>$plan,'quota_scheme'=>(($_COOKIE['fixture_quota']??'')==='legacy'?QuotaPolicy::LEGACY:QuotaPolicy::CURRENT)]);
+            $activeSites=count($this->sites($owner));
             return QuotaPolicy::window($terms,strtotime('2026-10-22T12:00:00Z'))+$terms+
-                ['plan'=>$plan,'used'=>7,'reserved'=>1,'remaining'=>$terms['limit']-8,'timezone'=>'Europe/Moscow','policy_version'=>$policy['version'],'batch_available'=>false];
+                ['plan'=>$plan,'used'=>7,'reserved'=>1,'remaining'=>$terms['limit']-8,'timezone'=>'Europe/Moscow','policy_version'=>$policy['version'],'batch_available'=>false,'site_limit'=>50,'active_sites'=>$activeSites,'sites_over_limit'=>$activeSites>50];
         }
         public function ledger(string $owner,int $limit=50,?array $allowedSiteIds=null): array {
             $rows=[

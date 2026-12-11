@@ -4,7 +4,7 @@ namespace WPAICloudGateway { function time():int{return $GLOBALS['dispatch_clock
 namespace {
 $GLOBALS['dispatch_clock']=1000;
 require __DIR__.'/bootstrap.php';
-use WPAICloudGateway\{Core,Store,Vault,Transport};
+use WPAICloudGateway\{Core,Store,Vault,Transport,Signer,Security};
 $checks=0;
 function dispatchCheck(bool $ok,string $reason):void{++$GLOBALS['checks'];if(!$ok)throw new RuntimeException($reason);}
 $file=tempnam(sys_get_temp_dir(),'wpai-dispatch-');
@@ -15,19 +15,21 @@ $transport=new class implements Transport {
     public ?Closure $duringCall=null;
     public int $calls=0;
     public string $credential='';
+    public array $lastRequest=[];
     private FakeTransport $fake;
     public function __construct(){$this->fake=new FakeTransport();}
     public function rpc(string $home,string $token,array $request):array{
         if($request['method']==='tools/list'&&$this->duringCatalog){$callback=$this->duringCatalog;$this->duringCatalog=null;$callback();}
         elseif($request['method']==='tools/call'&&($request['params']['name']??'')!=='system_manifest'){
-            ++$this->calls;$this->credential=$token;
+            ++$this->calls;$this->credential=$token;$this->lastRequest=$request;
             if($this->duringCall){$callback=$this->duringCall;$this->duringCall=null;$callback();}
         }
         return $this->fake->rpc($home,$token,$request);
     }
 };
 $policy=json_decode(file_get_contents(dirname(__DIR__).'/config/plans.json'),true);
-$core=new Core($store,new Vault(str_repeat('k',32)),$transport,$policy);
+$signer=new Signer(sodium_crypto_sign_secretkey(sodium_crypto_sign_keypair()));
+$core=new Core($store,new Vault(str_repeat('k',32)),$transport,$policy,$signer);
 $now=strtotime('2026-10-22T12:00:00Z');
 $setup=static function(string $owner)use($core,$now):array{
     $core->ensureAccount($owner);
@@ -62,7 +64,17 @@ try{
     };
     $result=$core->call($actor,$site['id'],'wp_get_site',[],'fresh-site-credential',$now);
     dispatchCheck($result['state']==='succeeded'&&$result['charged_units']===1,'Authorized rotated site could not execute');
-    dispatchCheck($transport->calls===$before+1&&$transport->credential===$newCredential,'Dispatch used stale site credential');
+    $token=$transport->credential;$parts=explode('.',substr($token,strlen('wpai_site_')),2);
+    $payload=count($parts)===2?base64_decode(strtr($parts[0],'-_','+/').str_repeat('=',(4-strlen($parts[0])%4)%4),true):false;
+    $signature=count($parts)===2?base64_decode(strtr($parts[1],'-_','+/').str_repeat('=',(4-strlen($parts[1])%4)%4),true):false;
+    $claims=is_string($payload)?json_decode($payload,true):null;
+    $public=base64_decode(strtr($signer->publicKey(),'-_','+/').str_repeat('=',(4-strlen($signer->publicKey())%4)%4),true);
+    dispatchCheck($transport->calls===$before+1&&str_starts_with($token,'wpai_site_')&&is_array($claims)&&is_string($signature)&&is_string($public)
+        &&sodium_crypto_sign_verify_detached($signature,"OAI-SITE-AUTH-V1\n".$parts[0],$public),'Dispatch did not use a Cloud-signed site assertion');
+    dispatchCheck(($claims['site_id']??'')===$site['id']&&($claims['owner']??'')==='rotation'
+        &&($claims['site_url']??'')===$site['home']&&($claims['scope']??'')==='mcp:read'
+        &&($claims['request_hash']??'')===hash('sha256',Security::canonical($transport->lastRequest))
+        &&($claims['expires_at']??0)-($claims['issued_at']??0)===60,'Dispatch assertion was not bound to the rotated site, request and 60-second lifetime');
     [$site,$actor]=$setup('inflight');$before=$transport->calls;
     $transport->duringCall=static fn()=>$core->revokeToken('inflight',$actor['token_hash'],$now+1);
     $result=$core->call($actor,$site['id'],'wp_get_site',[],'already-dispatched',$now);

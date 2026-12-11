@@ -17,7 +17,8 @@ function update_option($name,$value,$load=null) { global $options,$autoload; $op
 function add_option($name,$value,$deprecated='',$load=true) { global $options,$autoload; if(array_key_exists($name,$options))return false; $options[$name]=$value; $autoload[$name]=$load; return true; }
 function delete_option($name) { global $options,$autoload; $exists=array_key_exists($name,$options); unset($options[$name],$autoload[$name]); return $exists; }
 function current_time($type,$gmt=false) { return gmdate('Y-m-d H:i:s'); }
-function home_url($path='') { return 'https://wpaiadmin.ru'.$path; }
+$fixtureHome='https://wpaiadmin.ru';
+function home_url($path='') { global $fixtureHome; return $fixtureHome.$path; }
 function rest_url($path='') { return home_url('/wp-json/'.$path); }
 function plugin_dir_path($file) { return dirname($file).'/'; }
 function register_activation_hook($file,$callback) {}
@@ -215,11 +216,15 @@ check(WPAICloudGateway\Surface::metadataUrl()==='https://wpaiadmin.ru/.well-know
 check(WPAICloudGateway\Settings::sseEndpoint()==='https://wpaiadmin.ru/sse','Wrong main-domain SSE URL');
 check(WPAICloudGateway\Surface::authorizationMetadata()['issuer']==='https://wpaiadmin.ru/wpai-cloud','Central issuer conflicts with native OAuth');
 check(WPAICloudGateway\Surface::resourceMetadata()['resource']==='https://wpaiadmin.ru/mcp','Wrong public audience');
+$fixtureHome='https://staging.wpaiadmin.test';
+check(WPAICloudGateway\Pairing::gatewayUrl()==='https://staging.wpaiadmin.test','Pairing gateway must follow the configured staging Cloud Core host');
+check(WPAICloudGateway\Pairing::callbackUrl()==='https://staging.wpaiadmin.test/wpai-cloud/pair/callback','Pairing callback must follow the configured staging Cloud Core host');
+$fixtureHome='https://wpaiadmin.ru';
 check(WPAICloudGateway\Surface::routeKind('/mcp')==='mcp' && str_contains(WPAICloudGateway\Surface::challenge(),'oauth-protected-resource/mcp'),'Alias/discovery challenge missing');
 $admin=false;check(WPAICloudGateway\Settings::eligible('42'),'Valid migrated server entitlement must remain eligible for a subscriber');
-update_option('wpai_gateway_beta_users',[43],false);check(!WPAICloudGateway\Settings::eligible('43'),'Legacy beta whitelist must not grant access without a server entitlement');
+update_option('wpai_gateway_beta_users',[43],false);check(WPAICloudGateway\Settings::eligible('43'),'Every registered account must receive server FREE independently of the legacy beta whitelist');
 check(WordPress::provisioningPermission()===true,'Registered subscriber with a valid server entitlement must retain provisioning access');
-update_option('wpai_gateway_beta_users',[],false);check(!WPAICloudGateway\Settings::eligible('43'),'Removing beta metadata must not change missing-entitlement eligibility');$admin=true;
+update_option('wpai_gateway_beta_users',[],false);check(WPAICloudGateway\Settings::eligible('43'),'Removing legacy beta metadata must not revoke the server-assigned FREE entitlement');$admin=true;
 $endpointRequests=[];$loopbackBad=false;
 function wp_remote_post($url,$args) {
     global $endpointRequests,$loopbackBad;
