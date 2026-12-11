@@ -29,13 +29,13 @@ async function port(){const s=net.createServer();await new Promise(r=>s.listen(0
   response=await fetch(origin+'/wp-admin/admin-post.php?action=oai_gateway_pair&state=invalid',{redirect:'manual'});verify(response.status===400,'Invalid state accepted');
   response=await fetch(origin+'/wp-admin/admin-post.php',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({action:'oai_gateway_pair',state:'s'.repeat(43)}),redirect:'manual'});verify(response.status===405,'Legacy local consent POST remains enabled');
   const badPort=await port(),badOrigin='http://127.0.0.1:'+badPort,badTmp=fs.mkdtempSync(path.join(os.tmpdir(),'wpai-native-bad-cloud-')),badStore=path.join(badTmp,'options.json');
-  const badEnv={...env,WPAI_NATIVE_FIXTURE_ORIGIN:badOrigin,WPAI_NATIVE_FIXTURE_STORE:badStore,WPAI_NATIVE_TEST_CLOUD_URL:'http://cloud-test.example'};
+  const badEnv={...env,WPAI_NATIVE_FIXTURE_ORIGIN:badOrigin,WPAI_NATIVE_FIXTURE_STORE:badStore,WPAI_NATIVE_TEST_CLOUD_URL:'https://127.0.0.1'};
   const badServer=spawn(process.env.WPAI_TEST_PHP||'php',['-n','-S','127.0.0.1:'+badPort,path.join(__dirname,'native-consent-router.php')],{env:badEnv,stdio:'ignore'});
   try {
    let badReady=false;for(let i=0;i<100;i++){try{await fetch(badOrigin+'/fixture-options');badReady=true;break;}catch{await new Promise(r=>setTimeout(r,30));}}
    assert(badReady,'Invalid-config PHP fixture failed');
    response=await fetch(badOrigin+'/wp-admin/admin-post.php?action=oai_gateway_pair&state='+'z'.repeat(43)+'&fixture_referer=cloud',{redirect:'manual'});
-   verify(response.status===403,'Insecure Cloud gateway override must fail closed');
+   verify(response.status===403,'IP-address Cloud gateway override must fail closed');
   } finally {badServer.kill();fs.rmSync(badTmp,{recursive:true,force:true});}
   console.log('PASS '+checks+' Native Cloud-origin proof, one-use state, configured callback, admin/HTTPS checks and local consent removal');
  }finally{server.kill();fs.rmSync(tmp,{recursive:true,force:true});}
