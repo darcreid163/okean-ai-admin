@@ -124,8 +124,9 @@ class OAI_Gateway_Pairing {
  public static function issue_code($r,$now){
   if(!is_ssl()||!current_user_can('manage_options'))return self::fail('oai_pair_admin_required',403);
   if(!is_array($r)||($r['expires']??0)<=$now||($r['callback']??'')!==self::CALLBACK||!self::valid($r['state']??null)||!self::valid($r['challenge']??null))return self::fail('oai_pair_request_invalid');
-  // Pairing is authorised by the Cloud account and this explicit local admin
-  // consent. Native must not create or consult a local licence/tariff.
+  // Pairing is initiated by the trusted Cloud portal; the active WordPress
+  // administrator session proves site ownership. Native does not decide access,
+  // account entitlement, licence, tariff, or quota.
   $code=self::b64(random_bytes(32));$key='oai_pair_code_'.hash('sha256',$code);
   $record=array('user_id'=>get_current_user_id(),'state'=>$r['state'],'challenge'=>$r['challenge'],'account_id'=>$r['account_id'],'account_label'=>$r['account_label'],'signing_public_key'=>$r['signing_public_key'],'signing_key_id'=>$r['signing_key_id'],'usage_projection'=>$r['usage_projection'],'expires'=>min($r['expires'],$now+120));
   if(!add_option($key,$record,'',false))return self::fail('oai_pair_conflict',409);
