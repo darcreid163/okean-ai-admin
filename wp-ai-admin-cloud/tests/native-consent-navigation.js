@@ -7,7 +7,7 @@ function verify(ok,message){assert(ok,message);checks++;}
 async function port(){const s=net.createServer();await new Promise(r=>s.listen(0,'127.0.0.1',r));const p=s.address().port;await new Promise(r=>s.close(r));return p;}
 (async()=>{
  const p=await port(),origin='http://127.0.0.1:'+p,tmp=fs.mkdtempSync(path.join(os.tmpdir(),'wpai-native-cloud-connect-')),store=path.join(tmp,'options.json');
- const env={...process.env,WPAI_NATIVE_FIXTURE_ORIGIN:origin,WPAI_NATIVE_FIXTURE_STORE:store};
+ const cloudUrl='https://cloud-test.example';const env={...process.env,WPAI_NATIVE_FIXTURE_ORIGIN:origin,WPAI_NATIVE_FIXTURE_STORE:store,WPAI_NATIVE_TEST_CLOUD_URL:cloudUrl};
  const server=spawn(process.env.WPAI_TEST_PHP||'php',['-n','-S','127.0.0.1:'+p,path.join(__dirname,'native-consent-router.php')],{env,stdio:'ignore'});
  try{
   let ready=false;for(let i=0;i<100;i++){try{await fetch(origin+'/fixture-options');ready=true;break;}catch{await new Promise(r=>setTimeout(r,30));}}assert(ready,'PHP fixture failed');
@@ -15,7 +15,7 @@ async function port(){const s=net.createServer();await new Promise(r=>s.listen(0
   let response=await fetch(url,{redirect:'manual'});
   verify(response.status===303,'Native must return a one-use Cloud callback redirect: '+response.status+' '+await response.text());
   const location=response.headers.get('location');verify(typeof location==='string','Native callback Location header missing');
-  const callback=new URL(location);verify(callback.origin==='https://wpaiadmin.ru'&&callback.pathname==='/wpai-cloud/pair/callback','Native callback destination is not the fixed Cloud endpoint');
+  const callback=new URL(location);verify(callback.origin===cloudUrl&&callback.pathname==='/wpai-cloud/pair/callback','Native callback destination is not the configured Cloud endpoint');
   verify(callback.searchParams.get('state')==='s'.repeat(43)&&/^[A-Za-z0-9_-]{43}$/.test(callback.searchParams.get('code')||''),'One-use code/state not returned');
   verify(response.headers.get('referrer-policy')==='no-referrer','Native callback must suppress referrer leakage');
   const options=await (await fetch(origin+'/fixture-options')).json();
@@ -28,6 +28,6 @@ async function port(){const s=net.createServer();await new Promise(r=>s.listen(0
   }
   response=await fetch(origin+'/wp-admin/admin-post.php?action=oai_gateway_pair&state=invalid',{redirect:'manual'});verify(response.status===400,'Invalid state accepted');
   response=await fetch(origin+'/wp-admin/admin-post.php',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({action:'oai_gateway_pair',state:'s'.repeat(43)}),redirect:'manual'});verify(response.status===405,'Legacy local consent POST remains enabled');
-  console.log('PASS '+checks+' Native Cloud-origin proof, one-use state, fixed callback, admin/HTTPS checks and local consent removal');
+  console.log('PASS '+checks+' Native Cloud-origin proof, one-use state, configured callback, admin/HTTPS checks and local consent removal');
  }finally{server.kill();fs.rmSync(tmp,{recursive:true,force:true});}
 })().catch(e=>{console.error(e.stack);process.exitCode=1;});
