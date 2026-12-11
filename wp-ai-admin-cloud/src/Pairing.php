@@ -5,6 +5,12 @@ namespace WPAICloudGateway;
 /** Cloud-initiated browser proof uses a one-use code; Native requires a live WP admin session and the trusted Cloud referrer. */
 final class Pairing {
     public const CALLBACK='https://wpaiadmin.ru/wpai-cloud/pair/callback';
+    public static function gatewayUrl(): string {
+        return Security::home(home_url('/'));
+    }
+    public static function callbackUrl(): string {
+        return rtrim(self::gatewayUrl(),'/').'/wpai-cloud/pair/callback';
+    }
     public function __construct(private readonly Core $core,private readonly Vault $vault,private readonly PairingTransport $transport) {}
     private static function key(string $state): string {
         if(!preg_match('/^[A-Za-z0-9_-]{43}$/D',$state))throw new Fault('invalid_pairing_state');
@@ -23,7 +29,7 @@ final class Pairing {
         return ['site_url'=>$home,'protocol'=>'wpai-browser-pairing-v1','plugin_version'=>is_string($version)&&preg_match('/^[0-9][A-Za-z0-9.+_-]{0,63}$/D',$version)?$version:'unknown','pairing_available'=>true];
     }
     public function start(string $owner,string $home,string $label,int $now): string {
-        if(home_url('/wpai-cloud/pair/callback')!==self::CALLBACK)throw new Fault('pairing_central_host_required',503);
+        self::callbackUrl(); // Require a canonical public HTTPS Cloud Core origin.
         $home=Security::home($home);$this->core->ensureAccount($owner);$this->core->throttle($owner,'pairing_start',$now,10);
         $cap=$this->transport->pairing($home,'capabilities');
         if(($cap['protocol']??null)!=='wpai-browser-pairing-v1'||($cap['site_url']??null)!==$home)throw new Fault('pairing_client_update_required',422);
@@ -44,7 +50,7 @@ final class Pairing {
     }
     public function descriptor(string $state,int $now): array {
         $r=$this->pending($state,$now);
-        $descriptor=['protocol'=>'wpai-browser-pairing-v1','state'=>$state,'site_url'=>$r['home'],'gateway'=>'https://wpaiadmin.ru','callback'=>self::CALLBACK,'account_id'=>$r['owner'],'account_label'=>$r['label'],'challenge'=>$r['challenge'],'expires'=>$r['expires']];
+        $descriptor=['protocol'=>'wpai-browser-pairing-v1','state'=>$state,'site_url'=>$r['home'],'gateway'=>self::gatewayUrl(),'callback'=>self::callbackUrl(),'account_id'=>$r['owner'],'account_label'=>$r['label'],'challenge'=>$r['challenge'],'expires'=>$r['expires']];
         $public=$this->core->signingPublicKey();
         if($public!==null) {
             $descriptor['signing_public_key']=$public;
@@ -70,7 +76,7 @@ final class Pairing {
         $r=$this->pending($state,$now);
         if($r['owner']!==$owner)throw new Fault('pairing_account_mismatch',403);
         $verifier=$this->vault->open($r['verifier'],'pairing:'.$state);
-        $reply=$this->transport->pairing($r['home'],'exchange',['state'=>$state,'code'=>$code,'verifier'=>$verifier,'callback'=>self::CALLBACK]);
+        $reply=$this->transport->pairing($r['home'],'exchange',['state'=>$state,'code'=>$code,'verifier'=>$verifier,'callback'=>self::callbackUrl()]);
         if(($reply['site_url']??null)!==$r['home']||!is_string($reply['token']??null)||!preg_match('/^oai_pair_[A-Za-z0-9_-]{43}$/D',$reply['token']))throw new Fault('invalid_pairing_response',502);
         $result=$this->core->connect($owner,$r['home'],$reply['token'],$now,true,hash('sha256',self::siteStatusKey($state,$verifier)));
         // Retain the short-lived Cloud state until its scheduled expiry.
