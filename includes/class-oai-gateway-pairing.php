@@ -15,6 +15,8 @@ class OAI_Gateway_Pairing {
   if(!is_array($parts)||strtolower((string)($parts['scheme']??''))!=='https'||empty($parts['host'])
    ||isset($parts['user'])||isset($parts['pass'])||isset($parts['query'])||isset($parts['fragment'])
    ||(isset($parts['port'])&&(int)$parts['port']!==443))return false;
+  $host=strtolower((string)$parts['host']);
+  if(filter_var($host,FILTER_VALIDATE_IP)||!preg_match('/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\\.)+[a-z]{2,63}$/D',$host))return false;
   $path=(string)($parts['path']??'');
   if($path!==''&&!preg_match('#^(?:/[A-Za-z0-9_-]+)*$#D',$path))return false;
   return rtrim($url,'/');
