@@ -10,6 +10,7 @@ $nativeOauth=$php('includes/class-oai-mcp-oauth.php');$pairDiagnostics=$php('inc
 if(is_file($root.'/includes/class-oai-mcp-oauth.php')||str_contains($n,'class-oai-mcp-oauth.php')||str_contains($n,'OAI_MCP_OAuth'))$issues[]='Native local OAuth implementation and routes must be absent';
 if(!str_contains($n,"class-oai-pairing-diagnostics.php")||!str_contains($n,'OAI_Pairing_Diagnostics::boot()'))$issues[]='Read-only Native pairing diagnostics must be loaded';
 $pairing=$php('includes/class-oai-gateway-pairing.php');
+if(!str_contains($pairing,'if(count($candidates)!==1)return array(null,null)')||!str_contains($pairing,'never guess'))$issues[]='Ambiguous legacy pairing credentials must fail closed instead of selecting newest';
 if(!str_contains($pairing,'Once an explicit active pointer exists')||!str_contains($pairing,'self::$connected=(bool)$valid'))$issues[]='Native pairing must fail closed when an explicit active credential pointer is stale or invalid';
 if(!str_contains($pairDiagnostics,'function snapshot()')||!str_contains($pairDiagnostics,'duplicate_site_account_count')||!str_contains($pairDiagnostics,'signing_key_valid'))$issues[]='Pairing diagnostics must report duplicate site/account credentials and integrity metadata';
 if(str_contains($pairDiagnostics,'public static function revoke')||str_contains($pairDiagnostics,'delete_option(')||str_contains($pairDiagnostics,'update_option('))$issues[]='Pairing diagnostics must remain strictly read-only';
