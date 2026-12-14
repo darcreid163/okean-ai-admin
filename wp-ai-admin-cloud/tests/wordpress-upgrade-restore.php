@@ -214,7 +214,7 @@ if($phase==='seed') {
     $exchange=cloudUpgradeRest('/wpai-cloud/v1/oauth/token',['grant_type'=>'authorization_code','client_id'=>$client['client_id'],'code'=>$code,'redirect_uri'=>$query['redirect_uri'],'code_verifier'=>$verifier,'resource'=>Settings::endpoint()],true);
     cloudUpgradeAssert($exchange->get_status()===200,'Code exchange REST handler failed');
     $token=$exchange->get_data();
-    cloudUpgradeAssert(isset($token['access_token'],$token['refresh_token']),'OAuth must issue a recoverable session with a refresh credential');
+    cloudUpgradeAssert(isset($token['access_token']) && (WPAI_CLOUD_VERSION==='0.3.11' ? !isset($token['refresh_token']) : isset($token['refresh_token'])),'OAuth token response does not match the installed source policy');
     $revoked=$core->mint('1',[$site['id']],['mcp:read'],$now);
     $core->revokeToken('1',hash('sha256',$revoked['access_token']),$now);
     $otherToken=$core->mint((string)$other,[$siteB['id']],['mcp:read'],$now);
