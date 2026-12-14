@@ -100,9 +100,15 @@ final class OAuth {
         if(isset($p['resource'])&&(!is_string($p['resource'])||$p['resource']!==$this->resource))throw new Fault('invalid_target');
         $this->client($p['client_id']);
         $hash=hash('sha256',$p['refresh_token']);
-        $result=$this->store->transaction(function()use($p,$now,$eligible,$hash){
+        // Provision/reconcile the Cloud account before opening the transaction.
+        // The eligibility callback can perform additive DDL on first use and
+        // must never run while OAuth rows are locked.
+        $probe=$this->store->row('SELECT r.grant_id,r.used,r.expires,g.owner,g.client,g.resource,g.revoked,g.expires AS grant_expires FROM '.$this->store->table('oauth_refresh').' r INNER JOIN '.$this->store->table('oauth_grants').' g ON g.id=r.grant_id WHERE r.hash=?',[$hash]);
+        if(!$probe||$probe['client']!==$p['client_id']||$probe['resource']!==$this->resource||(int)$probe['revoked']!==0||(int)$probe['grant_expires']<=$now||(int)$probe['expires']<=$now)throw new Fault('invalid_grant');
+        $eligibleNow=(int)$probe['used']!==0?true:(bool)$eligible((string)$probe['owner']);
+        $result=$this->store->transaction(function()use($p,$now,$hash,$probe,$eligibleNow){
             $row=$this->store->row('SELECT * FROM '.$this->store->table('oauth_refresh').' WHERE hash=?'.$this->store->lock(),[$hash]);
-            if(!$row)return ['error'=>'invalid_grant'];
+            if(!$row||$row['grant_id']!==$probe['grant_id'])return ['error'=>'invalid_grant'];
             $grant=$this->store->row('SELECT * FROM '.$this->store->table('oauth_grants').' WHERE id=?'.$this->store->lock(),[$row['grant_id']]);
             if(!$grant||$grant['client']!==$p['client_id']||$grant['resource']!==$this->resource||(int)$grant['revoked']!==0||(int)$grant['expires']<=$now||(int)$row['expires']<=$now)return ['error'=>'invalid_grant'];
             if((int)$row['used']!==0){
@@ -111,9 +117,9 @@ final class OAuth {
                 $this->revokeGrant($grant['id']);
                 return ['error'=>'refresh_token_reuse'];
             }
+            if(!$eligibleNow){$this->revokeGrant($grant['id']);return ['error'=>'invalid_grant'];}
             try{$this->core->assertActiveAccount((string)$grant['owner'],true,$now);}
             catch(Fault $e){if($e->reason==='account_unavailable'){$this->revokeGrant($grant['id']);return ['error'=>'invalid_grant'];}throw $e;}
-            if(!$eligible((string)$grant['owner'])){$this->revokeGrant($grant['id']);return ['error'=>'invalid_grant'];}
             $this->store->execute('UPDATE '.$this->store->table('oauth_refresh').' SET used=1 WHERE hash=? AND used=0',[$hash]);
             return ['token'=>$this->issue($grant,$now)];
         });
