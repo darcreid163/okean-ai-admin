@@ -192,6 +192,7 @@ class OAI_Admin {
   $local_quota=OAI_Quota::status();
   $uninstall_data=get_option('oai_delete_data_on_uninstall','0')==='1';
   $connected=class_exists('OAI_Gateway_Pairing')&&OAI_Gateway_Pairing::is_connected()&&!empty($cloud_usage['available']);
+  $cloud_connect_url=add_query_arg('home',home_url('/'),'https://wpaiadmin.ru/wpai-cloud/connect');
   $account_label=trim((string)($cloud_usage['account_label']??''));
   $plan_label=$server_ready?trim((string)($projection['plan_label']??'')):'';
   if($plan_label==='')$plan_label=$server_ready?ucfirst((string)($projection['plan']??'')):'Тариф не подтверждён сервером';
@@ -329,8 +330,9 @@ class OAI_Admin {
       <p>Сайт подключён к Cloud, но подтверждённые серверные данные тарифа и квоты сейчас недоступны. Локальный счётчик не подменяет серверный баланс.</p>
      <?php endif;?>
     <?php else:?>
-     <p>Тариф и лицензия появятся после подключения сайта.</p>
-      <p class="oai-kpi-note">Локальные тарифы отключены. Тариф, квота и остаток появятся после подключения и проверки данных сервера.</p>
+     <p>Сайт ещё не подключён к Cloud Core. Подключение выполняется через защищённый кабинет WP AI Admin; после успешной привязки сервер автоматически назначит аккаунту тариф Free.</p>
+     <p class="oai-kpi-note">Публичная точка входа для ИИ-клиентов: <code>https://wpaiadmin.ru/mcp</code>. Для привязки этого WordPress-сайта откройте кабинет подключения.</p>
+     <p><a class="button button-primary" href="<?php echo esc_url($cloud_connect_url);?>" target="_blank" rel="noopener noreferrer">Подключить сайт к WP AI Admin</a></p>
     <?php endif;?>
    <?php endif;?>
    <?php if(!empty($cloud_usage['hash'])):?>
