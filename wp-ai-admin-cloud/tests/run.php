@@ -51,7 +51,7 @@ check(count($ownerOneSites)===2 && array_column($ownerOneSites,'id')===[$site['i
 check(count($ownerTwoSites)===1 && ($ownerTwoSites[0]['id']??null)===$other['id'],'Account 2 site list must contain only its own active registration');
 rejects(fn()=>$core->disconnect('2',$site['id'],$now),'site_unavailable');
 $foreignDisconnectTarget=$store->row('SELECT owner,status,token_sealed FROM '.$store->table('sites').' WHERE id=?',[$site['id']]);
-check(($foreignDisconnectTarget['owner']??null)==='1' && ($foreignDisconnectTarget['status']??null)==='active' && ($foreignDisconnectTarget['token_sealed']??'')!=='','Foreign account disconnect attempt must not mutate or revoke the owner's site');
+check(($foreignDisconnectTarget['owner']??null)==='1' && ($foreignDisconnectTarget['status']??null)==='active' && ($foreignDisconnectTarget['token_sealed']??'')!=='', "Foreign account disconnect attempt must not mutate or revoke the owner site");
 
 $repeatSite=$core->connect('1','https://site-a.example.com','fixture-site-admin-token-aaaaaaaa',$now);
 check($repeatSite['id']===$site['id']&&count($core->sites('1'))===2,'Same-account repeat connection must preserve the active registration');
