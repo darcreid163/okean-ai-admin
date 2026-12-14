@@ -52,10 +52,11 @@ final class OAI_Pairing_Diagnostics {
     'site_url'=>$recordSite,
     'created_at_utc'=>isset($record['created_at'])?gmdate('Y-m-d H:i:s',(int)$record['created_at']):'',
     'owner_id'=>$owner,
-    'owner_exists'=>$ownerExists,\n    'owner_is_admin'=>(bool)$ownerIsAdmin,
+    'owner_exists'=>$ownerExists,
+    'owner_is_admin'=>(bool)$ownerIsAdmin,
     'same_site'=>$sameSite,
     'signing_key_valid'=>$keyValid,
-    'active'=>$isActive&&$sameSite&&$keyValid&&$ownerExists,
+    'active'=>$isActive&&$sameSite&&$keyValid&&$ownerIsAdmin,
     'status'=>$status,
    );
    $groupKey=$recordSite."\n".$account;
