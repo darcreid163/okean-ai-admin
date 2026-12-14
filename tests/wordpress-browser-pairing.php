@@ -44,6 +44,7 @@ try {
  pair_expect($pairDiag['active_pointer_state']==='set'&&$pairDiag['records'][0]['status']==='active','Pairing diagnostics did not identify the active pointer');
  $realActive=get_option(OAI_Gateway_Pairing::ACTIVE_CREDENTIAL_OPTION);update_option(OAI_Gateway_Pairing::ACTIVE_CREDENTIAL_OPTION,str_repeat('f',64),false);
  pair_expect(OAI_Gateway_Pairing::is_connected()===false,'A stale active pointer must not fall back to another saved credential');
+ $staleDiag=OAI_Pairing_Diagnostics::snapshot();pair_expect($staleDiag['active_pointer_state']==='target_missing','Diagnostics did not identify an orphaned active pointer');
  update_option(OAI_Gateway_Pairing::ACTIVE_CREDENTIAL_OPTION,$realActive,false);
  pair_expect(OAI_Gateway_Pairing::is_connected()===true,'Restoring the valid active pointer did not restore paired status');
  $fakeHash=str_repeat('a',64);$fakeKey=OAI_Gateway_Pairing::CREDENTIAL_PREFIX.$fakeHash;
