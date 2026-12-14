@@ -25,7 +25,7 @@ final class OAI_Pairing_Diagnostics {
   $activeValid=is_string($active)&&preg_match('/^[a-f0-9]{64}$/D',$active);
   $revoked=$active==='revoked';
   $site=untrailingslashit(home_url('/'));
-  $rows=array();$groups=array();
+  $rows=array();$groups=array();$activeTargetFound=false;
   foreach((array)$names as $optionName){
    if(!is_string($optionName)||!str_starts_with($optionName,$prefix))continue;
    $hash=substr($optionName,strlen($prefix));
@@ -41,7 +41,7 @@ final class OAI_Pairing_Diagnostics {
    $ownerExists=$owner>0&&(bool)get_user_by('id',$owner);
    $isActive=$activeValid&&hash_equals($active,$hash);
    $sameSite=$recordSite!==''&&hash_equals($site,$recordSite);
-   if($isActive)$status=($sameSite&&$keyValid&&$ownerExists)?'active':'active_invalid';
+   if($isActive){$activeTargetFound=true;$status=($sameSite&&$keyValid&&$ownerExists)?'active':'active_invalid';}
    elseif($revoked)$status='revoked_or_inactive';
    elseif($sameSite)$status='legacy_or_superseded';
    else $status='foreign_site_record';
@@ -69,7 +69,7 @@ final class OAI_Pairing_Diagnostics {
   return array(
    'generated_at_utc'=>gmdate('Y-m-d H:i:s'),
    'site_url'=>$site,
-   'active_pointer_state'=>$revoked?'revoked':($activeValid?'set':($active===null?'missing':'invalid')),
+   'active_pointer_state'=>$revoked?'revoked':($activeValid?($activeTargetFound?'set':'target_missing'):($active===null?'missing':'invalid')),
    'credential_count'=>count($rows),
    'same_site_count'=>count(array_filter($rows,static fn($r)=>$r['same_site'])),
    'duplicate_groups'=>count(array_filter($groups,static fn($n)=>$n>1)),
