@@ -61,10 +61,25 @@ class OAI_Gateway_Pairing {
  public static function is_connected(){
   $active=get_option(self::ACTIVE_CREDENTIAL_OPTION,null);
   if($active==='revoked'||($active!==null&&$active!==''&&(!is_string($active)||!preg_match('/^[a-f0-9]{64}$/D',$active))))return self::$connected=false;
+  // Once an explicit active pointer exists, never fall back to some other
+  // credential row. The pointer target itself must belong to this site and
+  // carry a valid signing key and a still-authorized WordPress administrator.
+  if(is_string($active)&&preg_match('/^[a-f0-9]{64}$/D',$active)){
+   $record=get_option(self::CREDENTIAL_PREFIX.$active,null);
+   $owner=is_array($record)?get_user_by('id',(int)($record['user_id']??0)):false;
+   $valid=is_array($record)
+    &&($record['site_url']??'')===untrailingslashit(home_url('/'))
+    &&is_string($record['account_id']??null)&&preg_match('/^[1-9][0-9]{0,19}$/D',$record['account_id'])===1
+    &&self::valid_public_key($record['signing_public_key']??null)
+    &&is_string($record['signing_key_id']??null)&&preg_match('/^[a-f0-9]{16}$/D',$record['signing_key_id'])===1
+    &&$owner&&user_can($owner,'manage_options');
+   return self::$connected=(bool)$valid;
+  }
   if(self::$connected!==null)return self::$connected;
+  // Legacy installations without an active pointer are kept discoverable so
+  // active_credential() can perform the one-time compatibility migration.
   if(get_option(self::CONNECTED_OPTION,false)){
    if(self::has_credentials())return self::$connected=true;
-   // Self-heal a stale flag left behind by manual cleanup or a database restore.
    delete_option(self::CONNECTED_OPTION);
    return self::$connected=false;
   }
