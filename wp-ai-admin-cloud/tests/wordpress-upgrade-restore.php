@@ -214,7 +214,7 @@ if($phase==='seed') {
     $exchange=cloudUpgradeRest('/wpai-cloud/v1/oauth/token',['grant_type'=>'authorization_code','client_id'=>$client['client_id'],'code'=>$code,'redirect_uri'=>$query['redirect_uri'],'code_verifier'=>$verifier,'resource'=>Settings::endpoint()],true);
     cloudUpgradeAssert($exchange->get_status()===200,'Code exchange REST handler failed');
     $token=$exchange->get_data();
-    cloudUpgradeAssert(isset($token['access_token']) && !isset($token['refresh_token']),'OAuth must issue only a short-lived access token');
+    cloudUpgradeAssert(isset($token['access_token']) && (WPAI_CLOUD_VERSION==='0.3.11' ? !isset($token['refresh_token']) : isset($token['refresh_token'])),'OAuth token response does not match the installed source policy');
     $revoked=$core->mint('1',[$site['id']],['mcp:read'],$now);
     $core->revokeToken('1',hash('sha256',$revoked['access_token']),$now);
     $otherToken=$core->mint((string)$other,[$siteB['id']],['mcp:read'],$now);
@@ -468,7 +468,7 @@ cloudUpgradeAssert($sites->get_status()===200 && is_array($list) && array_column
 if(in_array($phase,['repeat','upgraded-again'],true)) {
     $refresh=['grant_type'=>'refresh_token','client_id'=>$state['client']['client_id'],'resource'=>Settings::endpoint(),'refresh_token'=>'synthetic-legacy-refresh-token'];
     $rejected=cloudUpgradeRest('/wpai-cloud/v1/oauth/token',$refresh,true);
-    cloudUpgradeAssert($rejected->get_status()===400 && ($rejected->get_data()['error']??'')==='unsupported_grant_type','Legacy refresh token remained usable after strict OAuth cutover');
+    cloudUpgradeAssert($rejected->get_status()===400 && ($rejected->get_data()['error']??'')==='invalid_grant','Unknown legacy refresh token was not rejected by the rotating refresh grant');
     cloudUpgradeAssert(WordPress::authenticateHeader('Bearer '.$state['token']['access_token'])['site_ids']===[$state['site']['id']],'Rejecting a legacy refresh token invalidated the still-live access token');
     update_option('wpai_cloud_upgrade_sentinel','after-upgrade',false);
     $store->execute('UPDATE '.$store->table('balances')." SET used=used+11 WHERE owner='1'");

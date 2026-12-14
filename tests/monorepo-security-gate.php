@@ -11,7 +11,7 @@ if(is_file($root.'/includes/class-oai-mcp-oauth.php')||str_contains($n,'class-oa
 if(str_contains($nativeMcp,'OAI_MCP_OAuth')||str_contains($nativeMcp,'OAI_License::can')||str_contains($nativeMcp,'run_metered')||str_contains($nativeMcp,'securitySchemes'))$issues[]='Native MCP must accept only Cloud pairing and must not enforce local quota/licence/OAuth';
 if(str_contains($nativeAdmin,'OAI_MCP_OAuth')||str_contains($nativeAdmin,'oai_mcp_toggle')||str_contains($nativeAdmin,'oai_disconnect_all')||str_contains($nativeAdmin,'ensure_token'))$issues[]='Native admin must not expose local OAuth, bearer tokens or access toggles';
 if(str_contains($nativeRest,'oai_bearer_token_hash')||str_contains($nativeRest,'application_password_user')||!str_contains($nativeRest,'central_gateway_dispatch_authorized'))$issues[]='Native REST must accept only Cloud Gateway dispatch or human wp-admin cookie';
-if(str_contains($cloudOauth,'offline_access')||str_contains($cloudOauth,'refresh_token'))$issues[]='Cloud OAuth must not advertise offline_access or issue/accept refresh tokens';
+if(str_contains($cloudOauth,'offline_access')||!str_contains($cloudOauth,'refresh_token')||!str_contains($cloudOauth,'hash(\'sha256\',$refresh)')||!str_contains($cloudOauth,'refresh_token_reuse'))$issues[]='Cloud OAuth must use hash-only rotating refresh credentials, replay revocation and no offline_access scope';
 if(!str_contains($n,"define('OAI_VERSION','2.1.21')"))$issues[]='Native must be 2.1.21 Cloud-only authorization candidate';
 if(!str_contains($c,"define('WPAI_CLOUD_VERSION', '0.3.13-dev')"))$issues[]='Unreleased Cloud candidate must be 0.3.13-dev; archived 0.3.11 remains immutable';
 if(!is_file($root.'/wp-ai-admin-cloud/config/plans.json'))$issues[]='Cloud quota policy missing';
