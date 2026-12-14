@@ -321,7 +321,7 @@ class OAI_Admin {
      </div>
     </div>
     <p class="oai-kpi-note">Тариф, лимит и остаток определяет сервер WP AI Admin. Рабочий стол показывает только подтверждённые подписью серверные данные и не считает баланс самостоятельно.</p>
-    <?php if(!empty($cloud_usage['hash'])):?><form method="post"><?php wp_nonce_field('oai_cloud_usage_refresh');?><input type="hidden" name="oai_cloud_usage_refresh" value="1"><button class="button" type="submit">Обновить данные с сервера</button></form><?php endif;?>
+    <?php if(class_exists('OAI_Gateway_Pairing')&&OAI_Gateway_Pairing::is_connected()):?><form method="post"><?php wp_nonce_field('oai_cloud_usage_refresh');?><input type="hidden" name="oai_cloud_usage_refresh" value="1"><button class="button" type="submit">Обновить данные с сервера</button></form><?php endif;?>
    <?php else:?>
     <?php if($connected):?>
      <?php if(($cloud_usage['reason']??'')==='native_update_required'):?>
