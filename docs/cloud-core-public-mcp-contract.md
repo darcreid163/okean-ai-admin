@@ -1,51 +1,107 @@
-# Cloud Core public MCP and Native execution boundary
+# Cloud Core connection, public MCP and Native execution contract
 
-This document is a release acceptance contract for the Cloud-only authorization architecture.
+## Trust model
 
-## Canonical public entry point
+Cloud Core is the sole authority for accounts, site registrations, licenses, tariffs, quotas, usage ledger, OAuth clients and grants. Native WP AI Admin is the site-local executor and admin UI; it does not issue local OAuth credentials or grant paid entitlements. AI clients connect only to Cloud Core. The WordPress administrator proves site ownership during pairing and controls local AI Lifecycle Control.
 
-The only MCP endpoint advertised to AI clients is:
+## Canonical route map
 
-- `https://wpaiadmin.ru/mcp`
+### Cloud Core public routes
 
-OAuth discovery, authorization, token issuance, refresh, revocation, account eligibility, site grants, license state, tariff policy, quota reservations, settlement and usage ledger are Cloud Core responsibilities. Native must not publish a second OAuth server or a client-facing MCP onboarding flow.
+| Purpose | Route | Method |
+|---|---|---|
+| AI-client MCP | `https://wpaiadmin.ru/mcp` | POST JSON-RPC / Streamable HTTP |
+| Health | `/wp-json/wpai-cloud/v1/health` | GET |
+| Service status | `/wp-json/wpai-cloud/v1/status` | GET |
+| Public tariff catalogue | `/wp-json/wpai-cloud/v1/plans` | GET |
+| OAuth client registration | `/wp-json/wpai-cloud/v1/oauth/register` | POST JSON |
+| OAuth token exchange and refresh | `/wp-json/wpai-cloud/v1/oauth/token` | POST form-urlencoded |
+| OAuth revocation | `/wp-json/wpai-cloud/v1/oauth/revoke` | POST form-urlencoded |
 
-## Internal executor transport
+OAuth discovery metadata belongs to the Cloud Core authorization surface. Clients must use the advertised authorization/token URLs and must never construct a Native-site OAuth endpoint.
 
-Cloud Core dispatches a selected site's command to the Native executor at:
+### Cloud account routes (under `/wp-json/wpai-cloud/v1`)
 
-- `https://<paired-wordpress-site>/wp-json/wpai-ai/mcp`
+| Purpose | Route | Method |
+|---|---|---|
+| List/register sites | `/sites` | GET / POST |
+| Disconnect site | `/sites/{reg_id}` | DELETE |
+| Mint/revoke account token | `/tokens`, `/tokens/{sha256}` | POST / DELETE |
+| Account usage | `/usage` | GET |
+| List licences | `/licenses` | GET |
+| Activate licence in account cabinet | `/licenses/activate` | POST |
+| Deactivate licence on a site | `/licenses/{lic_id}/deactivate` | POST |
+| Check site compatibility | `/connection-check?home={https-url}` | GET |
+| Site entitlement/foundation | `/sites/{reg_id}/foundation` | GET |
+| Account ledger | `/ledger` | GET |
+| Pairing descriptor | `/pairing/request?state={state}` | GET |
 
-This is an internal server-to-server transport path, not an alternative AI-client endpoint. It is not a trusted client credential or a user login mechanism. Native must reject requests unless all of the following hold:
+### Site-authenticated Cloud routes
 
-1. Authorization is a Cloud Core Ed25519 signed assertion.
-2. Issuer and audience are exactly the Cloud Core / Native contract values.
-3. Site URL, paired account owner, active pairing public key and key id match.
-4. The signature is bound to the exact raw JSON-RPC request body hash.
-5. The assertion is short-lived and within the allowed clock skew.
-6. Its unique `jti` is claimed atomically once; a replay is rejected.
-7. Scope and purpose match the exact requested MCP method and tool.
-8. The Native site is still paired and the administrator credential remains valid.
+| Purpose | Route | Method |
+|---|---|---|
+| Signed usage projection | `/wp-json/wpai-cloud/v1/site/usage` | POST |
+| Activate customer-entered licence key | `/wp-json/wpai-cloud/v1/site/license/activate` | POST |
 
-A direct client call to the Native URL without a fresh, body-bound Cloud assertion must fail closed. Native must never accept local OAuth, local bearer tokens, Application Passwords or local tariff/quota credentials as an alternative MCP authorization path.
+These calls use the pairing-derived site `status_key`, not a browser cookie or general Cloud bearer. The licence request also carries `license_key`. Cloud derives account, site and plan.
 
-## Mandatory human approval
+### Native WordPress routes
 
-MCP may read, inspect, plan and create sandbox proposals. By default AI Lifecycle Control is disabled, so human wp-admin approval is required. Only after a site administrator explicitly enables AI Lifecycle Control for the authenticated administrator identity may the AI perform the configured lifecycle transitions. Dangerous changes must follow:
+| Purpose | Route | Method | Access |
+|---|---|---|---|
+| Internal MCP executor | `/wp-json/wpai-ai/mcp` | POST; GET info | Fresh Cloud-signed assertion |
+| Pairing capability probe | `/wp-json/okean-ai/v1/pairing/capabilities` | GET | Public, read-only |
+| Pairing code issuance | `/wp-json/okean-ai/v1/pairing/exchange` | POST | HTTPS + authenticated WP admin + trusted Cloud-origin flow |
+| MCP status | `/wp-json/okean-ai/v1/mcp/status` | GET | WP administrator |
+| Licence status | `/wp-json/okean-ai/v1/license/status` | GET | WP administrator |
+| Auth diagnostics | `/wp-json/okean-ai/v1/auth/status` | GET | WP administrator |
+| Diagnostics | `/wp-json/okean-ai/v1/diagnostics` | GET | WP administrator |
+| Sandbox list/create | `/wp-json/okean-ai/v1/sandbox` | GET / POST | WP administrator or authenticated Cloud dispatch |
+| Sandbox lifecycle | `/wp-json/okean-ai/v1/sandbox/{id}/{approve|reject|apply|rollback}` | POST | Human admin or explicitly authorized AI Lifecycle Control principal |
+| Read, execution, Elementor, WooCommerce, media, menus, files | `/wp-json/okean-ai/v1/...` | GET / POST | WP administrator or authenticated Cloud dispatch |
 
-`SANDBOX → DIFF → HUMAN APPROVAL IN WP-ADMIN → APPLY → VERIFY → RECEIPT`
+The Native namespace `/wp-json/okean-ai/v1` remains the internal administration/pairing API. It is not a public MCP endpoint and contains no local OAuth or local entitlement authority. The old MCP route `/wp-json/okean-ai/mcp` must not be registered or used.
 
-Rollback is an administrator-controlled lifecycle action and must remain available from the authenticated WordPress admin interface. MCP must not approve, apply, reject or rollback an operation, including when AI Lifecycle Control or Test Automation flags are enabled. Those flags must not override the mandatory human confirmation boundary.
+## Browser pairing sequence
+
+1. Install and activate Native. The site must have a valid public HTTPS URL and certificate.
+2. Click **Connect site** in the Native dashboard. It opens the Cloud portal at `https://wpaiadmin.ru/wpai-cloud/connect?home={site-url}`; this is browser onboarding, not the MCP protocol URL.
+3. Sign in to the Cloud account and select the site. Cloud checks compatibility and probes `/wp-json/okean-ai/v1/pairing/capabilities`.
+4. Cloud provisions a new account's Free baseline: 50 actions per Moscow calendar day.
+5. Cloud creates a short-lived one-use state and PKCE verifier/challenge. The browser is redirected to `/wp-admin/admin-post.php?action=oai_gateway_pair&state=...`.
+6. Native requires HTTPS, a logged-in WordPress administrator and a trusted Cloud-origin referrer. The existing WP admin session proves site ownership; Native issues a short-lived one-use pairing code.
+7. Browser returns to the Cloud pairing callback. Cloud exchanges the code with Native over HTTPS, verifies PKCE, registers the site under the signed-in Cloud account and stores the site credential encrypted.
+8. Cloud returns to the cabinet. Native stores the paired credential and signed usage-projection metadata; it does not create a local plan.
+9. AI clients separately complete OAuth authorization at Cloud Core and receive Cloud-owned access/refresh tokens with selected site and scopes.
+
+The public AI-client endpoint is `https://wpaiadmin.ru/mcp`. The browser connect portal is `https://wpaiadmin.ru/wpai-cloud/connect?home={site-url}`. They are different interfaces.
+
+## Runtime dispatch sequence
+
+1. AI client sends JSON-RPC to Cloud `/mcp` with its Cloud OAuth bearer.
+2. Cloud authenticates grant, account eligibility, site ownership, scope, quota and idempotency key.
+3. Cloud reserves quota before billable dispatch.
+4. Cloud sends the selected request to Native `/wp-json/wpai-ai/mcp` with a short-lived Ed25519 assertion.
+5. Assertion binds issuer, audience, owner, registered site ID, site URL, key ID, scope, purpose, issue/expiry time, one-use `jti`, and SHA-256 of the exact request body. Native verifies active pairing key and rejects replay.
+6. Native enforces local WordPress permissions and lifecycle policy, executes the tool and returns JSON-RPC.
+7. Cloud validates response, settles confirmed successful billable work and records ledger/receipt. Unknown write outcomes are held for reconciliation; never retry with a new idempotency key.
+
+The Native executor is network-reachable because Cloud must call it. Its security boundary is cryptographic authorization, not route obscurity. A direct AI client request without a fresh body-bound Cloud assertion must fail closed.
+
+## AI Lifecycle Control and approval
+
+- **Disabled by default:** AI can inspect, plan and create sandbox proposals, but cannot approve/apply/reject/rollback. A human administrator performs those actions in wp-admin.
+- **Explicitly enabled by an administrator:** AI may perform the configured lifecycle actions for that same authenticated administrator principal through the normal guarded lifecycle.
+- Enabling for one administrator never authorizes another principal.
+- Operation ownership, approved snapshot integrity, expiry, conflict checks, verification and audit receipts remain mandatory in either mode.
+- Test Automation is a separate narrower scope and must not silently fall through to broader permissions.
+
+Lifecycle: `SANDBOX → DIFF → human approval by default OR principal-bound AI Lifecycle Control → APPLY → VERIFY → RECEIPT`. Rollback remains guarded and audited. AI Lifecycle Control must not be globally hard-disabled.
+
+## Free and paid key lifecycle
+
+A new Cloud account receives a server-issued Free entitlement of 50 actions/day. Native must not fabricate a local Free status before pairing and confirmation of the Cloud projection. After verified purchase, Cloud issues a paid licence key to the registered customer. The customer enters it in Native's **Tariff and licence** section; Native submits it to `/wp-json/wpai-cloud/v1/site/license/activate` using the pairing-derived site key. Cloud validates owner, site, key, plan and activation limits and returns a signed projection. Native never grants a paid plan locally. Expiry, suspension, revocation and deactivation are enforced by Cloud.
 
 ## Release gates
 
-- Public OAuth metadata and MCP discovery identify only the Cloud Core public origin.
-- Native local OAuth and local MCP enable/disable UI are absent.
-- All quota reservations and charges are made by Cloud Core; Native local metering is bypassed only for authenticated Cloud dispatch.
-- Pairing and disconnect are initiated from the Cloud Core account portal.
-- Signed dispatch, request binding, expiry, replay rejection and revoked-pairing rejection have regression coverage.
-- Native lifecycle actions through MCP fail with an explicit human-approval-required response.
-- Human wp-admin approval, Apply, Verify and Rollback workflows remain covered independently.
-- No production rollout before disposable staging end-to-end verification.
-
-The internal Native route may be reachable at the network layer because Cloud Core must call it. Its security boundary is cryptographic authorization, not obscurity of the REST path. It must never become a second public AI-client entry point.
+Public AI clients use only Cloud MCP/OAuth; Native has no local OAuth or tariff fallback and no separate MCP enable/disable switch. Pairing is Cloud-initiated and requires a logged-in WP administrator over HTTPS. Signed dispatch is request-bound, short-lived and single-use. Free provisioning, paid activation, disconnect/reconnect, refresh rotation, replay rejection, revoked-site rejection and quota reconciliation require regression coverage. No production rollout before disposable staging end-to-end verification.
