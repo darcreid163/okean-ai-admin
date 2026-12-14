@@ -388,12 +388,12 @@ rejects(fn()=>$oauth->exchange([
     'code_verifier'=>$expiredVerifier,'resource'=>'https://gateway.example.com/wp-json/wpai-cloud/v1/mcp',
 ],$now+300,fn($owner)=>true),'invalid_grant');
 
-// Legacy refresh credentials are rejected regardless of age or account state.
+// Unknown/expired refresh credentials are rejected regardless of account state.
 rejects(fn()=>$oauth->exchange([
     'grant_type'=>'refresh_token','client_id'=>$oauthClient['client_id'],
     'refresh_token'=>'expired-legacy-refresh-token',
     'resource'=>'https://gateway.example.com/wp-json/wpai-cloud/v1/mcp',
-],$now+2592000,fn($owner)=>true),'unsupported_grant_type');
+],$now+2592000,fn($owner)=>true),'invalid_grant');
 
 
 // Account suspension must atomically invalidate outstanding OAuth codes,
