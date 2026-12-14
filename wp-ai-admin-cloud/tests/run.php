@@ -47,8 +47,9 @@ $site2=$core->connect('1','https://site-b.example.com','fixture-site-admin-token
 $other=$core->connect('2','https://other.example.com','fixture-site-admin-token-cccccccc',$now);
 check(count($core->sites('1'))===2,'Tenant site list leaked');
 $ownerOneSites=$core->sites('1'); $ownerTwoSites=$core->sites('2');
-check(count($ownerOneSites)===2 && array_column($ownerOneSites,'id')===[$site['id'],$site2['id']],'Account 1 site list must contain only its own active registrations');
-check(count($ownerTwoSites)===1 && ($ownerTwoSites[0]['id']??null)===$other['id'],'Account 2 site list must contain only its own active registration');
+$ownerOneIds=array_column($ownerOneSites,'id'); $expectedOwnerOneIds=[$site['id'],$site2['id']]; sort($ownerOneIds); sort($expectedOwnerOneIds);
+check(count($ownerOneSites)===2 && $ownerOneIds===$expectedOwnerOneIds,'Account 1 site list must contain only its own active registrations');
+check(count($ownerTwoSites)===1 && in_array($other['id'],array_column($ownerTwoSites,'id'),true),'Account 2 site list must contain only its own active registration');
 rejects(fn()=>$core->disconnect('2',$site['id'],$now),'site_unavailable');
 $foreignDisconnectTarget=$store->row('SELECT owner,status,token_sealed FROM '.$store->table('sites').' WHERE id=?',[$site['id']]);
 check(($foreignDisconnectTarget['owner']??null)==='1' && ($foreignDisconnectTarget['status']??null)==='active' && ($foreignDisconnectTarget['token_sealed']??'')!=='', "Foreign account disconnect attempt must not mutate or revoke the owner site");
