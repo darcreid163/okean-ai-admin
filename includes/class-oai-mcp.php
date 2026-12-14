@@ -7,8 +7,8 @@ if (!defined('ABSPATH')) exit;
 class OAI_MCP {
  private static $auth_context=array('scope'=>'');
  public static function register_routes(){
-  register_rest_route('okean-ai','/mcp',array('methods'=>'POST','callback'=>array(__CLASS__,'handle'),'permission_callback'=>array(__CLASS__,'permission')));
-  register_rest_route('okean-ai','/mcp',array('methods'=>'GET','callback'=>array(__CLASS__,'info'),'permission_callback'=>array(__CLASS__,'permission')));
+  register_rest_route('wpai-ai','/mcp',array('methods'=>'POST','callback'=>array(__CLASS__,'handle'),'permission_callback'=>array(__CLASS__,'permission')));
+  register_rest_route('wpai-ai','/mcp',array('methods'=>'GET','callback'=>array(__CLASS__,'info'),'permission_callback'=>array(__CLASS__,'permission')));
  }
  public static function info(){
   $lifecycle=self::lifecycle_capability();
