@@ -70,6 +70,7 @@ require_once OAI_DIR.'includes/class-oai-platform.php';
 require_once OAI_DIR.'includes/class-oai-quota.php';
 require_once OAI_DIR.'includes/class-oai-entitlements.php';
 require_once OAI_DIR.'includes/class-oai-gateway-pairing.php';
+require_once OAI_DIR.'includes/class-oai-pairing-diagnostics.php';
 require_once OAI_DIR.'includes/class-oai-cloud-usage.php';
 require_once OAI_DIR.'includes/class-oai-mcp.php';
 require_once OAI_DIR.'includes/class-oai-rest.php';
@@ -118,6 +119,7 @@ add_action('rest_api_init', array('OAI_MCP','register_routes'), 20);
 // Native is a Cloud Core client: no local OAuth authorization/token endpoints.
 // Browser pairing below is retained solely as proof-of-site-ownership.
 OAI_Gateway_Pairing::boot();
+OAI_Pairing_Diagnostics::boot();
 add_action('admin_menu', array('OAI_Admin','menu'));
 add_action('admin_init', array('OAI_Admin','sync_build_state'));
 
