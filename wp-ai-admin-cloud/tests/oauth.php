@@ -17,7 +17,7 @@ check($chat['client_id']!==$qwen['client_id'] && !isset($chat['client_secret']),
 foreach(['http://evil.example.com/cb','https://u:p@example.com/cb','https://example.com/cb#x',"https://example.com/cb\n"] as $bad)rejects(fn()=>$oauth->register(['redirect_uris'=>[$bad]],$now),'invalid_redirect_uri');
 rejects(fn()=>$oauth->register(['redirect_uris'=>['https://example.com/cb'],'token_endpoint_auth_method'=>'client_secret_basic'],$now),'unsupported_client_auth_method');
 rejects(fn()=>$oauth->register(['redirect_uris'=>['https://example.com/cb'],'grant_types'=>'bad'],$now),'invalid_client_metadata');
-rejects(fn()=>$oauth->register(['redirect_uris'=>['https://example.com/cb'],'grant_types'=>['authorization_code','refresh_token']],$now),'unsupported_client_grant');
+rejects(fn()=>$oauth->register(['redirect_uris'=>['https://example.com/cb'],'grant_types'=>['authorization_code','client_credentials']],$now),'unsupported_client_grant');
 $verifier=str_repeat('v',64);$challenge=Security::b64(hash('sha256',$verifier,true));
 $query=['client_id'=>$chat['client_id'],'redirect_uri'=>$chat['redirect_uris'][0],'response_type'=>'code','resource'=>$url,'scope'=>'mcp:read mcp:write','code_challenge'=>$challenge,'code_challenge_method'=>'S256','state'=>'bound-state'];
 $auth=$oauth->authorization($query);
