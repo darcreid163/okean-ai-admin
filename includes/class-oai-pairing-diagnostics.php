@@ -5,6 +5,11 @@
  */
 if (!defined('ABSPATH')) exit;
 final class OAI_Pairing_Diagnostics {
+ private static function public_key_valid($value){
+  if(!is_string($value)||!preg_match('/^[A-Za-z0-9_-]{43}$/D',$value)||!function_exists('sodium_crypto_sign_verify_detached'))return false;
+  $decoded=base64_decode(strtr($value,'-_','+/').'=',true);
+  return $decoded!==false&&defined('SODIUM_CRYPTO_SIGN_PUBLICKEYBYTES')&&strlen($decoded)===SODIUM_CRYPTO_SIGN_PUBLICKEYBYTES;
+ }
  public static function boot(){
   add_action('admin_menu',array(__CLASS__,'menu'),30);
  }
@@ -29,14 +34,14 @@ final class OAI_Pairing_Diagnostics {
    if(!is_array($record))continue;
    $recordSite=is_string($record['site_url']??null)?untrailingslashit($record['site_url']):'';
    $account=is_string($record['account_id']??null)?$record['account_id']:'';
-   $keyValid=OAI_Gateway_Pairing::valid_public_key($record['signing_public_key']??null)
+   $keyValid=self::public_key_valid($record['signing_public_key']??null)
     &&is_string($record['signing_key_id']??null)
     &&preg_match('/^[a-f0-9]{16}$/D',$record['signing_key_id'])===1;
    $owner=(int)($record['user_id']??0);
    $ownerExists=$owner>0&&(bool)get_user_by('id',$owner);
    $isActive=$activeValid&&hash_equals($active,$hash);
    $sameSite=$recordSite!==''&&hash_equals($site,$recordSite);
-   if($isActive)$status='active';
+   if($isActive)$status=($sameSite&&$keyValid&&$ownerExists)?'active':'active_invalid';
    elseif($revoked)$status='revoked_or_inactive';
    elseif($sameSite)$status='legacy_or_superseded';
    else $status='foreign_site_record';
@@ -50,7 +55,7 @@ final class OAI_Pairing_Diagnostics {
     'owner_exists'=>$ownerExists,
     'same_site'=>$sameSite,
     'signing_key_valid'=>$keyValid,
-    'active'=>$isActive,
+    'active'=>$isActive&&$sameSite&&$keyValid&&$ownerExists,
     'status'=>$status,
    );
    $groupKey=$recordSite."\n".$account;
