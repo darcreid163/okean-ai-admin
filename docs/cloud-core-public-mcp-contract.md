@@ -14,7 +14,7 @@ OAuth discovery, authorization, token issuance, refresh, revocation, account eli
 
 Cloud Core dispatches a selected site's command to the Native executor at:
 
-- `https://<paired-wordpress-site>/wp-json/okean-ai/mcp`
+- `https://<paired-wordpress-site>/wp-json/wpai-ai/mcp`
 
 This is an internal server-to-server transport path, not an alternative AI-client endpoint. It is not a trusted client credential or a user login mechanism. Native must reject requests unless all of the following hold:
 
@@ -31,7 +31,7 @@ A direct client call to the Native URL without a fresh, body-bound Cloud asserti
 
 ## Mandatory human approval
 
-MCP may read, inspect, plan and create sandbox proposals. Dangerous changes must follow:
+MCP may read, inspect, plan and create sandbox proposals. By default AI Lifecycle Control is disabled, so human wp-admin approval is required. Only after a site administrator explicitly enables AI Lifecycle Control for the authenticated administrator identity may the AI perform the configured lifecycle transitions. Dangerous changes must follow:
 
 `SANDBOX → DIFF → HUMAN APPROVAL IN WP-ADMIN → APPLY → VERIFY → RECEIPT`
 
