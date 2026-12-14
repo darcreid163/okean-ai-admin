@@ -236,17 +236,25 @@ class OAI_Gateway_Pairing {
   if(!is_object($wpdb)||!isset($wpdb->options)||!method_exists($wpdb,'get_col'))return array(null,null);
   $like=$wpdb->esc_like(self::CREDENTIAL_PREFIX).'%';
   $names=$wpdb->get_col($wpdb->prepare("SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s ORDER BY option_id DESC LIMIT 1000",$like));
-  $bestHash=null;$best=null;$bestCreated=-1;
+  $candidates=array();
   foreach((array)$names as $name){
    if(!is_string($name)||!str_starts_with($name,self::CREDENTIAL_PREFIX))continue;
    $candidate=substr($name,strlen(self::CREDENTIAL_PREFIX));
    if(!preg_match('/^[a-f0-9]{64}$/D',$candidate))continue;
    $record=get_option($name,null);
    if(!is_array($record)||($record['site_url']??'')!==self::site_url()||!self::valid_public_key($record['signing_public_key']??null))continue;
-   $created=(int)($record['created_at']??0);
-   if($created>$bestCreated){$bestCreated=$created;$bestHash=$candidate;$best=$record;}
+   $owner=get_user_by('id',(int)($record['user_id']??0));
+   if(!$owner||!user_can($owner,'manage_options')
+    ||!is_string($record['account_id']??null)||!preg_match('/^[1-9][0-9]{0,19}$/D',$record['account_id'])
+    ||!is_string($record['signing_key_id']??null)||!preg_match('/^[a-f0-9]{16}$/D',$record['signing_key_id']))continue;
+   $candidates[]=array($candidate,$record);
   }
-  if($bestHash!==null)update_option(self::ACTIVE_CREDENTIAL_OPTION,$bestHash,false);
+  // With multiple legacy credentials, creation time is not proof of which
+  // Cloud account the administrator intended to keep. Fail closed and let
+  // the read-only diagnostics identify the ambiguity; never guess.
+  if(count($candidates)!==1)return array(null,null);
+  [$bestHash,$best]=$candidates[0];
+  update_option(self::ACTIVE_CREDENTIAL_OPTION,$bestHash,false);
   return array($bestHash,$best);
  }
  public static function authenticate($token,$requestBody='',$now=null){
