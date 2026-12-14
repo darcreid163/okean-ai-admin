@@ -39,7 +39,7 @@ if (getenv('TEST_MYSQL_DSN')) foreach(['audit','requests','tokens','sites','bala
 $transport=new FakeTransport(); $core=fixtureCore($store,$transport);
 $core->ensureAccount('1'); $core->ensureAccount('2');
 $freeAccount=$store->row('SELECT plan,quota_scheme,license_id FROM '.$store->table('accounts').' WHERE owner=?',['1']);
-$freeLicense=$store->row('SELECT plan,status,source FROM '.$store->table('licenses').' WHERE owner=? AND id=?',['1',(string)($freeAccount['license_id']??'')]);
+$freeLicense=$store->row('SELECT plan,status FROM '.$store->table('licenses').' WHERE owner=? AND id=?',['1',(string)($freeAccount['license_id']??'')]);
 check(($freeAccount['plan']??null)==='free' && ($freeAccount['quota_scheme']??null)===WPAICloudGateway\\QuotaPolicy::TARGET,'New Cloud account must receive the current Free quota baseline automatically');
 check(is_array($freeLicense) && $freeLicense['plan']==='free' && $freeLicense['status']===WPAICloudGateway\\Licenses::ACTIVE,'New Cloud account must receive a server-issued active Free licence');
 $site=$core->connect('1','https://site-a.example.com','fixture-site-admin-token-aaaaaaaa',$now);
