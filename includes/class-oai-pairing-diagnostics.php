@@ -38,10 +38,10 @@ final class OAI_Pairing_Diagnostics {
     &&is_string($record['signing_key_id']??null)
     &&preg_match('/^[a-f0-9]{16}$/D',$record['signing_key_id'])===1;
    $owner=(int)($record['user_id']??0);
-   $ownerExists=$owner>0&&(bool)get_user_by('id',$owner);
+   $ownerUser=$owner>0?get_user_by('id',$owner):false;$ownerExists=(bool)$ownerUser;$ownerIsAdmin=$ownerUser&&user_can($ownerUser,'manage_options');
    $isActive=$activeValid&&hash_equals($active,$hash);
    $sameSite=$recordSite!==''&&hash_equals($site,$recordSite);
-   if($isActive){$activeTargetFound=true;$status=($sameSite&&$keyValid&&$ownerExists)?'active':'active_invalid';}
+   if($isActive){$activeTargetFound=true;$status=($sameSite&&$keyValid&&$ownerIsAdmin)?'active':'active_invalid';}
    elseif($revoked)$status='revoked_or_inactive';
    elseif($sameSite)$status='legacy_or_superseded';
    else $status='foreign_site_record';
@@ -52,7 +52,7 @@ final class OAI_Pairing_Diagnostics {
     'site_url'=>$recordSite,
     'created_at_utc'=>isset($record['created_at'])?gmdate('Y-m-d H:i:s',(int)$record['created_at']):'',
     'owner_id'=>$owner,
-    'owner_exists'=>$ownerExists,
+    'owner_exists'=>$ownerExists,\n    'owner_is_admin'=>(bool)$ownerIsAdmin,
     'same_site'=>$sameSite,
     'signing_key_valid'=>$keyValid,
     'active'=>$isActive&&$sameSite&&$keyValid&&$ownerExists,
@@ -91,7 +91,7 @@ final class OAI_Pairing_Diagnostics {
   echo '<table class="widefat striped"><thead><tr><th>Состояние</th><th>Аккаунт</th><th>ID аккаунта</th><th>Сайт</th><th>Создано UTC</th><th>Fingerprint</th><th>Проверки</th><th>Повторы</th></tr></thead><tbody>';
   if(!$data['records'])echo '<tr><td colspan="8">Локальные записи привязок не найдены.</td></tr>';
   foreach($data['records'] as $r){
-   $checks='Владелец: '.($r['owner_exists']?'есть':'не найден').' (#'.(int)$r['owner_id'].'); ключ подписи: '.($r['signing_key_valid']?'валиден':'невалиден');
+   $checks='Владелец: '.($r['owner_is_admin']?'администратор':($r['owner_exists']?'не администратор':'не найден')).' (#'.(int)$r['owner_id'].'); ключ подписи: '.($r['signing_key_valid']?'валиден':'невалиден');
    echo '<tr><td>'.esc_html($r['status']).($r['active']?' (active)':'').'</td><td>'.esc_html($r['account_label']).'</td><td><code>'.esc_html($r['account_id']).'</code></td><td>'.esc_html($r['site_url']).'</td><td>'.esc_html($r['created_at_utc']).'</td><td><code>'.esc_html($r['fingerprint']).'</code></td><td>'.esc_html($checks).'</td><td>'.(int)$r['duplicate_site_account_count'].'</td></tr>';
   }
   echo '</tbody></table><p><strong>Важно:</strong> статусы legacy/duplicate не означают, что запись безопасно удалить. Сначала необходимо сверить её с Cloud Core и текущим активным указателем.</p></div>';
