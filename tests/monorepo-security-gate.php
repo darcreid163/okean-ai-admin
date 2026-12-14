@@ -6,8 +6,11 @@
 declare(strict_types=1);
 $root=dirname(__DIR__);$issues=[];$php=static fn(string $f)=>is_file($root.'/'.$f)?file_get_contents($root.'/'.$f):'';
 $n=$php('okean-ai-admin.php');$c=$php('wp-ai-admin-cloud/wp-ai-admin-cloud.php');
-$nativeOauth=$php('includes/class-oai-mcp-oauth.php');$cloudOauth=$php('wp-ai-admin-cloud/src/OAuth.php');$nativeMcp=$php('includes/class-oai-mcp.php');$nativeAdmin=$php('includes/class-oai-admin.php');$nativeRest=$php('includes/class-oai-rest.php');
+$nativeOauth=$php('includes/class-oai-mcp-oauth.php');$pairDiagnostics=$php('includes/class-oai-pairing-diagnostics.php');$cloudOauth=$php('wp-ai-admin-cloud/src/OAuth.php');$nativeMcp=$php('includes/class-oai-mcp.php');$nativeAdmin=$php('includes/class-oai-admin.php');$nativeRest=$php('includes/class-oai-rest.php');
 if(is_file($root.'/includes/class-oai-mcp-oauth.php')||str_contains($n,'class-oai-mcp-oauth.php')||str_contains($n,'OAI_MCP_OAuth'))$issues[]='Native local OAuth implementation and routes must be absent';
+if(!str_contains($n,"class-oai-pairing-diagnostics.php")||!str_contains($n,'OAI_Pairing_Diagnostics::boot()'))$issues[]='Read-only Native pairing diagnostics must be loaded';
+if(!str_contains($pairDiagnostics,'function snapshot()')||!str_contains($pairDiagnostics,'duplicate_site_account_count')||!str_contains($pairDiagnostics,'signing_key_valid'))$issues[]='Pairing diagnostics must report duplicate site/account credentials and integrity metadata';
+if(str_contains($pairDiagnostics,'public static function revoke')||str_contains($pairDiagnostics,'delete_option(')||str_contains($pairDiagnostics,'update_option('))$issues[]='Pairing diagnostics must remain strictly read-only';
 if(str_contains($nativeMcp,'OAI_MCP_OAuth')||str_contains($nativeMcp,'OAI_License::can')||str_contains($nativeMcp,'run_metered')||str_contains($nativeMcp,'securitySchemes'))$issues[]='Native MCP must accept only Cloud pairing and must not enforce local quota/licence/OAuth';
 if(str_contains($nativeAdmin,'OAI_MCP_OAuth')||str_contains($nativeAdmin,'oai_mcp_toggle')||str_contains($nativeAdmin,'oai_disconnect_all')||str_contains($nativeAdmin,'ensure_token'))$issues[]='Native admin must not expose local OAuth, bearer tokens or access toggles';
 if(str_contains($nativeRest,'oai_bearer_token_hash')||str_contains($nativeRest,'application_password_user')||!str_contains($nativeRest,'central_gateway_dispatch_authorized'))$issues[]='Native REST must accept only Cloud Gateway dispatch or human wp-admin cookie';
