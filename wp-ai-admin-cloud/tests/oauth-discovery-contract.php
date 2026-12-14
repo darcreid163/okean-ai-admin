@@ -38,16 +38,16 @@ namespace {
         'Protected-resource metadata must advertise only supported MCP scopes');
     $assert(($authorization['scopes_supported'] ?? null) === ['mcp:read', 'mcp:write'],
         'Authorization-server metadata must advertise only supported MCP scopes');
-    $assert(($authorization['grant_types_supported'] ?? null) === ['authorization_code'],
-        'Authorization-server metadata must not advertise refresh-token grants');
+    $assert(($authorization['grant_types_supported'] ?? null) === ['authorization_code', 'refresh_token'],
+        'Authorization-server metadata must advertise rotating refresh-token grants');
     $assert(($authorization['response_types_supported'] ?? null) === ['code'],
         'Authorization-server metadata must expose only authorization-code responses');
     $assert(($authorization['code_challenge_methods_supported'] ?? null) === ['S256'],
         'Authorization-server metadata must require PKCE S256');
     $assert(!str_contains(json_encode([$resource, $authorization], JSON_THROW_ON_ERROR), 'offline_access'),
         'OAuth discovery must not advertise offline_access');
-    $assert(!str_contains(json_encode([$resource, $authorization], JSON_THROW_ON_ERROR), 'refresh_token'),
-        'OAuth discovery must not advertise refresh_token');
+    $assert(in_array('refresh_token', $authorization['grant_types_supported'] ?? [], true),
+        'OAuth discovery must expose the refresh-token grant for session recovery');
 
     echo "PASS {$checks} OAuth discovery policy assertions\n";
 }
