@@ -42,6 +42,10 @@ try {
  pair_expect(is_array($stored)&&!str_contains(wp_json_encode($stored),$token),'Native token stored plaintext');
  $pairDiag=OAI_Pairing_Diagnostics::snapshot();pair_expect(!is_wp_error($pairDiag)&&$pairDiag['credential_count']===1&&$pairDiag['same_site_count']===1,'Read-only pairing diagnostics did not report the active credential');
  pair_expect($pairDiag['active_pointer_state']==='set'&&$pairDiag['records'][0]['status']==='active','Pairing diagnostics did not identify the active pointer');
+ $realActive=get_option(OAI_Gateway_Pairing::ACTIVE_CREDENTIAL_OPTION);update_option(OAI_Gateway_Pairing::ACTIVE_CREDENTIAL_OPTION,str_repeat('f',64),false);
+ pair_expect(OAI_Gateway_Pairing::is_connected()===false,'A stale active pointer must not fall back to another saved credential');
+ update_option(OAI_Gateway_Pairing::ACTIVE_CREDENTIAL_OPTION,$realActive,false);
+ pair_expect(OAI_Gateway_Pairing::is_connected()===true,'Restoring the valid active pointer did not restore paired status');
  $fakeHash=str_repeat('a',64);$fakeKey=OAI_Gateway_Pairing::CREDENTIAL_PREFIX.$fakeHash;
  add_option($fakeKey,['user_id'=>1,'account_id'=>'1','account_label'=>'Real WP administrator','site_url'=>'https://wpaiadmin.ru','created_at'=>$now-10,'signing_public_key'=>$stored['signing_public_key'],'signing_key_id'=>$stored['signing_key_id'],'usage_projection'=>'wpai-site-usage-v1'],'',false);
  $pairDiag=OAI_Pairing_Diagnostics::snapshot();pair_expect($pairDiag['duplicate_groups']===1&&$pairDiag['credential_count']===2,'Pairing diagnostics failed to flag duplicate site/account credentials');
