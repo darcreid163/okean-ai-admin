@@ -50,6 +50,10 @@ try {
  $fakeHash=str_repeat('a',64);$fakeKey=OAI_Gateway_Pairing::CREDENTIAL_PREFIX.$fakeHash;
  add_option($fakeKey,['user_id'=>1,'account_id'=>'1','account_label'=>'Real WP administrator','site_url'=>'https://wpaiadmin.ru','created_at'=>$now-10,'signing_public_key'=>$stored['signing_public_key'],'signing_key_id'=>$stored['signing_key_id'],'usage_projection'=>'wpai-site-usage-v1'],'',false);
  $pairDiag=OAI_Pairing_Diagnostics::snapshot();pair_expect($pairDiag['duplicate_groups']===1&&$pairDiag['credential_count']===2,'Pairing diagnostics failed to flag duplicate site/account credentials');
+ $savedPointer=get_option(OAI_Gateway_Pairing::ACTIVE_CREDENTIAL_OPTION);delete_option(OAI_Gateway_Pairing::ACTIVE_CREDENTIAL_OPTION);
+ $legacyResolver=new ReflectionMethod('OAI_Gateway_Pairing','active_credential');$legacyResolver->setAccessible(true);$legacyResolution=$legacyResolver->invoke(null);
+ pair_expect($legacyResolution===[null,null]&&get_option(OAI_Gateway_Pairing::ACTIVE_CREDENTIAL_OPTION,false)===false,'Ambiguous legacy credentials must not be resolved by newest timestamp');
+ update_option(OAI_Gateway_Pairing::ACTIVE_CREDENTIAL_OPTION,$savedPointer,false);
  $fakeRow=null;foreach($pairDiag['records'] as $diagRow)if($diagRow['fingerprint']===substr($fakeHash,0,12))$fakeRow=$diagRow;
  pair_expect(is_array($fakeRow)&&$fakeRow['status']==='duplicate_legacy'&&!array_key_exists('signing_public_key',$fakeRow)&&!array_key_exists('status_key',$fakeRow),'Pairing diagnostics exposed secrets or misclassified a duplicate');
  delete_option($fakeKey);
