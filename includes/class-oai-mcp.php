@@ -19,28 +19,46 @@ class OAI_MCP {
   return array('name'=>'WP AI Admin MCP','version'=>OAI_VERSION,'protocol'=>'MCP Streamable HTTP / JSON-RPC 2.0','enabled'=>(class_exists('OAI_Gateway_Pairing')&&OAI_Gateway_Pairing::is_connected()),'license'=>OAI_License::user_status(),'plan'=>array('slug'=>(string)($quota['plan']??'unknown'),'name'=>(string)($quota['label']??'Тариф не подтверждён'),'source'=>(string)($quota['source']??'cloud'),'state'=>(string)($quota['state']??'unknown')),'quota'=>$quota,'auth'=>'Cloud Core paired-site credential only','write_model'=>$write_model,'ai_lifecycle'=>$lifecycle);
  }
  private static function lifecycle_capability($principal_id=null){
-  // Security contract: MCP is never allowed to approve, apply, reject or
-  // rollback an operation. These transitions require an authenticated human
-  // in wp-admin, regardless of AI Lifecycle Control or Test Automation flags.
+  $status=class_exists('OAI_AI_Lifecycle_Control')?OAI_AI_Lifecycle_Control::status():array('active'=>false,'owner_user_id'=>0);
+  $enabled=!empty($status['active']);
+  $owner=absint($status['owner_user_id']??0);
+  $principal=$principal_id===null?absint(self::$auth_context['user_id']??0):absint($principal_id);
+  $matches=$enabled && $owner>0 && $principal>0 && $owner===$principal;
   return array(
-   'enabled'=>false,
-   'available'=>false,
-   'principal_matches'=>false,
-   'human_approval_required'=>true,
-   'mode'=>'human_lifecycle_only',
+   'enabled'=>$enabled,
+   'available'=>class_exists('OAI_AI_Lifecycle_Control') && OAI_AI_Lifecycle_Control::is_enabled_for_principal($principal),
+   'principal_matches'=>$matches,
+   'human_approval_required'=>!$matches,
+   'mode'=>$matches?'ai_and_human_lifecycle':'human_lifecycle_only',
   );
  }
  private static function lifecycle_tool_description($action,$principal_id=null){
-  return 'Mandatory human confirmation in WordPress wp-admin is required to '.$action.' an operation. MCP can prepare sandbox changes and inspect diffs, but cannot approve, apply, reject or rollback them. AI Lifecycle Control and Test Automation do not override this boundary.';
+  $capability=self::lifecycle_capability($principal_id);
+  if(!empty($capability['available'])){
+   return 'AI Lifecycle Control is enabled for this authenticated site administrator. The AI client may '.$action.' operations on this site through the sandbox lifecycle. Operation creator ownership, approved snapshot integrity, expiry, conflict checks, verification and audit receipts remain mandatory; manual wp-admin controls remain available.';
+  }
+  if(!empty($capability['enabled'])){
+   return 'AI Lifecycle Control is enabled for a different site administrator and is not available to this connection. Human wp-admin '.$action.' is required. The configured administrator can enable it for this authenticated identity; sandbox, ownership, snapshot, expiry, conflict and verification guards remain mandatory.';
+  }
+  return 'Human wp-admin '.$action.' is required by default. A site administrator can enable AI Lifecycle Control for their authenticated MCP identity to let the AI '.$action.' operations through the sandbox lifecycle. Operation creator ownership, approved snapshot integrity, expiry, conflict checks, verification and audit receipts remain mandatory.';
  }
  private static function perform_operation_lifecycle($id,$action){
-  // Never permit an AI/MCP-originated lifecycle transition. The authenticated
-  // administrator must review and perform the transition in wp-admin.
-  return new WP_Error(
-   'oai_human_approval_required',
-   'Human wp-admin confirmation is mandatory. MCP cannot '.$action.' operations.',
-   array('status'=>403,'ai_lifecycle_enabled'=>false,'human_approval_required'=>true)
-  );
+  $client_id=(string)(self::$auth_context['client_id']??'');
+  $user_id=absint(self::$auth_context['user_id']??0);
+  // An active temporary Test Automation session is the narrower authority:
+  // enforce its owner/client/session/operation allowlist before considering the
+  // broader administrator-enabled AI Lifecycle Control. Otherwise enabling
+  // both settings could let an untagged operation bypass the test-session gate.
+  // A configured Test Automation session remains the narrower authority
+  // until explicitly disabled. Expiry/build mismatch/action exhaustion must
+  // fail closed; never fall through to the broader AI Lifecycle Control flag.
+  if(class_exists('OAI_Test_Automation')&&OAI_Test_Automation::has_session()){
+   return OAI_Test_Automation::perform(absint($id),$action,$client_id,$user_id);
+  }
+  if(class_exists('OAI_AI_Lifecycle_Control')&&OAI_AI_Lifecycle_Control::is_active()){
+   return OAI_AI_Lifecycle_Control::perform(absint($id),$action,$client_id,$user_id);
+  }
+  return new WP_Error('oai_human_approval_required','Human wp-admin '.$action.' is required. Enable AI Lifecycle Control for this authenticated administrator to authorize AI lifecycle actions.',array('status'=>403,'ai_lifecycle_enabled'=>false,'human_approval_required'=>true));
  }
  private static function auth($requestBody=''){
   $auth='';
