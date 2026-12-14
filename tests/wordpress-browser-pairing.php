@@ -38,7 +38,17 @@ try {
  pair_reject(fn()=>$pairing->complete((string)$subscriber,$state,$code,$now),'pairing_account_mismatch');
  $site=$pairing->complete('1',$state,$code,$now);$token=$transport->lastToken;pair_expect($site['home']==='https://wpaiadmin.ru'&&count($core->sites('1'))===1,'Real WordPress pairing did not register');
  pair_expect(get_option('oai_mcp_token_hash',null)===null,'Pairing must not reintroduce a local MCP bearer token');pair_expect(!class_exists('OAI_MCP_OAuth'),'Pairing must never load Native OAuth');
- $stored=get_option(OAI_Gateway_Pairing::CREDENTIAL_PREFIX.hash('sha256',$token));pair_expect(is_array($stored)&&!str_contains(wp_json_encode($stored),$token),'Native token stored plaintext');
+ $stored=get_option(OAI_Gateway_Pairing::CREDENTIAL_PREFIX.hash('sha256',$token));
+ pair_expect(is_array($stored)&&!str_contains(wp_json_encode($stored),$token),'Native token stored plaintext');
+ $pairDiag=OAI_Pairing_Diagnostics::snapshot();pair_expect(!is_wp_error($pairDiag)&&$pairDiag['credential_count']===1&&$pairDiag['same_site_count']===1,'Read-only pairing diagnostics did not report the active credential');
+ pair_expect($pairDiag['active_pointer_state']==='set'&&$pairDiag['records'][0]['status']==='active','Pairing diagnostics did not identify the active pointer');
+ $fakeHash=str_repeat('a',64);$fakeKey=OAI_Gateway_Pairing::CREDENTIAL_PREFIX.$fakeHash;
+ add_option($fakeKey,['user_id'=>1,'account_id'=>'1','account_label'=>'Real WP administrator','site_url'=>'https://wpaiadmin.ru','created_at'=>$now-10,'signing_public_key'=>$stored['signing_public_key'],'signing_key_id'=>$stored['signing_key_id'],'usage_projection'=>'wpai-site-usage-v1'],'',false);
+ $pairDiag=OAI_Pairing_Diagnostics::snapshot();pair_expect($pairDiag['duplicate_groups']===1&&$pairDiag['credential_count']===2,'Pairing diagnostics failed to flag duplicate site/account credentials');
+ $fakeRow=null;foreach($pairDiag['records'] as $diagRow)if($diagRow['fingerprint']===substr($fakeHash,0,12))$fakeRow=$diagRow;
+ pair_expect(is_array($fakeRow)&&$fakeRow['status']==='duplicate_legacy'&&!array_key_exists('signing_public_key',$fakeRow)&&!array_key_exists('status_key',$fakeRow),'Pairing diagnostics exposed secrets or misclassified a duplicate');
+ delete_option($fakeKey);
+pair_expect(is_array($stored)&&!str_contains(wp_json_encode($stored),$token),'Native token stored plaintext');
  pair_expect(($stored['usage_projection']??null)==='wpai-site-usage-v1'&&preg_match('/^[a-f0-9]{64}$/D',$stored['status_key']??'')===1,'Native credential missing the read key');
  $usage=$core->siteUsage('https://wpaiadmin.ru',$stored['status_key'],$now,OAI_VERSION);pair_expect(($usage['contract']??null)==='wpai-site-usage-v1'&&($usage['site_id']??null)===$site['id'],'Server usage projection missing after real pairing');
  $row=$store->row('SELECT token_sealed FROM '.$store->table('sites').' WHERE id=?',[$site['id']]);pair_expect(!str_contains($row['token_sealed'],$token),'Gateway token stored plaintext');
