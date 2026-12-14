@@ -15,7 +15,7 @@ class RealWpPairTransport implements Transport,PairingTransport {
   $response=rest_do_request($req);if($response->get_status()!==200)throw new Fault('pairing_exchange_failed',502);$r=$response->get_data();if(isset($r['token']))$this->lastToken=$r['token'];return $r;
  }
  public function rpc(string $home,string $token,array $data):array {
-  $_SERVER['HTTP_AUTHORIZATION']='Bearer '.$token;$req=new WP_REST_Request('POST','/okean-ai/mcp');$req->set_header('content-type','application/json');$req->set_body(Security::canonical($data));$r=rest_do_request($req);
+  $_SERVER['HTTP_AUTHORIZATION']='Bearer '.$token;$req=new WP_REST_Request('POST','/wpai-ai/mcp');$req->set_header('content-type','application/json');$req->set_body(Security::canonical($data));$r=rest_do_request($req);
   if($r->get_status()!==200)throw new Fault('upstream_outcome_unknown',502);return $r->get_data();
  }
 }
@@ -47,7 +47,7 @@ try {
  $again=$pairing->complete('1',$state,$code,$now);pair_expect($again['id']===$site['id']&&$transport->lastToken===$token,'Repeated browser callback did not converge on the same site credential');
  $expiredUrl=$pairing->start('1','https://wpaiadmin.ru','Expired fixture',$now);parse_str(parse_url($expiredUrl,PHP_URL_QUERY),$expiredQuery);$expiredState=$expiredQuery['state'];
  pair_reject(fn()=>$pairing->complete('1',$expiredState,str_repeat('x',43),$now+601),'pairing_request_expired');
- $req=new WP_REST_Request('POST','/okean-ai/mcp');$req->set_header('content-type','application/json');$guardRequest=['jsonrpc'=>'2.0','id'=>'apply-guard','method'=>'tools/call','params'=>['name'=>'operation_apply','arguments'=>['id'=>1]]];$guardBody=Security::canonical($guardRequest);$req->set_body($guardBody);$_SERVER['HTTP_AUTHORIZATION']='Bearer '.$signer->siteAuthorization('1','https://wpaiadmin.ru',$site['id'],'mcp:write',$guardRequest,$now,'dispatch');
+ $req=new WP_REST_Request('POST','/wpai-ai/mcp');$req->set_header('content-type','application/json');$guardRequest=['jsonrpc'=>'2.0','id'=>'apply-guard','method'=>'tools/call','params'=>['name'=>'operation_apply','arguments'=>['id'=>1]]];$guardBody=Security::canonical($guardRequest);$req->set_body($guardBody);$_SERVER['HTTP_AUTHORIZATION']='Bearer '.$signer->siteAuthorization('1','https://wpaiadmin.ru',$site['id'],'mcp:write',$guardRequest,$now,'dispatch');
  OAI_AI_Lifecycle_Control::disable(1);OAI_Test_Automation::disable();$guard=rest_do_request($req)->get_data();pair_expect(($guard['error']['code']??0)===-32000&&str_contains((string)($guard['error']['message']??''),'Human wp-admin apply is required'),'Cloud signed assertion bypassed apply approval or returned an unexpected denial');
  pair_expect(OAI_Gateway_Pairing::authenticate($token,$guardBody,$now)===false,'Legacy pairing secret still authenticates MCP');
  $usageCache='oai_cloud_usage_'.substr(hash('sha256',$token),0,32);add_option($usageCache,['cached'=>true],'',false);pair_expect(OAI_Gateway_Pairing::revoke(hash('sha256',$token))===true,'Native revoke failed');pair_expect(get_option($usageCache,false)===false,'Revocation kept a stale usage projection');pair_expect(OAI_Gateway_Pairing::authenticate($signer->siteAuthorization('1','https://wpaiadmin.ru',$site['id'],'mcp:write',$guardRequest,$now,'dispatch'),$guardBody,$now)===false,'Revoked Cloud signing key still authenticated');
