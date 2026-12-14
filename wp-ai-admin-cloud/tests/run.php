@@ -346,7 +346,8 @@ $refreshGrant=$oauth->exchange([
 check(isset($refreshGrant['access_token'],$refreshGrant['refresh_token']) && $refreshGrant['refresh_token']!==$oauthToken['refresh_token'],'OAuth refresh did not rotate credentials');
 $refreshActor=$core->authenticate($refreshGrant['access_token'],$now+43200);
 $oauth->binding($refreshActor,$now+43200);
-rejects(fn()=>$oauth->exchange($legacyRefresh+['refresh_token'=>$oauthToken['refresh_token']],$now+43201,fn($owner)=>$owner==='1'),'invalid_grant');
+$replayedRefresh=$legacyRefresh;$replayedRefresh['refresh_token']=$oauthToken['refresh_token'];
+rejects(fn()=>$oauth->exchange($replayedRefresh,$now+43201,fn($owner)=>$owner==='1'),'invalid_grant');
 rejects(fn()=>$core->authenticate($refreshGrant['access_token'],$now+43202),'invalid_or_expired_token');
 
 // A successfully exchanged authorization code is strictly single-use.
