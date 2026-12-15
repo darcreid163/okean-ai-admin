@@ -48,11 +48,22 @@ function wooCpn_mcp(string $unused,string $name,array $arguments) {
     $site_id=(string)($GLOBALS['woo_cpn_site_id']??'');
     if(!$signer instanceof \WPAICloudGateway\Signer)throw new RuntimeException('Cloud signer fixture is unavailable');
     $assertion=$signer->siteAuthorization('1',$site_url,$site_id,$scope,$rpc,time(),'dispatch');
-    $_SERVER['HTTP_AUTHORIZATION']='Bearer '.$assertion;
-    $request=new WP_REST_Request('POST','/okean-ai/v1/mcp');
-    $request->set_header('content-type','application/json');
-    $request->set_body($body);
-    $response=OAI_MCP::handle($request);
+    // Simulate the real HTTP request boundary before subsequent local QA actions.
+    $previous_header=$_SERVER['HTTP_AUTHORIZATION']??null;
+    $context=new ReflectionProperty(OAI_MCP::class,'auth_context');
+    $context->setAccessible(true);
+    $previous_context=$context->getValue();
+    try {
+        $_SERVER['HTTP_AUTHORIZATION']='Bearer '.$assertion;
+        $request=new WP_REST_Request('POST','/wpai-ai/mcp');
+        $request->set_header('content-type','application/json');
+        $request->set_body($body);
+        $response=OAI_MCP::handle($request);
+    } finally {
+        if ($previous_header===null) unset($_SERVER['HTTP_AUTHORIZATION']);
+        else $_SERVER['HTTP_AUTHORIZATION']=$previous_header;
+        $context->setValue(null,$previous_context);
+    }
     $data=$response instanceof WP_REST_Response?$response->get_data():$response;
     if(isset($data['error']))throw new RuntimeException('MCP '.$name.' error: '.wp_json_encode($data['error']));
     $text=$data['result']['content'][0]['text']??'';
