@@ -89,16 +89,17 @@ pair_expect(($stored['usage_projection']??null)==='wpai-site-usage-v1'&&preg_mat
  $draft=wp_insert_post(['post_type'=>'page','post_status'=>'draft','post_title'=>'Before human approval'],true);
  pair_expect(!is_wp_error($draft)&&$draft>0,'Could not create disposable wp-admin approval page');
  try{
-  $proposal=new WP_REST_Request('POST','/okean-ai/v1/sandbox');
-  foreach(['type'=>'post_title','target'=>(string)$draft,'value'=>'After human approval'] as $key=>$value)$proposal->set_param($key,$value);
-  $operation=OAI_REST::sandbox_create($proposal);
+  $proposal=new WP_REST_Request('POST','/okean-ai/v1/content/patch');
+  foreach(['post_id'=>$draft,'field'=>'post_title','old_content'=>'Before human approval','new_content'=>'After human approval'] as $key=>$value)$proposal->set_param($key,$value);
+  $operation=OAI_REST::content_patch($proposal);
   pair_expect(is_array($operation)&&!empty($operation['id']),'Could not create a sandbox title proposal');
   $op=(int)$operation['id'];
   pair_expect(get_post_field('post_title',$draft)==='Before human approval','Proposal changed content without approval');
   $click=new ReflectionMethod('OAI_Admin','sandbox_admin_action');$click->setAccessible(true);
   foreach(['approve'=>'Before human approval','apply'=>'After human approval','rollback'=>'Before human approval'] as $action=>$expected){
    $result=$click->invoke(null,$op,$action);
-   pair_expect(!is_wp_error($result)&&get_post_field('post_title',$draft)===$expected,'wp-admin '.$action.' failed or did not restore expected title');
+   if(is_wp_error($result))throw new RuntimeException('wp-admin '.$action.' failed: '.$result->get_error_code());
+   pair_expect(get_post_field('post_title',$draft)===$expected,'wp-admin '.$action.' did not restore expected title');
   }
  }finally{
   wp_delete_post($draft,true);
