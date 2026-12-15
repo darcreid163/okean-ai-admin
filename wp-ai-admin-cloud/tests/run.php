@@ -121,6 +121,19 @@ check($reconciled['charged_units']===0 && $core->usage('1',$now)['reserved']===0
 $before=$transport->executions;
 $reconciledRetry=$core->call($actor,$site['id'],'wp_get_site',['uncertain'=>true],'timeout-1',$now);
 check($reconciledRetry['reconciled']===true && $transport->executions===$before,'Reconciled action redispatched');
+// A successful reconciliation settles the reserved unit as used and remains idempotent.
+$ownerTwoWrite=$core->mint('2',[$other['id']],['mcp:read','mcp:write'],$now);
+$ownerTwoActor=$core->authenticate($ownerTwoWrite['access_token'],$now);
+rejects(fn()=>$core->call($ownerTwoActor,$other['id'],'wp_get_site',['uncertain'=>true],'timeout-success-1',$now),'request_outcome_pending_reconciliation');
+$successPendingKey=hash('sha256','2|timeout-success-1');
+$successBefore=$core->usage('2',$now);
+check($successBefore['used']===0 && $successBefore['reserved']===1,'Successful reconciliation fixture did not reserve exactly one unit');
+$successReceipt=$core->reconcile('operator','2',$successPendingKey,'succeeded',['note'=>'Fixture: independent site receipt confirms the requested change is present.','receipt_sha256'=>str_repeat('b',64)],$now);
+$successAfter=$core->usage('2',$now);
+check($successReceipt['charged_units']===1 && $successAfter['used']===1 && $successAfter['reserved']===0,'Successful reconciliation did not settle reserved quota as used');
+$successRetry=$core->call($ownerTwoActor,$other['id'],'wp_get_site',['uncertain'=>true],'timeout-success-1',$now);
+check(($successRetry['reconciled']??false)===true && $successRetry['state']==='succeeded' && $transport->executions===$executions,'Successful reconciled request was redispatched or lost its terminal receipt');
+rejects(fn()=>$core->reconcile('operator','2',$successPendingKey,'failed',['note'=>'Fixture: conflicting second outcome must be rejected.','receipt_sha256'=>str_repeat('c',64)],$now),'request_not_reconcilable');
 $core->setPlan('operator','1','pro',$now);
 $proUsage=$core->usage('1',$now);
 check($proUsage['limit']===2000 && $proUsage['used']===1 && $proUsage['period_kind']===WPAICloudGateway\QuotaPolicy::DAY,'Upgraded Pro must share the same UTC daily quota window');
