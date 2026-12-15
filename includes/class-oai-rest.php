@@ -1179,6 +1179,10 @@ frame.addEventListener('load',function(){
   $allowed=array('woodmart_theme_setting','option_update','post_title','post_excerpt','post_content','woo_product_price','woo_product_stock','elementor_widget_html','elementor_widget_settings','elementor_page_create','file_write');
   if(!in_array($type,$allowed,true))return new WP_Error('oai_type','Unsupported type',array('status'=>400));
   $target_guard=self::validate_sandbox_target($type,$target); if(is_wp_error($target_guard))return $target_guard;
+  if(in_array($type,array('post_title','post_excerpt','post_content'),true)){
+   // The approved operation type binds the field even for legacy ID-only targets.
+   $target=absint($target).':'.$type;
+  }
   $raw=$req->get_param('value');
   $requested_before=$req->get_param('old_data');
   if($type==='option_update'&&$requested_before!==null)$requested_before=self::option_storage_value($requested_before);
@@ -1380,7 +1384,7 @@ frame.addEventListener('load',function(){
     }elseif($r['type']==='woocommerce_coupon'){
      $err=OAI_WooCommerce::apply_coupon($r['target'],is_array($after)?$after:array());
     } elseif(in_array($r['type'],array('post_title','post_excerpt','post_content'),true)){
-     $parts=explode(':',$r['target'],2); $err=OAI_Content::apply_patch(absint($parts[0]),$parts[1]??'post_content',(string)$after,(string)$before);
+     $parts=explode(':',$r['target'],2); $err=OAI_Content::apply_patch(absint($parts[0]),$r['type'],(string)$after,(string)$before);
     } elseif(in_array($r['type'],array('file_write','theme_file_write'),true)){
      $err=self::write($r['type'],$r['target'],$after,hash('sha256',(string)$before),array_key_exists('before_exists',$meta)?(bool)$meta['before_exists']:true);
     } elseif(in_array($r['type'],array('elementor_widget_settings','elementor_widget_html'),true)){

@@ -89,17 +89,24 @@ pair_expect(($stored['usage_projection']??null)==='wpai-site-usage-v1'&&preg_mat
  $draft=wp_insert_post(['post_type'=>'page','post_status'=>'draft','post_title'=>'Before human approval'],true);
  pair_expect(!is_wp_error($draft)&&$draft>0,'Could not create disposable wp-admin approval page');
  try{
-  $proposal=new WP_REST_Request('POST','/okean-ai/v1/content/patch');
-  foreach(['post_id'=>$draft,'field'=>'post_title','old_content'=>'Before human approval','new_content'=>'After human approval'] as $key=>$value)$proposal->set_param($key,$value);
-  $operation=OAI_REST::content_patch($proposal);
-  pair_expect(is_array($operation)&&!empty($operation['id']),'Could not create a sandbox title proposal');
-  $op=(int)$operation['id'];
-  pair_expect(get_post_field('post_title',$draft)==='Before human approval','Proposal changed content without approval');
+  // Cover both admin and MCP proposal formats. A legacy ID-only title
+  // target must never be treated as post_content during Apply.
+  $legacy=new WP_REST_Request('POST','/okean-ai/v1/sandbox');
+  foreach(['type'=>'post_title','target'=>(string)$draft,'value'=>'After human approval'] as $key=>$value)$legacy->set_param($key,$value);
+  $canonical=new WP_REST_Request('POST','/okean-ai/v1/content/patch');
+  foreach(['post_id'=>$draft,'field'=>'post_title','old_content'=>'Before human approval','new_content'=>'After human approval'] as $key=>$value)$canonical->set_param($key,$value);
   $click=new ReflectionMethod('OAI_Admin','sandbox_admin_action');$click->setAccessible(true);
-  foreach(['approve'=>'Before human approval','apply'=>'After human approval','rollback'=>'Before human approval'] as $action=>$expected){
-   $result=$click->invoke(null,$op,$action);
-   if(is_wp_error($result))throw new RuntimeException('wp-admin '.$action.' failed: '.$result->get_error_code());
-   pair_expect(get_post_field('post_title',$draft)===$expected,'wp-admin '.$action.' did not restore expected title');
+  foreach(['sandbox_create'=>$legacy,'content_patch'=>$canonical] as $entry=>$request){
+   $operation=OAI_REST::$entry($request);
+   pair_expect(is_array($operation)&&!empty($operation['id']),'Could not create a sandbox title proposal');
+   $op=(int)$operation['id'];
+   pair_expect((OAI_DB::get($op)['target']??'')===$draft.':post_title','Sandbox field target is not canonical');
+   pair_expect(get_post_field('post_title',$draft)==='Before human approval','Proposal changed content without approval');
+   foreach(['approve'=>'Before human approval','apply'=>'After human approval','rollback'=>'Before human approval'] as $action=>$expected){
+    $result=$click->invoke(null,$op,$action);
+    if(is_wp_error($result))throw new RuntimeException('wp-admin '.$action.' failed: '.$result->get_error_code());
+    pair_expect(get_post_field('post_title',$draft)===$expected&&get_post_field('post_content',$draft)==='', 'wp-admin '.$action.' did not preserve the approved field scope');
+   }
   }
  }finally{
   wp_delete_post($draft,true);
