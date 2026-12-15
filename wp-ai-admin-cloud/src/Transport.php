@@ -74,7 +74,7 @@ final class RpcReply {
 final class HttpsTransport implements Transport,PairingTransport {
     public function rpc(string $home, string $token, array $request): array {
         if (!preg_match('/^[A-Za-z0-9._~-]{20,4096}$/D', $token)) throw new Fault('invalid_site_token');
-        $result=$this->request($home,'/wp-json/okean-ai/mcp','POST',$request,$token);
+        $result=$this->request($home,'/wp-json/wpai-ai/mcp','POST',$request,$token);
         RpcReply::validate($result,$request);
         return $result;
     }

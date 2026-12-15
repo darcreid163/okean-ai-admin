@@ -15,7 +15,7 @@ class RealWpPairTransport implements Transport,PairingTransport {
   $response=rest_do_request($req);if($response->get_status()!==200)throw new Fault('pairing_exchange_failed',502);$r=$response->get_data();if(isset($r['token']))$this->lastToken=$r['token'];return $r;
  }
  public function rpc(string $home,string $token,array $data):array {
-  $_SERVER['HTTP_AUTHORIZATION']='Bearer '.$token;$req=new WP_REST_Request('POST','/okean-ai/mcp');$req->set_header('content-type','application/json');$req->set_body(Security::canonical($data));$r=rest_do_request($req);
+  $_SERVER['HTTP_AUTHORIZATION']='Bearer '.$token;$req=new WP_REST_Request('POST','/wpai-ai/mcp');$req->set_header('content-type','application/json');$req->set_body(Security::canonical($data));$r=rest_do_request($req);
   if($r->get_status()!==200)throw new Fault('upstream_outcome_unknown',502);return $r->get_data();
  }
 }
@@ -38,19 +38,51 @@ try {
  pair_reject(fn()=>$pairing->complete((string)$subscriber,$state,$code,$now),'pairing_account_mismatch');
  $site=$pairing->complete('1',$state,$code,$now);$token=$transport->lastToken;pair_expect($site['home']==='https://wpaiadmin.ru'&&count($core->sites('1'))===1,'Real WordPress pairing did not register');
  pair_expect(get_option('oai_mcp_token_hash',null)===null,'Pairing must not reintroduce a local MCP bearer token');pair_expect(!class_exists('OAI_MCP_OAuth'),'Pairing must never load Native OAuth');
- $stored=get_option(OAI_Gateway_Pairing::CREDENTIAL_PREFIX.hash('sha256',$token));pair_expect(is_array($stored)&&!str_contains(wp_json_encode($stored),$token),'Native token stored plaintext');
- pair_expect(($stored['usage_projection']??null)==='wpai-site-usage-v1'&&preg_match('/^[a-f0-9]{64}$/D',$stored['status_key']??'')===1,'Native credential missing the read key');
+ $stored=get_option(OAI_Gateway_Pairing::CREDENTIAL_PREFIX.hash('sha256',$token));
+ pair_expect(is_array($stored)&&!str_contains(wp_json_encode($stored),$token),'Native token stored plaintext');
+ $pairDiag=OAI_Pairing_Diagnostics::snapshot();pair_expect(!is_wp_error($pairDiag)&&$pairDiag['credential_count']===1&&$pairDiag['same_site_count']===1,'Read-only pairing diagnostics did not report the active credential');
+ pair_expect($pairDiag['active_pointer_state']==='set'&&$pairDiag['records'][0]['status']==='active','Pairing diagnostics did not identify the active pointer');
+ $realActive=get_option(OAI_Gateway_Pairing::ACTIVE_CREDENTIAL_OPTION);update_option(OAI_Gateway_Pairing::ACTIVE_CREDENTIAL_OPTION,str_repeat('f',64),false);
+ pair_expect(OAI_Gateway_Pairing::is_connected()===false,'A stale active pointer must not fall back to another saved credential');
+ $staleDiag=OAI_Pairing_Diagnostics::snapshot();pair_expect($staleDiag['active_pointer_state']==='target_missing','Diagnostics did not identify an orphaned active pointer');
+ update_option(OAI_Gateway_Pairing::ACTIVE_CREDENTIAL_OPTION,$realActive,false);
+ pair_expect(OAI_Gateway_Pairing::is_connected()===true,'Restoring the valid active pointer did not restore paired status');
+ $fakeHash=str_repeat('a',64);$fakeKey=OAI_Gateway_Pairing::CREDENTIAL_PREFIX.$fakeHash;
+ add_option($fakeKey,['user_id'=>1,'account_id'=>'1','account_label'=>'Real WP administrator','site_url'=>'https://wpaiadmin.ru','created_at'=>$now-10,'signing_public_key'=>$stored['signing_public_key'],'signing_key_id'=>$stored['signing_key_id'],'usage_projection'=>'wpai-site-usage-v1'],'',false);
+ $pairDiag=OAI_Pairing_Diagnostics::snapshot();pair_expect($pairDiag['duplicate_groups']===1&&$pairDiag['credential_count']===2,'Pairing diagnostics failed to flag duplicate site/account credentials');
+ $savedPointer=get_option(OAI_Gateway_Pairing::ACTIVE_CREDENTIAL_OPTION);delete_option(OAI_Gateway_Pairing::ACTIVE_CREDENTIAL_OPTION);
+ $legacyResolver=new ReflectionMethod('OAI_Gateway_Pairing','active_credential');$legacyResolver->setAccessible(true);$legacyResolution=$legacyResolver->invoke(null);
+ pair_expect($legacyResolution===[null,null]&&get_option(OAI_Gateway_Pairing::ACTIVE_CREDENTIAL_OPTION,false)===false,'Ambiguous legacy credentials must not be resolved by newest timestamp');
+ update_option(OAI_Gateway_Pairing::ACTIVE_CREDENTIAL_OPTION,$savedPointer,false);
+ $fakeRow=null;foreach($pairDiag['records'] as $diagRow)if($diagRow['fingerprint']===substr($fakeHash,0,12))$fakeRow=$diagRow;
+ pair_expect(is_array($fakeRow)&&$fakeRow['status']==='duplicate_legacy'&&!array_key_exists('signing_public_key',$fakeRow)&&!array_key_exists('status_key',$fakeRow),'Pairing diagnostics exposed secrets or misclassified a duplicate');
+ delete_option($fakeKey);
+pair_expect(($stored['usage_projection']??null)==='wpai-site-usage-v1'&&preg_match('/^[a-f0-9]{64}$/D',$stored['status_key']??'')===1,'Native credential missing the read key');
  $usage=$core->siteUsage('https://wpaiadmin.ru',$stored['status_key'],$now,OAI_VERSION);pair_expect(($usage['contract']??null)==='wpai-site-usage-v1'&&($usage['site_id']??null)===$site['id'],'Server usage projection missing after real pairing');
  $row=$store->row('SELECT token_sealed FROM '.$store->table('sites').' WHERE id=?',[$site['id']]);pair_expect(!str_contains($row['token_sealed'],$token),'Gateway token stored plaintext');
  pair_expect(get_option('oai_mcp_enabled',null)===null,'Retired Native MCP toggle must not be required or recreated after pairing');pair_expect(OAI_MCP::info()['enabled']===true,'MCP status must derive from the Cloud pairing credential, not a local toggle');$access=$core->mint('1',[$site['id']],['mcp:read','mcp:write'],$now);$actor=$core->authenticate($access['access_token'],$now);$reply=$core->call($actor,$site['id'],'wp.get_site',[],'real-wp-pair-read',$now);pair_expect($reply['state']==='succeeded','Cloud-authorized MCP read must work without the retired local enable toggle');
  $data=json_decode($reply['upstream']['result']['content'][0]['text'],true);pair_expect(str_starts_with($data['url'],'https://wpaiadmin.ru'),'MCP read selected wrong site');
  $again=$pairing->complete('1',$state,$code,$now);pair_expect($again['id']===$site['id']&&$transport->lastToken===$token,'Repeated browser callback did not converge on the same site credential');
+ // A genuinely new pairing for the same Cloud account/site must rotate the active
+ // Native credential, preserve the old record for audit, and never activate both.
+ $secondUrl=$pairing->start('1','https://wpaiadmin.ru','Real WP administrator re-pair',$now);parse_str(parse_url($secondUrl,PHP_URL_QUERY),$secondQuery);$secondState=$secondQuery['state'];
+ $secondDescriptor=OAI_Gateway_Pairing::request($secondState,$now);pair_expect(!is_wp_error($secondDescriptor),'Second pairing descriptor rejected');
+ $secondCode=OAI_Gateway_Pairing::issue_code($secondDescriptor,$now);pair_expect(is_string($secondCode)&&strlen($secondCode)===43,'Second pairing code was not issued');
+ $secondSite=$pairing->complete('1',$secondState,$secondCode,$now);$secondToken=$transport->lastToken;$secondHash=hash('sha256',$secondToken);
+ pair_expect($secondSite['id']===$site['id']&&$secondToken!==$token,'A new pairing must reuse the Cloud site registration but mint a distinct Native credential');
+ pair_expect(is_array(get_option(OAI_Gateway_Pairing::CREDENTIAL_PREFIX.hash('sha256',$token),null))
+  &&is_array(get_option(OAI_Gateway_Pairing::CREDENTIAL_PREFIX.$secondHash,null))
+  &&get_option(OAI_Gateway_Pairing::ACTIVE_CREDENTIAL_OPTION)=== $secondHash,'Re-pair must preserve the old credential and point only to the new credential');
+ $repairedDiag=OAI_Pairing_Diagnostics::snapshot();pair_expect($repairedDiag['credential_count']===2&&$repairedDiag['duplicate_groups']===1,'Re-pair diagnostics must expose the retained superseded credential');
+ $oldRow=null;$newRow=null;foreach($repairedDiag['records'] as $diagRow){if($diagRow['fingerprint']===substr(hash('sha256',$token),0,12))$oldRow=$diagRow;if($diagRow['fingerprint']===substr($secondHash,0,12))$newRow=$diagRow;}
+ pair_expect(is_array($oldRow)&&$oldRow['active']===false&&is_array($newRow)&&$newRow['active']===true,'Re-pair must classify exactly one credential as active');
+ pair_expect(OAI_Gateway_Pairing::revoke(hash('sha256',$token))===true&&OAI_Gateway_Pairing::is_connected()===true,'Revoking a superseded credential must not disconnect the current pairing');
  $expiredUrl=$pairing->start('1','https://wpaiadmin.ru','Expired fixture',$now);parse_str(parse_url($expiredUrl,PHP_URL_QUERY),$expiredQuery);$expiredState=$expiredQuery['state'];
  pair_reject(fn()=>$pairing->complete('1',$expiredState,str_repeat('x',43),$now+601),'pairing_request_expired');
- $req=new WP_REST_Request('POST','/okean-ai/mcp');$req->set_header('content-type','application/json');$guardRequest=['jsonrpc'=>'2.0','id'=>'apply-guard','method'=>'tools/call','params'=>['name'=>'operation_apply','arguments'=>['id'=>1]]];$guardBody=Security::canonical($guardRequest);$req->set_body($guardBody);$_SERVER['HTTP_AUTHORIZATION']='Bearer '.$signer->siteAuthorization('1','https://wpaiadmin.ru',$site['id'],'mcp:write',$guardRequest,$now,'dispatch');
+ $req=new WP_REST_Request('POST','/wpai-ai/mcp');$req->set_header('content-type','application/json');$guardRequest=['jsonrpc'=>'2.0','id'=>'apply-guard','method'=>'tools/call','params'=>['name'=>'operation_apply','arguments'=>['id'=>1]]];$guardBody=Security::canonical($guardRequest);$req->set_body($guardBody);$_SERVER['HTTP_AUTHORIZATION']='Bearer '.$signer->siteAuthorization('1','https://wpaiadmin.ru',$site['id'],'mcp:write',$guardRequest,$now,'dispatch');
  OAI_AI_Lifecycle_Control::disable(1);OAI_Test_Automation::disable();$guard=rest_do_request($req)->get_data();pair_expect(($guard['error']['code']??0)===-32000&&str_contains((string)($guard['error']['message']??''),'Human wp-admin apply is required'),'Cloud signed assertion bypassed apply approval or returned an unexpected denial');
  pair_expect(OAI_Gateway_Pairing::authenticate($token,$guardBody,$now)===false,'Legacy pairing secret still authenticates MCP');
- $usageCache='oai_cloud_usage_'.substr(hash('sha256',$token),0,32);add_option($usageCache,['cached'=>true],'',false);pair_expect(OAI_Gateway_Pairing::revoke(hash('sha256',$token))===true,'Native revoke failed');pair_expect(get_option($usageCache,false)===false,'Revocation kept a stale usage projection');pair_expect(OAI_Gateway_Pairing::authenticate($signer->siteAuthorization('1','https://wpaiadmin.ru',$site['id'],'mcp:write',$guardRequest,$now,'dispatch'),$guardBody,$now)===false,'Revoked Cloud signing key still authenticated');
+ $usageCache='oai_cloud_usage_'.substr(hash('sha256',$secondToken),0,32);add_option($usageCache,['cached'=>true],'',false);pair_expect(OAI_Gateway_Pairing::revoke($secondHash)===true,'Active Native revoke failed');pair_expect(get_option($usageCache,false)===false,'Revocation kept a stale usage projection');pair_expect(OAI_Gateway_Pairing::authenticate($signer->siteAuthorization('1','https://wpaiadmin.ru',$site['id'],'mcp:write',$guardRequest,$now,'dispatch'),$guardBody,$now)===false,'Revoked Cloud signing key still authenticated');
  $_SERVER['HTTP_AUTHORIZATION']='Bearer '.$signer->siteAuthorization('1','https://wpaiadmin.ru',$site['id'],'mcp:write',$guardRequest,$now,'dispatch');pair_expect(rest_do_request($req)->get_status()===401,'Revoked signing key passed actual MCP REST authentication');
  echo 'PASS '.$pair_checks.' real WordPress browser pairing checks; WP '.get_bloginfo('version').', native '.OAI_VERSION."\n";
 }finally{

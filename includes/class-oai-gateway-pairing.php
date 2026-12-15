@@ -61,10 +61,25 @@ class OAI_Gateway_Pairing {
  public static function is_connected(){
   $active=get_option(self::ACTIVE_CREDENTIAL_OPTION,null);
   if($active==='revoked'||($active!==null&&$active!==''&&(!is_string($active)||!preg_match('/^[a-f0-9]{64}$/D',$active))))return self::$connected=false;
+  // Once an explicit active pointer exists, never fall back to some other
+  // credential row. The pointer target itself must belong to this site and
+  // carry a valid signing key and a still-authorized WordPress administrator.
+  if(is_string($active)&&preg_match('/^[a-f0-9]{64}$/D',$active)){
+   $record=get_option(self::CREDENTIAL_PREFIX.$active,null);
+   $owner=is_array($record)?get_user_by('id',(int)($record['user_id']??0)):false;
+   $valid=is_array($record)
+    &&($record['site_url']??'')===untrailingslashit(home_url('/'))
+    &&is_string($record['account_id']??null)&&preg_match('/^[1-9][0-9]{0,19}$/D',$record['account_id'])===1
+    &&self::valid_public_key($record['signing_public_key']??null)
+    &&is_string($record['signing_key_id']??null)&&preg_match('/^[a-f0-9]{16}$/D',$record['signing_key_id'])===1
+    &&$owner&&user_can($owner,'manage_options');
+   return self::$connected=(bool)$valid;
+  }
   if(self::$connected!==null)return self::$connected;
+  // Legacy installations without an active pointer are kept discoverable so
+  // active_credential() can perform the one-time compatibility migration.
   if(get_option(self::CONNECTED_OPTION,false)){
    if(self::has_credentials())return self::$connected=true;
-   // Self-heal a stale flag left behind by manual cleanup or a database restore.
    delete_option(self::CONNECTED_OPTION);
    return self::$connected=false;
   }
@@ -221,17 +236,25 @@ class OAI_Gateway_Pairing {
   if(!is_object($wpdb)||!isset($wpdb->options)||!method_exists($wpdb,'get_col'))return array(null,null);
   $like=$wpdb->esc_like(self::CREDENTIAL_PREFIX).'%';
   $names=$wpdb->get_col($wpdb->prepare("SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s ORDER BY option_id DESC LIMIT 1000",$like));
-  $bestHash=null;$best=null;$bestCreated=-1;
+  $candidates=array();
   foreach((array)$names as $name){
    if(!is_string($name)||!str_starts_with($name,self::CREDENTIAL_PREFIX))continue;
    $candidate=substr($name,strlen(self::CREDENTIAL_PREFIX));
    if(!preg_match('/^[a-f0-9]{64}$/D',$candidate))continue;
    $record=get_option($name,null);
    if(!is_array($record)||($record['site_url']??'')!==self::site_url()||!self::valid_public_key($record['signing_public_key']??null))continue;
-   $created=(int)($record['created_at']??0);
-   if($created>$bestCreated){$bestCreated=$created;$bestHash=$candidate;$best=$record;}
+   $owner=get_user_by('id',(int)($record['user_id']??0));
+   if(!$owner||!user_can($owner,'manage_options')
+    ||!is_string($record['account_id']??null)||!preg_match('/^[1-9][0-9]{0,19}$/D',$record['account_id'])
+    ||!is_string($record['signing_key_id']??null)||!preg_match('/^[a-f0-9]{16}$/D',$record['signing_key_id']))continue;
+   $candidates[]=array($candidate,$record);
   }
-  if($bestHash!==null)update_option(self::ACTIVE_CREDENTIAL_OPTION,$bestHash,false);
+  // With multiple legacy credentials, creation time is not proof of which
+  // Cloud account the administrator intended to keep. Fail closed and let
+  // the read-only diagnostics identify the ambiguity; never guess.
+  if(count($candidates)!==1)return array(null,null);
+  [$bestHash,$best]=$candidates[0];
+  update_option(self::ACTIVE_CREDENTIAL_OPTION,$bestHash,false);
   return array($bestHash,$best);
  }
  public static function authenticate($token,$requestBody='',$now=null){
