@@ -26,6 +26,9 @@ $checks=[
     'ledger view only selects uncertain requests'=>str_contains($screen,"($"."row['state']??'')==='uncertain'"),
     'core refuses non-reconcilable requests'=>str_contains($core,"$"."row['state']!=='uncertain' && !$"."this->abandonedDispatch"),
     'core does not redispatch during reconciliation'=>str_contains($core,'do not redispatch.'),
+    'finish locks account before request'=>preg_match('/private function finish\\([^}]+?accounts[^}]+?\\$this->store->lock\\(\\)[^}]+?requests[^}]+?\\$this->store->lock\\(\\)/s',$core)===1,
+    'reconcile locks account before request'=>preg_match('/public function reconcile\\([^}]+?accounts[^}]+?\\$this->store->lock\\(\\)[^}]+?requests[^}]+?\\$this->store->lock\\(\\)/s',$core)===1,
+    'finish only settles a dispatching request'=>str_contains($core,\"$\".\"r['state']!=='dispatching'\"),
     'screen does not call tool dispatch or apply'=>!preg_match('/->(?:call|apply|dispatch)\\s*\\(/',$screen),
 ];
 foreach($checks as $label=>$passed) {
