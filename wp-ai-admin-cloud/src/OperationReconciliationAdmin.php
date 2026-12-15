@@ -55,7 +55,7 @@ final class OperationReconciliationAdmin {
             self::redirect(['owner'=>$owner,'notice'=>'loaded']);
         } catch(Fault $e) {
             self::redirect(['notice'=>sanitize_key($e->reason)]);
-        } catch(\\Throwable $e) {
+        } catch(\Throwable $e) {
             self::redirect(['notice'=>'ledger_unavailable']);
         }
     }
@@ -88,7 +88,7 @@ final class OperationReconciliationAdmin {
         } catch(Fault $e) {
             Diagnostics::record('warning','billing','mcp_reconciliation_rejected',$e->reason);
             self::redirect(['owner'=>isset($owner)?$owner:'','notice'=>sanitize_key($e->reason)]);
-        } catch(\\Throwable $e) {
+        } catch(\Throwable $e) {
             Diagnostics::record('critical','billing','mcp_reconciliation_failed','operator_reconciliation_unavailable');
             self::redirect(['owner'=>isset($owner)?$owner:'','notice'=>'reconciliation_unavailable']);
         }
@@ -167,7 +167,7 @@ final class OperationReconciliationAdmin {
                 }
             } catch(Fault $e) {
                 echo '<div class="notice notice-error"><p>'.esc_html($e->reason).'</p></div>';
-            } catch(\\Throwable $e) {
+            } catch(\Throwable $e) {
                 echo '<div class="notice notice-error"><p>Журнал недоступен. Проверьте диагностику Cloud Core.</p></div>';
             }
         }
