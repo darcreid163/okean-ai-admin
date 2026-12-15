@@ -226,7 +226,7 @@ class OAI_Verify {
   if(!class_exists('OAI_Authoritative'))return null;
   if(in_array($type,array('post_title','post_excerpt','post_content'),true)){
    $parts=explode(':',(string)$target,2);
-   return OAI_Authoritative::post_field(absint($parts[0]??0),$parts[1]??'');
+   return OAI_Authoritative::post_field(absint($parts[0]??0),$type);
   }
   if($type==='post_update'){
    $parts=explode(':',(string)$target,2);

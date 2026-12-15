@@ -116,12 +116,10 @@ check(!OAI_AI_Lifecycle_Control::is_enabled_for_principal(8),'enabled AI lifecyc
 require dirname(__DIR__).'/includes/class-oai-mcp.php';
 $description_method=new ReflectionMethod('OAI_MCP','lifecycle_tool_description');
 $description_method->setAccessible(true);
-$enabled_approve_description=$description_method->invoke(null,'approve',7);
-$enabled_apply_description=$description_method->invoke(null,'apply',7);
-check(strpos($enabled_approve_description,'may approve operations')!==false,'MCP operation.approve metadata advertises enabled AI lifecycle');
-check(strpos($enabled_apply_description,'may apply operations')!==false,'MCP operation.apply metadata advertises enabled AI lifecycle');
-$other_admin_description=$description_method->invoke(null,'approve',8);
-check(strpos($other_admin_description,'different site administrator')!==false,'MCP metadata does not grant lifecycle capability to another administrator');
+foreach(array('approve','apply','rollback','reject') as $action){
+ $description=$description_method->invoke(null,$action);
+ check(str_contains($description,'Human wp-admin '.$action.' is required'),'MCP metadata describes human-only '.$action);
+}
 
 $approved=OAI_AI_Lifecycle_Control::perform(42,'approve','gateway_client_first',7);
 check(!is_wp_error($approved),'operation creator can approve from first MCP client');
@@ -168,94 +166,23 @@ OAI_DB::$row['status']='applying';
 $legacy_recovery=OAI_AI_Lifecycle_Control::perform(42,'apply','gateway_client_legacy_recovery',7);
 check(!is_wp_error($legacy_recovery),'operation without verifiable creator can still reconcile an interrupted apply');
 
-// Exercise the actual MCP tools/call dispatch, not only the lifecycle helper.
-// The enabled administrator setting must reach BOTH operation.approve and
-// operation.apply; neither tool may fall back to the human-only denial path.
-$GLOBALS['wpdb']->creator_ids=array(7);
-$GLOBALS['wpdb']->approval=null;
-$GLOBALS['test_home']='https://example.test';
-OAI_DB::$row=array(
- 'id'=>42,
- 'operation_id'=>'op_lifecycle_mcp_dispatch',
- 'status'=>'pending',
- 'type'=>'post_content',
- 'target'=>'page:99',
- 'before_data'=>'"before"',
- 'after_data'=>'"after"',
- 'diff_data'=>'{"changed":true}',
- 'rollback_data'=>'{"restore":"before"}',
- 'workspace_id'=>'',
- 'expires_at'=>'2099-01-01 00:00:00',
- 'meta_data'=>'{}',
-);
-check(!is_wp_error(OAI_AI_Lifecycle_Control::enable(7)),'re-enable AI lifecycle before MCP dispatch test');
+// The public dispatcher must refuse lifecycle calls even with legacy switches on.
+check(!is_wp_error(OAI_AI_Lifecycle_Control::enable(7)),'legacy lifecycle option was enabled for the denial test');
+OAI_Test_Automation::$active=true;
+OAI_Test_Automation::$configured=true;
+OAI_Test_Automation::$calls=array();
 $context=new ReflectionProperty('OAI_MCP','auth_context');
 $context->setAccessible(true);
 $context->setValue(null,array('client_id'=>'gateway_client_dispatch','user_id'=>7,'scope'=>'mcp:write'));
 $dispatch=new ReflectionMethod('OAI_MCP','call_tool');
 $dispatch->setAccessible(true);
-$approve_response=$dispatch->invoke(null,'mcp-approve',array('name'=>'operation.approve','arguments'=>array('id'=>42)));
-check($approve_response instanceof WP_REST_Response,'operation.approve returned an MCP response');
-$approve_payload=$approve_response->get_data();
-$approve_text=$approve_payload['result']['content'][0]['text']??'';
-$approve_result=json_decode((string)$approve_text,true);
-check(is_array($approve_result)&&!empty($approve_result['ok']),'operation.approve MCP dispatch reached enabled AI lifecycle');
-check(OAI_DB::$row['status']==='approved','operation.approve MCP dispatch persisted approved state');
-$apply_response=$dispatch->invoke(null,'mcp-apply',array('name'=>'operation.apply','arguments'=>array('id'=>42)));
-check($apply_response instanceof WP_REST_Response,'operation.apply returned an MCP response');
-$apply_payload=$apply_response->get_data();
-$apply_text=$apply_payload['result']['content'][0]['text']??'';
-$apply_result=json_decode((string)$apply_text,true);
-check(is_array($apply_result)&&!empty($apply_result['ok']),'operation.apply MCP dispatch reached enabled AI lifecycle');
-check(OAI_DB::$row['status']==='applied','operation.apply MCP dispatch persisted applied state');
-check(!OAI_AI_Lifecycle_Control::request_authorized(42,'apply'),'MCP dispatch cleared the temporary authorization context');
-
-// When both settings are active, the narrower temporary Test Automation
-// session must take precedence over the broader administrator lifecycle flag.
-OAI_Test_Automation::$active=true;
-OAI_Test_Automation::$configured=true;
-OAI_Test_Automation::$calls=array();
-OAI_DB::$row=array(
- 'id'=>43,
- 'operation_id'=>'op_scoped_test_automation_precedence',
- 'status'=>'pending',
- 'type'=>'post_content',
- 'target'=>'page:99',
- 'before_data'=>'"before"',
- 'after_data'=>'"after"',
- 'diff_data'=>'{"changed":true}',
- 'rollback_data'=>'{"restore":"before"}',
- 'workspace_id'=>'',
- 'expires_at'=>'2099-01-01 00:00:00',
- 'meta_data'=>'{}',
-);
-$scoped_approve=$dispatch->invoke(null,'mcp-approve-scoped',array('name'=>'operation.approve','arguments'=>array('id'=>43)));
-$scoped_apply=$dispatch->invoke(null,'mcp-apply-scoped',array('name'=>'operation.apply','arguments'=>array('id'=>43)));
-check(count(OAI_Test_Automation::$calls)===2,'active Test Automation receives both approve and apply before broad lifecycle');
-check(OAI_Test_Automation::$calls[0]['action']==='approve'&&OAI_Test_Automation::$calls[1]['action']==='apply','Test Automation receives the exact requested lifecycle actions');
-check(OAI_DB::$row['status']==='pending','broad AI Lifecycle Control cannot bypass the active scoped Test Automation session');
-
-// An expired configured test session must fail closed even if the
-// broader administrator AI Lifecycle Control setting remains enabled.
-OAI_Test_Automation::$active=false;
-OAI_Test_Automation::$configured=true;
-OAI_DB::$row=array(
- 'id'=>44,
- 'operation_id'=>'op_expired_test_automation_precedence',
- 'status'=>'pending',
- 'type'=>'post_content',
- 'target'=>'page:99',
- 'before_data'=>'"before"',
- 'after_data'=>'"after"',
- 'diff_data'=>'{"changed":true}',
- 'rollback_data'=>'{"restore":"before"}',
- 'workspace_id'=>'',
- 'expires_at'=>'2099-01-01 00:00:00',
- 'meta_data'=>'{}',
-);
-$expired_response=$dispatch->invoke(null,'mcp-approve-expired',array('name'=>'operation.approve','arguments'=>array('id'=>44)));
-$expired_payload=$expired_response instanceof WP_REST_Response?$expired_response->get_data():array();
-check(isset($expired_payload['error'])&&strpos((string)($expired_payload['error']['message']??''),'no longer active')!==false,'expired configured Test Automation session fails closed');
-check(OAI_DB::$row['status']==='pending','expired test session cannot fall through to broad AI Lifecycle Control');
+$before=OAI_DB::$row;
+foreach(array('operation.approve','operation.reject','operation.apply','operation.rollback','batch.rollback','system.regression_run','system.regression_matrix','system.operations_cleanup') as $tool){
+ $response=$dispatch->invoke(null,$tool,array('name'=>$tool,'arguments'=>array('id'=>42)));
+ $payload=$response instanceof WP_REST_Response?$response->get_data():array();
+ check(($payload['error']['code']??0)===-32000&& !empty($payload['error']['data']['human_approval_required']),$tool.' remains human-only');
+}
+check(OAI_Test_Automation::$calls===array(),'public MCP never enters Test Automation');
+check(OAI_DB::$row===$before,'public MCP refusal does not modify the operation');
 
 echo "All lifecycle principal regression tests passed.\n";

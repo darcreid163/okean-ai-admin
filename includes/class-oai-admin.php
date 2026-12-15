@@ -164,27 +164,12 @@ class OAI_Admin {
     echo '<div class="notice notice-success"><p>'.esc_html($message).'</p></div>';
    }
   }
-  if(isset($_POST['oai_ai_lifecycle_enable']) && check_admin_referer('oai_ai_lifecycle_toggle')){
-   if(defined('OAI_BUILD_CHANGED_THIS_REQUEST')&&OAI_BUILD_CHANGED_THIS_REQUEST){
-    echo '<div class="notice notice-warning"><p>WP AI Admin только что обновлён. Автономные режимы сброшены; обновите эту страницу и включите автоматическое подтверждение ИИ отдельным действием.</p></div>';
-   }elseif(empty($_POST['oai_ai_lifecycle_ack'])){
-    echo '<div class="notice notice-error"><p>Подтвердите, что разрешаете ИИ управлять подтверждением, применением и откатом sandbox-операций.</p></div>';
-   }else{
-    $result=OAI_AI_Lifecycle_Control::enable(get_current_user_id());
-    echo '<div class="notice '.(is_wp_error($result)?'notice-error':'notice-warning').'"><p>'.esc_html(is_wp_error($result)?$result->get_error_message():'Автоматическое подтверждение ИИ включено. Подключённый ИИ-клиент администратора может подтверждать, применять и откатывать операции; ручные кнопки остаются доступны.').'</p></div>';
-   }
-  }
-  if(isset($_POST['oai_ai_lifecycle_disable']) && check_admin_referer('oai_ai_lifecycle_toggle')){
-   OAI_AI_Lifecycle_Control::disable(get_current_user_id());
-   echo '<div class="notice notice-success"><p>Автоматическое подтверждение ИИ выключено. Ручное управление операциями сохранено.</p></div>';
-  }
   if(isset($_POST['oai_sandbox_action']) && check_admin_referer('oai_sandbox_action')){
    $sid=absint($_POST['oai_sandbox_id']??0); $action=sanitize_key((string)$_POST['oai_sandbox_action']);
    $result=self::sandbox_admin_action($sid,$action);
    echo '<div class="notice '.(is_wp_error($result)?'notice-error':'notice-success').'"><p>'.esc_html(is_wp_error($result)?$result->get_error_message():'Операция #'.$sid.': '.$action.' выполнена.').'</p></div>';
   }
   global $wpdb;
-  $ai_lifecycle=OAI_AI_Lifecycle_Control::status();
   $cloud_usage=OAI_Cloud_Usage::status();
   $projection=is_array($cloud_usage['projection']??null)?$cloud_usage['projection']:null;
   $server_ready=$projection!==null&&!empty($cloud_usage['available']);
@@ -349,15 +334,8 @@ class OAI_Admin {
   </section>
 
   <section class="oai-card oai-section">
-   <div class="oai-section-head"><h2>Автоматическое подтверждение ИИ</h2><span class="oai-badge <?php echo !empty($ai_lifecycle['active'])?'oai-warn':'';?>"><?php echo !empty($ai_lifecycle['active'])?'Включено':'Выключено';?></span></div>
-   <p>Опциональный режим для обычной работы: подключённый ИИ-клиент администратора может самостоятельно выполнять <strong>Подтвердить / Отклонить / Применить / Откатить</strong>. Все проверки песочницы, конфликтов, срока действия, Verify и отката сохраняются. Ручные кнопки администратора продолжают работать параллельно.</p>
-   <?php if(!empty($ai_lifecycle['active'])):?>
-    <p><strong>Владелец:</strong> пользователь ID <?php echo (int)$ai_lifecycle['owner_user_id'];?> · <strong>Права:</strong> администратор сайта · <strong>ИИ-клиент:</strong> только аудит</p>
-    <form method="post"><?php wp_nonce_field('oai_ai_lifecycle_toggle');?><button class="button oai-danger" name="oai_ai_lifecycle_disable" value="1" onclick="return confirm('Выключить автоматическое подтверждение ИИ? Ручные кнопки останутся доступны.')">Выключить автоматическое подтверждение</button></form>
-   <?php else:?>
-    <form method="post"><?php wp_nonce_field('oai_ai_lifecycle_toggle');?><p><label><input type="checkbox" name="oai_ai_lifecycle_ack" value="1" required> Разрешаю подключённому ИИ-клиенту администратора управлять подтверждением, применением и откатом операций. Понимаю, что применение меняет сайт, а откат возвращает поддерживаемое изменение.</label></p><button class="button button-primary" name="oai_ai_lifecycle_enable" value="1" onclick="return confirm('Разрешить ИИ самостоятельно подтверждать, применять и откатывать операции?')">Включить автоматическое подтверждение</button></form>
-   <?php endif;?>
-   <p class="oai-kpi-note">Право подтверждать, применять и откатывать операцию привязано к администратору, контексту сайта и одобренному снапшоту операции. Смена ИИ-клиента или токена не переносит владение.</p>
+   <div class="oai-section-head"><h2>Подтверждение изменений</h2><span class="oai-badge">Только администратор</span></div>
+   <p>ИИ готовит предложение в песочнице. Администратор проверяет его и вручную подтверждает, применяет или откатывает изменение в WordPress.</p>
   </section>
 
   <section class="oai-card oai-section">

@@ -42,6 +42,7 @@ final class WordPress {
         add_action('template_redirect',[self::class,'serveLicenseReveal'],1);
         WooCommercePayments::boot();
         ReconciliationAdmin::boot();
+        OperationReconciliationAdmin::boot();
         self::autoEnable();
     }
     private static function migrate(): void {

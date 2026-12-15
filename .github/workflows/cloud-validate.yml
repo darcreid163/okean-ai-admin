@@ -49,6 +49,8 @@ jobs:
           php tests/diagnostics-module.php
           php tests/admin-diagnostics-center.php
           php tests/admin-operator-bootstrap.php
+          php tests/operation-reconciliation-admin.php
+          php tests/operation-reconciliation-admin-runtime.php
           php tests/woocommerce-hpos-compatibility.php
           php tests/license-reveal-refund-status.php
           php tests/key-preservation-export.php

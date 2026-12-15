@@ -76,7 +76,7 @@ No. Native has no standalone tariff catalogue, Local Owner licence or local quot
 
 = Can an AI assistant change my live site without review? =
 
-The normal workflow prepares a sandbox operation and sends it through the configured approval policy before Apply. Manual approval is the safe default. Optional automation controls are administrator-managed; enable them only after reviewing their scope and risks.
+No. An AI client may prepare a sandbox proposal. A WordPress administrator reviews the proposal and manually confirms, applies, rejects, or rolls it back in wp-admin. The public MCP connection does not authorize these actions.
 
 = Can I undo a change? =
 
