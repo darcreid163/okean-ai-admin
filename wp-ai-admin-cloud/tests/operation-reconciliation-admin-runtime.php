@@ -59,7 +59,7 @@ namespace {
         throw new \RuntimeException('admin_hooks_not_registered');
     }
     $GLOBALS['wpai_hooks']['admin_menu']();
-    if(count($GLOBALS['wpai_menu'])!==7 || $GLOBALS['wpai_menu'][2]!=='Сверка операций MCP' || $GLOBALS['wpai_menu'][3]!=='manage_options') {
+    if(count($GLOBALS['wpai_menu'])!==6 || $GLOBALS['wpai_menu'][2]!=='Сверка операций MCP' || $GLOBALS['wpai_menu'][3]!=='manage_options') {
         throw new \RuntimeException('admin_menu_capability_or_registration_invalid');
     }
 
