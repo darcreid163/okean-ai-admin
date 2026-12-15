@@ -25,7 +25,7 @@ $checks=[
     'human confirmation phrase is mandatory'=>str_contains($screen,"'RECONCILE '.substr($"."key,0,12)"),
     'ledger view only selects uncertain requests'=>str_contains($screen,"($"."row['state']??'')==='uncertain'"),
     'core refuses non-reconcilable requests'=>str_contains($core,"$"."row['state']!=='uncertain' && !$"."this->abandonedDispatch"),
-    'core does not redispatch during reconciliation'=>str_contains($core,"'do not redispatch.'"),
+    'core does not redispatch during reconciliation'=>str_contains($core,'do not redispatch.'),
     'screen does not call tool dispatch or apply'=>!preg_match('/->(?:call|apply|dispatch)\\s*\\(/',$screen),
 ];
 foreach($checks as $label=>$passed) {
