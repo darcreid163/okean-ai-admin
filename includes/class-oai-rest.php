@@ -1234,6 +1234,12 @@ frame.addEventListener('load',function(){
   $path=$req->get_route();
   if(!preg_match('#/sandbox/\d+/(approve|reject|apply|rollback)$#',$path,$m))return new WP_Error('oai_action','Unknown action',array('status'=>400));
   $action=$m[1];
+  // Site assertions establish the execution principal, not human consent.
+  // Never let an asserted/bearer request enter the lifecycle, even if dispatch
+  // carries legacy automation state or an administrator's nonce.
+  if(self::authorization_header($req)!=='' || (class_exists('OAI_MCP') && OAI_MCP::central_gateway_dispatch_authorized())){
+   return new WP_Error('oai_human_approval_required','Human wp-admin approval is required.',array('status'=>403));
+  }
   $test_automation_authorized=class_exists('OAI_Test_Automation') && OAI_Test_Automation::request_authorized($id,$action);
   $ai_lifecycle_authorized=class_exists('OAI_AI_Lifecycle_Control') && OAI_AI_Lifecycle_Control::request_authorized($id,$action);
   if(in_array($action,array('approve','reject','apply','rollback'),true) && !defined('OAI_ADMIN_HUMAN_APPROVAL') && !$test_automation_authorized && !$ai_lifecycle_authorized){
@@ -2018,9 +2024,6 @@ frame.addEventListener('load',function(){
   return OAI_Security::public_evidence($out);
  }
  public static function execution_readiness(){
-  $lifecycle=class_exists('OAI_AI_Lifecycle_Control')?OAI_AI_Lifecycle_Control::status():array('supported'=>false,'active'=>false,'owner_user_id'=>0);
-  $principal_id=function_exists('get_current_user_id')?absint(get_current_user_id()):0;
-  $lifecycle_available=class_exists('OAI_AI_Lifecycle_Control') && OAI_AI_Lifecycle_Control::is_enabled_for_principal($principal_id);
   return array(
    'version'=>OAI_VERSION,
    'command_registry'=>true,
@@ -2038,13 +2041,13 @@ frame.addEventListener('load',function(){
    'direct_live_writes'=>false,
    // Approval remains a mandatory lifecycle step; this reports who may perform it.
    'approval_required'=>true,
-   'approval_actor'=>$lifecycle_available?'ai_and_human':'human_wp_admin',
-   'human_approval_required'=>!$lifecycle_available,
+   'approval_actor'=>'human_wp_admin',
+   'human_approval_required'=>true,
    'ai_lifecycle_control'=>array(
-    'enabled'=>!empty($lifecycle['active']),
-    'available_to_current_mcp_principal'=>$lifecycle_available,
-    'principal_matches_owner'=>$lifecycle_available,
-    'mode'=>$lifecycle_available?'ai_and_human_lifecycle':'human_lifecycle_only',
+    'enabled'=>false,
+    'available_to_current_mcp_principal'=>false,
+    'principal_matches_owner'=>false,
+    'mode'=>'human_lifecycle_only',
    ),
   );
  }

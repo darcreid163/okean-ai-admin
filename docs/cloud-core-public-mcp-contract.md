@@ -2,7 +2,7 @@
 
 ## Trust model
 
-Cloud Core is the sole authority for accounts, site registrations, licenses, tariffs, quotas, usage ledger, OAuth clients and grants. Native WP AI Admin is the site-local executor and admin UI; it does not issue local OAuth credentials or grant paid entitlements. AI clients connect only to Cloud Core. The WordPress administrator proves site ownership during pairing and controls local AI Lifecycle Control.
+Cloud Core is the sole authority for accounts, site registrations, licenses, tariffs, quotas, usage ledger, OAuth clients and grants. Native WP AI Admin is the site-local executor and admin UI; it does not issue local OAuth credentials or grant paid entitlements. AI clients connect only to Cloud Core. The WordPress administrator proves site ownership during pairing and confirms changes in wp-admin.
 
 ## Canonical route map
 
@@ -57,7 +57,7 @@ These calls use the pairing-derived site `status_key`, not a browser cookie or g
 | Auth diagnostics | `/wp-json/okean-ai/v1/auth/status` | GET | WP administrator |
 | Diagnostics | `/wp-json/okean-ai/v1/diagnostics` | GET | WP administrator |
 | Sandbox list/create | `/wp-json/okean-ai/v1/sandbox` | GET / POST | WP administrator or authenticated Cloud dispatch |
-| Sandbox lifecycle | `/wp-json/okean-ai/v1/sandbox/{id}/{approve|reject|apply|rollback}` | POST | Human admin or explicitly authorized AI Lifecycle Control principal |
+| Sandbox lifecycle | `/wp-json/okean-ai/v1/sandbox/{id}/{approve|reject|apply|rollback}` | POST | Human WP administrator only |
 | Read, execution, Elementor, WooCommerce, media, menus, files | `/wp-json/okean-ai/v1/...` | GET / POST | WP administrator or authenticated Cloud dispatch |
 
 The Native namespace `/wp-json/okean-ai/v1` remains the internal administration/pairing API. It is not a public MCP endpoint and contains no local OAuth or local entitlement authority. The old MCP route `/wp-json/okean-ai/mcp` must not be registered or used.
@@ -88,15 +88,12 @@ The public AI-client endpoint is `https://wpaiadmin.ru/mcp`. The browser connect
 
 The Native executor is network-reachable because Cloud must call it. Its security boundary is cryptographic authorization, not route obscurity. A direct AI client request without a fresh body-bound Cloud assertion must fail closed.
 
-## AI Lifecycle Control and approval
+## Mandatory human approval
 
-- **Disabled by default:** AI can inspect, plan and create sandbox proposals, but cannot approve/apply/reject/rollback. A human administrator performs those actions in wp-admin.
-- **Explicitly enabled by an administrator:** AI may perform the configured lifecycle actions for that same authenticated administrator principal through the normal guarded lifecycle.
-- Enabling for one administrator never authorizes another principal.
-- Operation ownership, approved snapshot integrity, expiry, conflict checks, verification and audit receipts remain mandatory in either mode.
-- Test Automation is a separate narrower scope and must not silently fall through to broader permissions.
-
-Lifecycle: `SANDBOX → DIFF → human approval by default OR principal-bound AI Lifecycle Control → APPLY → VERIFY → RECEIPT`. Rollback remains guarded and audited. AI Lifecycle Control must not be globally hard-disabled.
+- AI tools may inspect and propose supported changes in a sandbox.
+- A WordPress administrator confirms, applies, rejects, or rolls back changes in WordPress. Public MCP must refuse these actions regardless of stored legacy settings.
+- QA regression execution, recovery-ledger cleanup and batch rollback are unavailable to public MCP. Keep test automation in isolated, locally controlled QA.
+- Snapshot, conflict, expiration, verification and rollback safeguards still apply.
 
 ## Free and paid key lifecycle
 

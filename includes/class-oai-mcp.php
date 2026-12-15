@@ -12,53 +12,18 @@ class OAI_MCP {
  }
  public static function info(){
   $lifecycle=self::lifecycle_capability();
-  $write_model=!empty($lifecycle['available'])
-   ? 'sandbox; administrator-enabled AI Lifecycle Control permits this authenticated administrator to approve/apply; operation ownership, snapshot, expiry, conflict and verification guards remain enforced'
-   : 'sandbox + human wp-admin approval; an administrator may enable AI Lifecycle Control for their own authenticated MCP identity';
+  $write_model='sandbox + mandatory human approval in wp-admin';
   $quota=class_exists('OAI_Quota')?OAI_Quota::status():array();
   return array('name'=>'WP AI Admin MCP','version'=>OAI_VERSION,'protocol'=>'MCP Streamable HTTP / JSON-RPC 2.0','enabled'=>(class_exists('OAI_Gateway_Pairing')&&OAI_Gateway_Pairing::is_connected()),'license'=>OAI_License::user_status(),'plan'=>array('slug'=>(string)($quota['plan']??'unknown'),'name'=>(string)($quota['label']??'Тариф не подтверждён'),'source'=>(string)($quota['source']??'cloud'),'state'=>(string)($quota['state']??'unknown')),'quota'=>$quota,'auth'=>'Cloud Core paired-site credential only','write_model'=>$write_model,'ai_lifecycle'=>$lifecycle);
  }
- private static function lifecycle_capability($principal_id=null){
-  $status=class_exists('OAI_AI_Lifecycle_Control')?OAI_AI_Lifecycle_Control::status():array('active'=>false,'owner_user_id'=>0);
-  $enabled=!empty($status['active']);
-  $owner=absint($status['owner_user_id']??0);
-  $principal=$principal_id===null?absint(self::$auth_context['user_id']??0):absint($principal_id);
-  $matches=$enabled && $owner>0 && $principal>0 && $owner===$principal;
-  return array(
-   'enabled'=>$enabled,
-   'available'=>class_exists('OAI_AI_Lifecycle_Control') && OAI_AI_Lifecycle_Control::is_enabled_for_principal($principal),
-   'principal_matches'=>$matches,
-   'human_approval_required'=>!$matches,
-   'mode'=>$matches?'ai_and_human_lifecycle':'human_lifecycle_only',
-  );
+ private static function lifecycle_capability(){
+  return array('enabled'=>false,'available'=>false,'principal_matches'=>false,'human_approval_required'=>true,'mode'=>'human_lifecycle_only');
  }
- private static function lifecycle_tool_description($action,$principal_id=null){
-  $capability=self::lifecycle_capability($principal_id);
-  if(!empty($capability['available'])){
-   return 'AI Lifecycle Control is enabled for this authenticated site administrator. The AI client may '.$action.' operations on this site through the sandbox lifecycle. Operation creator ownership, approved snapshot integrity, expiry, conflict checks, verification and audit receipts remain mandatory; manual wp-admin controls remain available.';
-  }
-  if(!empty($capability['enabled'])){
-   return 'AI Lifecycle Control is enabled for a different site administrator and is not available to this connection. Human wp-admin '.$action.' is required. The configured administrator can enable it for this authenticated identity; sandbox, ownership, snapshot, expiry, conflict and verification guards remain mandatory.';
-  }
-  return 'Human wp-admin '.$action.' is required by default. A site administrator can enable AI Lifecycle Control for their authenticated MCP identity to let the AI '.$action.' operations through the sandbox lifecycle. Operation creator ownership, approved snapshot integrity, expiry, conflict checks, verification and audit receipts remain mandatory.';
+ private static function lifecycle_tool_description($action){
+  return 'Human wp-admin '.$action.' is required. This tool cannot change the site.';
  }
  private static function perform_operation_lifecycle($id,$action){
-  $client_id=(string)(self::$auth_context['client_id']??'');
-  $user_id=absint(self::$auth_context['user_id']??0);
-  // An active temporary Test Automation session is the narrower authority:
-  // enforce its owner/client/session/operation allowlist before considering the
-  // broader administrator-enabled AI Lifecycle Control. Otherwise enabling
-  // both settings could let an untagged operation bypass the test-session gate.
-  // A configured Test Automation session remains the narrower authority
-  // until explicitly disabled. Expiry/build mismatch/action exhaustion must
-  // fail closed; never fall through to the broader AI Lifecycle Control flag.
-  if(class_exists('OAI_Test_Automation')&&OAI_Test_Automation::has_session()){
-   return OAI_Test_Automation::perform(absint($id),$action,$client_id,$user_id);
-  }
-  if(class_exists('OAI_AI_Lifecycle_Control')&&OAI_AI_Lifecycle_Control::is_active()){
-   return OAI_AI_Lifecycle_Control::perform(absint($id),$action,$client_id,$user_id);
-  }
-  return new WP_Error('oai_human_approval_required','Human wp-admin '.$action.' is required. Enable AI Lifecycle Control for this authenticated administrator to authorize AI lifecycle actions.',array('status'=>403,'ai_lifecycle_enabled'=>false,'human_approval_required'=>true));
+  return new WP_Error('oai_human_approval_required','Human wp-admin '.$action.' is required.',array('status'=>403,'ai_lifecycle_enabled'=>false,'human_approval_required'=>true));
  }
  private static function auth($requestBody=''){
   $auth='';
@@ -421,7 +386,7 @@ class OAI_MCP {
   $tools[]=self::tool('batch.pause','Manually pause future batch scheduling without cancelling steps or altering existing child operations.',$schemas['batch.pause'],array('readOnlyHint'=>false,'destructiveHint'=>false));
   $tools[]=self::tool('batch.retry','Reset one failed/rolled-back/cancelled batch step for a bounded retry. Retry is blocked while any child operation anywhere in the job is unresolved.',$schemas['batch.retry'],array('readOnlyHint'=>false,'destructiveHint'=>false));
   $tools[]=self::tool('batch.cancel','Cancel remaining pending batch steps without silently rejecting or applying child operations.',$schemas['batch.cancel'],array('readOnlyHint'=>false,'destructiveHint'=>false));
-  $tools[]=self::tool('batch.rollback','Reconcile applied batch child operations in reverse order. Outside Test Automation, live rollback still requires wp-admin human confirmation.',$schemas['batch.rollback'],array('readOnlyHint'=>false,'destructiveHint'=>true));
+  $tools[]=self::tool('batch.rollback','Legacy batch action. Use wp-admin to roll back supported operations.',$schemas['batch.rollback'],array('readOnlyHint'=>false,'destructiveHint'=>true));
   $tools[]=self::tool('wordpress.execute','Universal WordPress command resolver. Reads execute directly; writes remain plan-only.',array('type'=>'object','required'=>array('command'),'additionalProperties'=>false,'properties'=>array('command'=>array('type'=>'string','minLength'=>1),'mode'=>array('type'=>'string','enum'=>array('read','plan')))),array('readOnlyHint'=>false,'destructiveHint'=>false));
   $tools[]=self::tool('wordpress.create_draft','Create a post or page as a draft sandbox artifact with reserved creation intent. Apply commits it to the configured final status via the normal lifecycle; rollback deletes only the post created by this operation. Live content is not written until human approval.',$schemas['wordpress.create_draft'],array('readOnlyHint'=>false,'destructiveHint'=>false));
   $tools[]=self::tool('wordpress.update_sandbox','Create a sandbox update for one existing post or page. Supply only the fields to change (title, excerpt and/or content); omitted fields are preserved, while an explicitly supplied empty string clears that field. The operation records the complete before/after snapshot and uses the normal approval, apply, verify and rollback lifecycle.',$schemas['wordpress.update_sandbox'],array('readOnlyHint'=>false,'destructiveHint'=>false));
@@ -451,15 +416,20 @@ class OAI_MCP {
   $tools[]=self::tool('elementor.patch_settings','Create a sandbox patch for Elementor widget settings; live data is not written until human approval.', $schemas['elementor.patch_settings'],array('readOnlyHint'=>false,'destructiveHint'=>false));
   $tools[]=self::tool('wp.option_update_sandbox','Create a normal sandbox operation for one WordPress option value. This tool never writes the live option directly; approval, apply, verify and rollback use the standard lifecycle.',$schemas['wp.option_update_sandbox'],array('readOnlyHint'=>false,'destructiveHint'=>false));
   $tools[]=self::tool('file.write_sandbox','Create a sandbox file write using existing file scopes and rollback protection.', $schemas['file.write_sandbox'],array('readOnlyHint'=>false,'destructiveHint'=>false));
-  $tools[]=self::tool('operation.reject',self::lifecycle_tool_description('reject').' Scoped Test Automation Mode remains limited to session-tagged test operations.', $schemas['operation.reject'],array('readOnlyHint'=>false,'destructiveHint'=>true));
-  $tools[]=self::tool('operation.approve',self::lifecycle_tool_description('approve').' Scoped Test Automation Mode remains limited to session-tagged test operations.',array('type'=>'object','required'=>array('id'),'additionalProperties'=>false,'properties'=>array('id'=>array('type'=>'integer','minimum'=>1))),array('readOnlyHint'=>false,'destructiveHint'=>true));
-  $tools[]=self::tool('operation.apply',self::lifecycle_tool_description('apply').' Scoped Test Automation Mode remains limited to session-tagged test operations and still runs conflict/verify guards.',array('type'=>'object','required'=>array('id'),'additionalProperties'=>false,'properties'=>array('id'=>array('type'=>'integer','minimum'=>1))),array('readOnlyHint'=>false,'destructiveHint'=>true));
+  $tools[]=self::tool('operation.reject',self::lifecycle_tool_description('reject'), $schemas['operation.reject'],array('readOnlyHint'=>false,'destructiveHint'=>true));
+  $tools[]=self::tool('operation.approve',self::lifecycle_tool_description('approve'),array('type'=>'object','required'=>array('id'),'additionalProperties'=>false,'properties'=>array('id'=>array('type'=>'integer','minimum'=>1))),array('readOnlyHint'=>false,'destructiveHint'=>true));
+  $tools[]=self::tool('operation.apply',self::lifecycle_tool_description('apply'),array('type'=>'object','required'=>array('id'),'additionalProperties'=>false,'properties'=>array('id'=>array('type'=>'integer','minimum'=>1))),array('readOnlyHint'=>false,'destructiveHint'=>true));
   $tools[]=self::tool('system.operations_cleanup','Safely inspect or delete terminal operation ledger rows. Dry-run is default. Active pending/approved/applying/rollback_pending/rolling_back operations are always protected. Applied rows require explicit include_applied=true. rollback_failed and verification_failed rows hold recovery evidence (the only copy of before_data needed to repair a failed rollback or verification) and are protected unless include_failed_recovery=true is set separately. Audit log is preserved.',$schemas['system.operations_cleanup'],array('readOnlyHint'=>false,'destructiveHint'=>true));
-  $tools[]=self::tool('operation.rollback','Rollback requires human wp-admin confirmation by default; scoped Test Automation Mode can act only on session-tagged test operations and still runs rollback conflict/verify guards.',array('type'=>'object','required'=>array('id'),'additionalProperties'=>false,'properties'=>array('id'=>array('type'=>'integer','minimum'=>1))),array('readOnlyHint'=>false,'destructiveHint'=>true));
+  $tools[]=self::tool('operation.rollback',self::lifecycle_tool_description('rollback'),array('type'=>'object','required'=>array('id'),'additionalProperties'=>false,'properties'=>array('id'=>array('type'=>'integer','minimum'=>1))),array('readOnlyHint'=>false,'destructiveHint'=>true));
   return $tools;
  }
  private static function call_tool($id,$p){
   $raw_name=(string)($p['name']??''); $name=sanitize_key(str_replace('.','_',strtolower($raw_name))); $a=$p['arguments']??array(); if(!is_array($a))$a=array();
+  // Legacy tools stay recognizable to existing clients, but cannot enter local QA
+  // or perform ledger cleanup or batch rollback through public MCP.
+  if(in_array($name,array('system_regression_run','system_regression_matrix','system_security_fuzz','system_operations_cleanup','batch_rollback'),true)){
+   return self::tool_result($id,new WP_Error('oai_human_approval_required','This action is not available through MCP. Use WordPress admin controls.',array('status'=>403,'human_approval_required'=>true)));
+  }
   $r=null;
   switch($name){
    case 'woodmart_status':$out=OAI_Woodmart::status();break;
@@ -476,15 +446,6 @@ class OAI_MCP {
    case 'system_test_automation_status':$out=OAI_Test_Automation::status();break;
    case 'system_regression_history':$out=OAI_Regression_History::history(absint($a['limit']??20),(string)($a['kind']??'all'),!empty($a['include_tools']));break;
    case 'system_coverage_report':$out=OAI_Regression_History::coverage(absint($a['limit']??50));break;
-   case 'system_operations_cleanup':$out=OAI_Operations_Cleanup::run($a);break;
-   case 'system_security_fuzz':$out=OAI_Security_Fuzz::run(absint($a['iterations']??1));break;
-   case 'system_regression_run':
-    if(!class_exists('OAI_Regression_Runner')){$out=new WP_Error('oai_regression_unavailable','Regression runner is unavailable',array('status'=>503));break;}
-    $out=OAI_Regression_Runner::run($a,(string)(self::$auth_context['client_id']??''),absint(self::$auth_context['user_id']??0));
-    break;
-   case 'system_regression_matrix':
-    $out=OAI_Regression_Matrix::run($a,(string)(self::$auth_context['client_id']??''),absint(self::$auth_context['user_id']??0));
-    break;
    case 'batch_plan':$out=OAI_Platform::batch_plan($a['items']??array());break;
    case 'batch_preflight':$out=OAI_Platform::batch_preflight($a['items']??array());break;
    case 'batch_dry_run':$out=OAI_Batch_Executor::dry_run($a['items']??array());break;
@@ -495,7 +456,6 @@ class OAI_MCP {
    case 'batch_pause':$out=OAI_Batch_Executor::pause((string)($a['id']??''),(string)($a['reason']??''),(string)(self::$auth_context['client_id']??''),absint(self::$auth_context['user_id']??0),absint($a['expected_version']??0));break;
    case 'batch_retry':$out=OAI_Batch_Executor::retry((string)($a['id']??''),(string)($a['step_id']??''),(string)(self::$auth_context['client_id']??''),absint(self::$auth_context['user_id']??0),absint($a['expected_version']??0));break;
    case 'batch_cancel':$out=OAI_Batch_Executor::cancel((string)($a['id']??''),(string)($a['reason']??''),(string)(self::$auth_context['client_id']??''),absint(self::$auth_context['user_id']??0),absint($a['expected_version']??0));break;
-   case 'batch_rollback':$out=OAI_Batch_Executor::rollback((string)($a['id']??''),(string)(self::$auth_context['client_id']??''),absint(self::$auth_context['user_id']??0),absint($a['expected_version']??0));break;
    case 'batch_receipt':$out=OAI_Batch_Executor::receipt((string)($a['id']??''),(string)(self::$auth_context['client_id']??''),absint(self::$auth_context['user_id']??0));break;
    case 'batch_proof':$out=OAI_Batch_Executor::proof((string)($a['id']??''),(string)(self::$auth_context['client_id']??''),absint(self::$auth_context['user_id']??0));break;
    case 'wp_read_content':$r=new WP_REST_Request('GET','/okean-ai/v1/read/content');foreach($a as $k=>$v)$r->set_param($k,$v);if(isset($a['post_type']))$r->set_param('type',$a['post_type']);if(isset($a['per_page']))$r->set_param('limit',$a['per_page']);if(isset($a['page']))$r->set_param('page',$a['page']);$out=OAI_REST::content($r);break;

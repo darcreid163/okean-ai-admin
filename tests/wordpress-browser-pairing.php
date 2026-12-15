@@ -80,7 +80,31 @@ pair_expect(($stored['usage_projection']??null)==='wpai-site-usage-v1'&&preg_mat
  $expiredUrl=$pairing->start('1','https://wpaiadmin.ru','Expired fixture',$now);parse_str(parse_url($expiredUrl,PHP_URL_QUERY),$expiredQuery);$expiredState=$expiredQuery['state'];
  pair_reject(fn()=>$pairing->complete('1',$expiredState,str_repeat('x',43),$now+601),'pairing_request_expired');
  $req=new WP_REST_Request('POST','/wpai-ai/mcp');$req->set_header('content-type','application/json');$guardRequest=['jsonrpc'=>'2.0','id'=>'apply-guard','method'=>'tools/call','params'=>['name'=>'operation_apply','arguments'=>['id'=>1]]];$guardBody=Security::canonical($guardRequest);$req->set_body($guardBody);$_SERVER['HTTP_AUTHORIZATION']='Bearer '.$signer->siteAuthorization('1','https://wpaiadmin.ru',$site['id'],'mcp:write',$guardRequest,$now,'dispatch');
- OAI_AI_Lifecycle_Control::disable(1);OAI_Test_Automation::disable();$guard=rest_do_request($req)->get_data();pair_expect(($guard['error']['code']??0)===-32000&&str_contains((string)($guard['error']['message']??''),'Human wp-admin apply is required'),'Cloud signed assertion bypassed apply approval or returned an unexpected denial');
+ pair_expect(!is_wp_error(OAI_AI_Lifecycle_Control::enable(1)),'Could not seed legacy lifecycle authorization for denial test');$guard=rest_do_request($req)->get_data();pair_expect(($guard['error']['code']??0)===-32000&&str_contains((string)($guard['error']['message']??''),'Human wp-admin apply is required'),'Cloud signed assertion bypassed apply approval or returned an unexpected denial');
+ // The ordinary wp-admin path must still apply and roll back a proposal.
+ $oldAuth=$_SERVER['HTTP_AUTHORIZATION'];$_SERVER['HTTP_AUTHORIZATION']='';
+ $mcpContext=new ReflectionProperty('OAI_MCP','auth_context');$mcpContext->setAccessible(true);
+ $oldContext=$mcpContext->getValue();$mcpContext->setValue(null,array('scope'=>''));
+ wp_set_current_user(1);
+ $draft=wp_insert_post(['post_type'=>'page','post_status'=>'draft','post_title'=>'Before human approval'],true);
+ pair_expect(!is_wp_error($draft)&&$draft>0,'Could not create disposable wp-admin approval page');
+ try{
+  $proposal=new WP_REST_Request('POST','/okean-ai/v1/sandbox');
+  foreach(['type'=>'post_title','target'=>(string)$draft,'value'=>'After human approval'] as $key=>$value)$proposal->set_param($key,$value);
+  $operation=OAI_REST::sandbox_create($proposal);
+  pair_expect(is_array($operation)&&!empty($operation['id']),'Could not create a sandbox title proposal');
+  $op=(int)$operation['id'];
+  pair_expect(get_post_field('post_title',$draft)==='Before human approval','Proposal changed content without approval');
+  $click=new ReflectionMethod('OAI_Admin','sandbox_admin_action');$click->setAccessible(true);
+  foreach(['approve'=>'Before human approval','apply'=>'After human approval','rollback'=>'Before human approval'] as $action=>$expected){
+   $result=$click->invoke(null,$op,$action);
+   pair_expect(!is_wp_error($result)&&get_post_field('post_title',$draft)===$expected,'wp-admin '.$action.' failed or did not restore expected title');
+  }
+ }finally{
+  wp_delete_post($draft,true);
+  $_SERVER['HTTP_AUTHORIZATION']=$oldAuth;$mcpContext->setValue(null,$oldContext);
+  OAI_AI_Lifecycle_Control::disable(1);
+ }
  pair_expect(OAI_Gateway_Pairing::authenticate($token,$guardBody,$now)===false,'Legacy pairing secret still authenticates MCP');
  $usageCache='oai_cloud_usage_'.substr(hash('sha256',$secondToken),0,32);add_option($usageCache,['cached'=>true],'',false);pair_expect(OAI_Gateway_Pairing::revoke($secondHash)===true,'Active Native revoke failed');pair_expect(get_option($usageCache,false)===false,'Revocation kept a stale usage projection');pair_expect(OAI_Gateway_Pairing::authenticate($signer->siteAuthorization('1','https://wpaiadmin.ru',$site['id'],'mcp:write',$guardRequest,$now,'dispatch'),$guardBody,$now)===false,'Revoked Cloud signing key still authenticated');
  $_SERVER['HTTP_AUTHORIZATION']='Bearer '.$signer->siteAuthorization('1','https://wpaiadmin.ru',$site['id'],'mcp:write',$guardRequest,$now,'dispatch');pair_expect(rest_do_request($req)->get_status()===401,'Revoked signing key passed actual MCP REST authentication');

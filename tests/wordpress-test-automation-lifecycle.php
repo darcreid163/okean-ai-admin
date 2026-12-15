@@ -61,10 +61,10 @@ $operation_ids = array();
 $auth_property = new ReflectionProperty('OAI_MCP', 'auth_context');
 $auth_property->setAccessible(true);
 $previous_auth = $auth_property->getValue();
-$dispatch = new ReflectionMethod('OAI_MCP', 'perform_operation_lifecycle');
-$dispatch->setAccessible(true);
-$invoke = function($id, $action) use ($dispatch) {
-    return $dispatch->invoke(null, (int)$id, (string)$action);
+// Use the local QA helper, not the public MCP lifecycle dispatcher.
+$invoke = function($id, $action) use ($auth_property) {
+    $actor = (array)$auth_property->getValue();
+    return OAI_Test_Automation::perform((int)$id, (string)$action, (string)($actor['client_id']??''), (int)($actor['user_id']??0));
 };
 
 try {
