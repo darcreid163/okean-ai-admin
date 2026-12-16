@@ -192,7 +192,10 @@ jobs:
           curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' https://raw.githubusercontent.com/php-stubs/woocommerce-stubs/250c96ad365b8d01adf3bbf156123a5d70e2c5e5/woocommerce-stubs.php -o .security-ci/woocommerce-stubs.php
           test "$(git hash-object .security-ci/woocommerce-stubs.php)" = "8e2a2d1c4f094626fc4c2c27220ad780b0b45150"
           php -l .security-ci/woocommerce-stubs.php
-          printf 'parameters:\n    scanFiles:\n        - wordpress-stubs.php\n        - woocommerce-stubs.php\n    phpVersion: 80200\n' > .security-ci/phpstan.neon
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' https://raw.githubusercontent.com/elementor/elementor/0665469634af518398c1b048ecc2b98d1bad92aa/includes/plugin.php -o .security-ci/elementor-plugin.php
+          test "$(git hash-object .security-ci/elementor-plugin.php)" = "6d182207fbe636f121da28075eb77201f5816675"
+          php -l .security-ci/elementor-plugin.php
+          printf 'parameters:\n    scanFiles:\n        - wordpress-stubs.php\n        - woocommerce-stubs.php\n        - elementor-plugin.php\n    phpVersion: 80200\n' > .security-ci/phpstan.neon
       - name: Analyze PHP runtime
         run: |
           rc=0
