@@ -416,7 +416,7 @@ class OAI_WooCommerce {
   // across workers. Unique option_name is the admission barrier.
   $existing=$wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s",$intent));
   if($existing!==null){
-   $prior=maybe_unserialize($existing);
+   $prior=OAI_Creation_Intent::decode_stored($existing);
    if(OAI_Creation_Intent::classify($prior,$payload_fingerprint)==='conflict')
     return new WP_Error('oai_product_intent_conflict','Reused product creation key with different payload',array('status'=>409));
    return new WP_Error('oai_product_creation_pending','Product creation requires result reconciliation',array('status'=>409));
