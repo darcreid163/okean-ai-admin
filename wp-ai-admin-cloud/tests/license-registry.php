@@ -386,6 +386,28 @@ try {
     licCheck(licFind($core->allLicenses(),$raceKey['id'])['activations']===1,'Concurrent retry consumed slots');
     echo "PASS concurrent licence activation: 12 workers, 5 checks\n";
 
+    // Two unrelated accounts race to bind the same previously unbound key.
+    $owners=['lic-cross-race-a','lic-cross-race-b'];$crossRequests=[];
+    foreach($owners as $i=>$owner){
+        $core->ensureAccount($owner);
+        $site=$core->connect($owner,'https://lic-cross-race-'.$i.'.example.com','fixture-cross-race-token-'.$i,$now);
+        $crossRequests[]=[$owner,$site['id']];
+    }
+    $crossKey=$core->issueLicense($operator,null,'business',$now,QuotaPolicy::TARGET,['activation_limit'=>2]);
+    $crossResults=$race($crossRequests,$crossKey['license_key']);
+    licCheck(($crossResults['success']??0)===1&&($crossResults['license_bound_to_other_account']??0)===1,'Unbound key crossed account boundary');
+    $crossRow=licFind($core->allLicenses(),$crossKey['id']);
+    licCheck(in_array($crossRow['owner'],$owners,true)&&$crossRow['activations']===1,'Cross-account race owner or activation count invalid');
+    $winner=$crossRow['owner'];$loser=$owners[0]===$winner?$owners[1]:$owners[0];
+    $winningRequest=$crossRequests[$owners[0]===$winner?0:1];
+    $losingRequest=$crossRequests[$owners[0]===$winner?1:0];
+    $crossActive=$store->row('SELECT site_id FROM '.$store->table('license_activations').' WHERE license_id=? AND status=?',[$crossKey['id'],'active']);
+    licCheck(($crossActive['site_id']??null)===$winningRequest[1],'Winning activation bound to wrong site');
+    $retryCross=$race([$winningRequest,$losingRequest],$crossKey['license_key']);
+    licCheck(($retryCross['repeat']??0)===1&&($retryCross['license_bound_to_other_account']??0)===1,'Cross-account retry bypassed ownership');
+    licCheck(licFind($core->allLicenses(),$crossKey['id'])['activations']===1,'Cross-account retry consumed slot');
+    echo "PASS cross-account licence race: 4 workers, 5 checks\n";
+
     /* --------------------------------------------------------- schema guard --- */
 
     // DDL must happen before a transaction: MySQL implicitly commits on CREATE
