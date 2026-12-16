@@ -6,11 +6,6 @@ class OAI_Operations {
   if(!is_string($prefix)||!preg_match('/^[A-Za-z]{1,8}$/D',$prefix))throw new InvalidArgumentException('Invalid internal operation namespace');
   return $prefix.'-'.gmdate('Ymd-His').'-'.bin2hex(random_bytes(16));
  }
- public static function snapshot($type,$target){
-  $r=OAI_REST::current($type,$target); if(is_array($r)) return $r;
-  if(is_wp_error($r)) return $r;
-  return array(false,null);
- }
  public static function diff($before,$after){
   if($before===$after)return array('has_changes'=>false,'added'=>array(),'removed'=>array(),'changed'=>array());
   $out=array('has_changes'=>true,'added'=>array(),'removed'=>array(),'changed'=>array());
