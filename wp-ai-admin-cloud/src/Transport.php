@@ -90,19 +90,22 @@ final class HttpsTransport implements Transport,PairingTransport {
         $ip = $ips[0];
         $pin = str_contains($ip, ':') ? '['.$ip.']' : $ip;
         $ch = curl_init($home.$path);
+        if ($ch === false) throw new Fault('upstream_transport_configuration_failed',503);
+        try {
         $body = ''; $tooLarge = false;
         $headers=['Content-Type: application/json','Accept: application/json, text/event-stream','MCP-Protocol-Version: 2025-03-26'];
         if($token!=='')$headers[]='Authorization: Bearer '.$token;
-        if($method==='POST'){curl_setopt($ch,CURLOPT_POST,true);curl_setopt($ch,CURLOPT_POSTFIELDS,Security::canonical($request));}
-        curl_setopt_array($ch, [CURLOPT_HTTPHEADER=>$headers,
+        if($method==='POST' && (!curl_setopt($ch,CURLOPT_POST,true) || !curl_setopt($ch,CURLOPT_POSTFIELDS,Security::canonical($request)))) throw new Fault('upstream_transport_configuration_failed',503);
+        if (!curl_setopt_array($ch, [CURLOPT_HTTPHEADER=>$headers,
             CURLOPT_RESOLVE=>[$host.':443:'.$pin],CURLOPT_PROXY=>'',CURLOPT_FOLLOWLOCATION=>false,
             CURLOPT_PROTOCOLS=>CURLPROTO_HTTPS,CURLOPT_REDIR_PROTOCOLS=>CURLPROTO_HTTPS,
             CURLOPT_CONNECTTIMEOUT=>5,CURLOPT_TIMEOUT=>20,CURLOPT_SSL_VERIFYPEER=>true,CURLOPT_SSL_VERIFYHOST=>2,
             CURLOPT_WRITEFUNCTION=>function($handle,$chunk) use (&$body,&$tooLarge) {
                 if (strlen($body)+strlen($chunk)>1048576) { $tooLarge=true; return 0; }
                 $body.=$chunk; return strlen($chunk);
-            }]);
-        $ok = curl_exec($ch); $status = curl_getinfo($ch,CURLINFO_RESPONSE_CODE); $type = curl_getinfo($ch,CURLINFO_CONTENT_TYPE); curl_close($ch);
+            }])) throw new Fault('upstream_transport_configuration_failed',503);
+        $ok = curl_exec($ch); $status = curl_getinfo($ch,CURLINFO_RESPONSE_CODE); $type = curl_getinfo($ch,CURLINFO_CONTENT_TYPE);
+        } finally { curl_close($ch); }
         // A timeout, partial response, HTTP error or invalid response cannot prove that an upstream write did not happen.
         if($pairing&&$status===404)throw new Fault('pairing_client_update_required',422);
         if ($ok === false || $status !== 200 || $tooLarge || !is_string($type) || !str_starts_with(strtolower($type),'application/json')) throw new Fault($pairing?'pairing_exchange_failed':'upstream_outcome_unknown',502);
