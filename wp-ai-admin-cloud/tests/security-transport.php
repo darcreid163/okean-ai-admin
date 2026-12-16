@@ -30,4 +30,10 @@ foreach([
 }
 resetFixture();callFixture();$o=$GLOBALS['options'];
 check($o[CURLOPT_RESOLVE]===['example.com:443:8.8.8.8'] && $o[CURLOPT_PROXY]==='' && $o[CURLOPT_FOLLOWLOCATION]===false && $o[CURLOPT_SSL_VERIFYPEER]===true && $o[CURLOPT_SSL_VERIFYHOST]===2 && $o[CURLOPT_PROTOCOLS]===CURLPROTO_HTTPS && $o[CURLOPT_REDIR_PROTOCOLS]===CURLPROTO_HTTPS,'Transport configuration');++$count;
+resetFixture();$GLOBALS['dns']=[['ipv6'=>'2606:4700:4700::1111']];callFixture();
+check($GLOBALS['options'][CURLOPT_RESOLVE]===['example.com:443:[2606:4700:4700::1111]'],'IPv6 pin');++$count;
+resetFixture();$GLOBALS['body']=str_pad($GLOBALS['body'],1048576,' ');callFixture();++$count;
+resetFixture();$GLOBALS['dns']=[['ipv6'=>'::ffff:127.0.0.1']];$denied=false;
+try{callFixture();}catch(Fault $e){$denied=true;}
+check($denied && $GLOBALS['executed']===0,'Mapped IPv6 blocked');++$count;
 echo "PASS mocked HTTPS transport: ".$count." checks\n";
