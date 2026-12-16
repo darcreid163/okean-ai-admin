@@ -1,0 +1,11 @@
+[
+  {
+    "rule": "github.security.wpai-php-unserialize-bounded-review",
+    "severity": "INFO",
+    "path": "includes/class-oai-creation-intent.php",
+    "line": 63,
+    "git_blob": "ddcb2ba48b1a78548d010af830ba585b956731d9",
+    "reason": "Legacy stored reservation compatibility; 65536-byte limit, forbidden classes, bounded depth, scalar-only recursive validation and 16384-node traversal budget. Regression suite covers object wakeup, cyclic and expanded reference graphs. Residual parser resource risk remains; any source change requires renewed review.",
+    "test": "tests/security-creation-decoder.php"
+  }
+]
