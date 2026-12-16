@@ -33,6 +33,12 @@ final class Sse {
         if ($e->status===401) header('WWW-Authenticate: '.Surface::challenge());
         echo wp_json_encode(['error'=>$e->reason]);
     }
+    /** Frame every physical line as data, never as an SSE control field. */
+    public static function frame(string $event,string $data): string {
+        if (!in_array($event,['endpoint','message'],true)) throw new Fault('invalid_sse_event',500);
+        $lines=explode("\n",str_replace(["\r\n","\r"],"\n",$data));
+        return 'event: '.$event."\n".'data: '.implode("\ndata: ",$lines)."\n\n";
+    }
     public static function open(): void {
         try {
             if (($_SERVER['REQUEST_METHOD']??'GET')!=='GET') throw new Fault('method_not_allowed',405);
@@ -52,10 +58,10 @@ final class Sse {
             header('Content-Type: text/event-stream; charset=utf-8');
             header('Cache-Control: no-cache, no-store, must-revalidate');
             header('X-Accel-Buffering: no');
+            header('X-Content-Type-Options: nosniff');
             header('Connection: keep-alive');
             echo "retry: 1500\n";
-            echo 'event: endpoint'."\n";
-            echo 'data: '.Settings::sseEndpoint().'/messages?session_id='.rawurlencode($id)."\n\n";
+            echo self::frame('endpoint',Settings::sseEndpoint().'/messages?session_id='.rawurlencode($id));
             @ob_flush();@flush();
             ignore_user_abort(true);
             $deadline=microtime(true)+self::WINDOW;$lastHeartbeat=microtime(true);
@@ -65,8 +71,7 @@ final class Sse {
                 $queue=$store->drainSseQueue($id,time());
                 if ($queue) {
                     foreach ($queue as $message) {
-                        echo 'event: message'."\n";
-                        echo 'data: '.$message."\n\n";
+                        echo self::frame('message',$message);
                     }
                     @ob_flush();@flush();$lastHeartbeat=microtime(true);
                 } elseif (microtime(true)-$lastHeartbeat>=10) {
