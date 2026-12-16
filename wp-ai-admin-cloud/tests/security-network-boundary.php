@@ -22,4 +22,10 @@ foreach([[],['8.8.8.8','127.0.0.1'],array_fill(0,33,'8.8.8.8'),['invalid']] as $
  check($denied,'Unsafe DNS result accepted');
 }
 check(Security::requirePublicAddresses(['8.8.8.8','8.8.8.8'])===['8.8.8.8'],'DNS deduplication');
+foreach(['https://example.com:444','https://user:pass@example.com','https://example.com./','https://example.com/a%2fb','https://example.com/a//b','https://example.com/a/./b','https://example.com/a\\\\b','https://2130706433','https://0x7f000001','https://0177.0.0.1'] as $url){
+ $denied=false;try{Security::home($url);}catch(Fault $e){$denied=true;}
+ check($denied,'Ambiguous URL accepted');
+}
+foreach(['192.0.0.1','192.88.99.1','198.19.255.255','198.51.100.1','203.0.113.1','255.255.255.255','2001::1','3fff::1'] as $ip)
+ check(!Security::publicIp($ip),'Special-use address accepted');
 echo "PASS network boundary: ".$count." checks\n";
