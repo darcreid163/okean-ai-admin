@@ -6,8 +6,11 @@ function keyExportAssert(bool $ok,string $message): void {
     if (!$ok) throw new RuntimeException($message);
 }
 function keyExportRun(string $script,string $root,string $target): array {
+    return keyCommand([$script,$root,$target]);
+}
+function keyCommand(array $args): array {
     $pipes=[];
-    $process=proc_open([PHP_BINARY,$script,$root,$target],[0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']],$pipes);
+    $process=proc_open(array_merge([PHP_BINARY],$args),[0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']],$pipes);
     if (!is_resource($process)) throw new RuntimeException('Could not start key exporter subprocess');
     fclose($pipes[0]);
     $stdout=stream_get_contents($pipes[1]); $stderr=stream_get_contents($pipes[2]);
@@ -75,6 +78,25 @@ try {
     keyExportAssert(symlink($target,$existingLink),'Could not create existing link fixture');
     $linkResult=keyExportRun($script,$root,$existingLink);
     keyExportAssert($linkResult['exit']!==0 && is_link($existingLink) && hash_file('sha256',$target)===$before,'Exporter changed existing linked file');
+    $generator=dirname(__DIR__).'/tools/generate-keys.php';
+    $generated=$private.'/generated.php';
+    $result=keyCommand([$generator,$generated]);
+    keyExportAssert($result['exit']===0 && is_file($generated),'Generator failed');
+    keyExportAssert((fileperms($generated)&0777)===0600,'Generator permissions invalid');
+    $snippet=file_get_contents($generated);
+    foreach(['VAULT'=>32,'SIGNING'=>SODIUM_CRYPTO_SIGN_SECRETKEYBYTES] as $kind=>$length){
+        $pattern="/define\\('WP_AI_CLOUD_".$kind."_KEY', '([A-Za-z0-9+\\/=]+)'\\);/";
+        keyExportAssert(preg_match($pattern,$snippet,$match)===1,'Generated key missing');
+        $decoded=base64_decode($match[1],true);
+        keyExportAssert(is_string($decoded)&&strlen($decoded)===$length,'Generated key length invalid');
+        keyExportAssert(!str_contains($result['stdout'].$result['stderr'],$match[1]),'Generator leaked key');
+    }
+    $digest=hash_file('sha256',$generated);
+    $repeat=keyCommand([$generator,$generated]);
+    keyExportAssert($repeat['exit']!==0 && hash_file('sha256',$generated)===$digest,'Generator overwrote keys');
+    $linked=keyCommand([$generator,$dangling]);
+    keyExportAssert($linked['exit']!==0 && is_link($dangling) && !file_exists($private.'/missing.php'),'Generator followed dangling link');
+    echo "PASS key generator: creation, permissions, key lengths, no leakage, no overwrite, no dangling link\n";
     echo "PASS key export symlink boundaries: 3 checks\n";
     echo "PASS key-preservation exporter: exact key bytes, private 0600 file, no stdout leakage, no overwrite, web-root and relative-path rejection\n";
 } finally {
