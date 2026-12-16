@@ -22,7 +22,7 @@ class OAI_Regression_Runner {
  private static function require_test_draft($post_id,$label){
   $p=get_post(absint($post_id));
   if(!$p)return new WP_Error('oai_regression_post',$label.' post not found',array('status'=>404,'post_id'=>absint($post_id)));
-  if(!in_array((string)$p->post_status,array('draft','private'),true))return new WP_Error('oai_regression_post',$label.' must be draft or private for automatic live lifecycle tests',array('status'=>409,'post_id'=>(int)$p->ID,'status'=>(string)$p->post_status));
+  if(!in_array((string)$p->post_status,array('draft','private'),true))return new WP_Error('oai_regression_post',$label.' must be draft or private for automatic live lifecycle tests',array('status'=>409,'post_id'=>(int)$p->ID,'post_status'=>(string)$p->post_status));
   return $p;
  }
  private static function tag($op,$tool,$client_id,$user_id){
