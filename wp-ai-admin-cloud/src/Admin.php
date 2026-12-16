@@ -112,6 +112,7 @@ final class Admin {
             try {
                 if (!is_ssl()) throw new Fault('https_required',403);
                 $action=self::submitted('wpai_gateway_action');
+                if (!in_array($action,['enable','disable','connect','provider_site','issue_provider','issue','revoke','license_issue','quota_reset','license_activate','license_reissue','license_revoke','license_suspend','license_reactivate','diagnose_account','diagnose_site','test'],true)) throw new Fault('unknown_form_action');
                 check_admin_referer('wpai_gateway_'.$action,'wpai_gateway_nonce');
                 Diagnostics::record('info','admin','admin_action_started',$action);
                 if ($action==='enable') { WordPress::enable(); $output=['gateway'=>'enabled']; }
