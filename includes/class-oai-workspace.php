@@ -90,7 +90,7 @@ class OAI_Workspace {
    $meta['theme_path']=$theme_dir;
   }
   $encoded=wp_json_encode($meta,JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);
-  if(!is_string($encoded)||file_put_contents($base.'/workspace.json',$encoded,LOCK_EX)===false)
+  if(!is_string($encoded)||file_put_contents($base.'/workspace.json',$encoded,LOCK_EX)!==strlen($encoded))
    return new WP_Error('oai_workspace_metadata','Workspace metadata could not be persisted; creation held for reconciliation',array('status'=>503));
   if(!update_option('oai_active_workspace',$id,false) && get_option('oai_active_workspace')!==$id)
    return new WP_Error('oai_workspace_activation','Workspace persisted but activation outcome requires reconciliation',array('status'=>503));
@@ -134,7 +134,10 @@ class OAI_Workspace {
  }
  public static function get($id=''){
   $id=$id?:get_option('oai_active_workspace',''); if(!$id)return null;
-  $file=self::root().'/'.sanitize_file_name($id).'/workspace.json';
+  if(!is_string($id)||!preg_match('/^ws-[A-Za-z0-9_-]+$/D',$id))return null;
+  $base=self::root().'/'.$id;
+  $file=$base.'/workspace.json';
+  if(is_link(self::root())||is_link($base)||is_link($file))return null;
   if(!is_file($file))return null; $x=json_decode((string)file_get_contents($file),true); return is_array($x)?$x:null;
  }
  private static function base($id=''){
@@ -145,6 +148,7 @@ class OAI_Workspace {
   $base=self::base($id); if(is_wp_error($base))return $base; $root=$base.'/theme';
   $path=ltrim(str_replace('\\','/',(string)$path),'/');
   if(strpos($path,'..')!==false)return new WP_Error('oai_path_denied','Invalid workspace path',array('status'=>403));
+  if(is_link(self::root())||is_link($base)||is_link($root)||($path!==''&&!self::safe_relative($base,$path)))return new WP_Error('oai_path_denied','Unsafe workspace read path',array('status'=>403));
   $target=$root.($path!==''?'/'.$path:''); $real=realpath($target); $root_real=realpath($root);
   if(!$root_real)return new WP_Error('oai_path_denied','Workspace root unavailable',array('status'=>403));
   if($real===false){
@@ -154,7 +158,7 @@ class OAI_Workspace {
   }
   if($real!==$root_real && strpos($real,trailingslashit($root_real))!==0)return new WP_Error('oai_path_denied','Workspace path denied',array('status'=>403));
   if(is_file($real))return array('workspace'=>self::get($id),'path'=>$path,'type'=>'file','bytes'=>filesize($real),'sha256'=>hash_file('sha256',$real));
-  $items=array(); foreach(scandir($real) as $name){if($name==='.'||$name==='..'||$name[0]==='.')continue;$f=$real.'/'.$name;$items[]=array('name'=>$name,'type'=>is_dir($f)?'dir':'file','bytes'=>is_file($f)?filesize($f):null,'sha256'=>is_file($f)?hash_file('sha256',$f):null);}
+  $items=array(); foreach(scandir($real) as $name){if($name==='.'||$name==='..'||$name[0]==='.')continue;$f=$real.'/'.$name;if(is_link($f))continue;$items[]=array('name'=>$name,'type'=>is_dir($f)?'dir':'file','bytes'=>is_file($f)?filesize($f):null,'sha256'=>is_file($f)?hash_file('sha256',$f):null);}
   return array('workspace'=>self::get($id),'path'=>$path,'type'=>'dir','items'=>$items);
  }
  public static function read($id,$path){
