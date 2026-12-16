@@ -17,8 +17,14 @@ if (!$root || !is_file($root . DIRECTORY_SEPARATOR . 'wp-load.php') || !str_star
 }
 $targetDir = realpath(dirname($target));
 $rootPrefix = rtrim($root, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
-if (!$targetDir || $targetDir === $root || str_starts_with($targetDir . DIRECTORY_SEPARATOR, $rootPrefix)) {
+if (!$targetDir || !is_dir($targetDir) || $targetDir === $root || str_starts_with($targetDir . DIRECTORY_SEPARATOR, $rootPrefix)) {
     fwrite(STDERR, "Output must be in an existing directory outside the WordPress web root.\n");
+    exit(2);
+}
+// Use the checked canonical parent rather than resolving the supplied alias again.
+$target = $targetDir . DIRECTORY_SEPARATOR . basename($target);
+if (file_exists($target) || is_link($target)) {
+    fwrite(STDERR, "Output path already exists.\n");
     exit(2);
 }
 $created = false;
