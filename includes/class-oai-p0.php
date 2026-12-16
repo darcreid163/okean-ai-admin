@@ -196,7 +196,7 @@ class OAI_P0 {
   }
   $existing=$wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s",$intent));
   if($existing!==null){
-   $prior=maybe_unserialize($existing);
+   $prior=OAI_Creation_Intent::decode_stored($existing);
    $classification=OAI_Creation_Intent::classify($prior,$payload_fingerprint);
    if($classification==='conflict')
     return new WP_Error('oai_menu_intent_conflict','Menu creation key reused with another name',array('status'=>409));
@@ -271,7 +271,7 @@ class OAI_P0 {
    $legacy_name='oai_menu_item_creation_'.hash('sha256',$legacy_identity);
    $legacy_value=$wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s",$legacy_name));
    if($legacy_value!==null){
-    $prior=maybe_unserialize($legacy_value);
+    $prior=OAI_Creation_Intent::decode_stored($legacy_value);
     if(OAI_Creation_Intent::classify($prior,$payload_fingerprint)==='conflict')
      return new WP_Error('oai_menu_item_intent_conflict','Reused prior menu item request key with changed content',array('status'=>409));
     return new WP_Error('oai_menu_item_creation_pending','Existing item claim requires reconciliation',array('status'=>409));
@@ -280,7 +280,7 @@ class OAI_P0 {
   }
   $existing=$wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s",$intent));
   if($existing!==null){
-   $prior=maybe_unserialize($existing);
+   $prior=OAI_Creation_Intent::decode_stored($existing);
    if(OAI_Creation_Intent::classify($prior,$payload_fingerprint)==='conflict')
     return new WP_Error('oai_menu_item_intent_conflict','Reused item creation key with different content',array('status'=>409));
    return new WP_Error('oai_menu_item_creation_pending','Menu item creation requires reconciliation',array('status'=>409));
