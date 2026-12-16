@@ -102,6 +102,12 @@ jobs:
           curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' https://github.com/vimeo/psalm/releases/download/7.41.0/psalm.phar -o "$RUNNER_TEMP/psalm.phar"
           echo "0b249c278bb8782fd9f749c1966761c1b3921ad34eaae633a26b8429324e7400  $RUNNER_TEMP/psalm.phar" | sha256sum -c -
           php "$RUNNER_TEMP/psalm.phar" --version
+      - name: Fetch pinned WordPress API stubs
+        run: |
+          mkdir -p .security-ci
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' https://raw.githubusercontent.com/php-stubs/wordpress-stubs/7fce0b4809fc0e286064a9c6cb995dcd6817fdaa/wordpress-stubs.php -o .security-ci/wordpress-stubs.php
+          test -s .security-ci/wordpress-stubs.php
+          php -l .security-ci/wordpress-stubs.php
       - name: Analyze tainted data flows
         run: |
           rc=0
@@ -115,9 +121,12 @@ jobs:
           if not isinstance(findings, list):
               sys.exit(1)
           print("Psalm findings:", len(findings))
+          tainted = [x for x in findings if str(x.get("type", "")).startswith("Tainted")]
+          print("Psalm taint findings:", len(tainted))
+          print("Psalm other findings:", len(findings)-len(tainted))
           for kind, count in sorted(Counter(x.get("type", "unknown") for x in findings).items()):
               print(kind, count)
-          for item in findings:
+          for item in tainted:
               print(item.get("type"), item.get("file_name"), item.get("line_from"))
           if int(sys.argv[2]) or findings:
               sys.exit(1)
