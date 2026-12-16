@@ -255,6 +255,10 @@ final class Store {
     }
     private function ensureIndex(string $table, string $name, array $columns): void {
         $physical = $this->prefix.$table;
+        if (!preg_match('/^[A-Za-z0-9_]+$/D',$name) || !$columns) throw new Fault('gateway_schema_incompatible',503);
+        foreach ($columns as $column) {
+            if (!is_string($column) || !preg_match('/^[A-Za-z0-9_]+$/D',$column)) throw new Fault('gateway_schema_incompatible',503);
+        }
         // SQLite index names are database-global; include the Store prefix hash
         // so multiple isolated table namespaces can share one SQLite database.
         $name = 'wpai_'.substr(hash('sha256',$this->prefix),0,16).'_'.$name;
@@ -278,10 +282,9 @@ final class Store {
             $rows = $this->rows('PRAGMA index_list('.$this->table($table).')');
             foreach ($rows as $row) {
                 $indexName = (string)$row['name'];
-                $quoted = str_replace("'", "''", $indexName);
                 $indexColumns = array_map(
                     static fn($column) => (string)$column['name'],
-                    $this->rows("PRAGMA index_info('".$quoted."')")
+                    $this->rows('SELECT name FROM pragma_index_info(?) ORDER BY seqno',[$indexName])
                 );
                 if ($indexName === $name && $indexColumns !== $columns) throw new Fault('gateway_schema_incompatible',503);
                 if ($indexColumns === $columns) { $found = $indexName; break; }
