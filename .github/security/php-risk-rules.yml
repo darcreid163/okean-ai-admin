@@ -19,4 +19,11 @@ rules:
     languages: [php]
     severity: WARNING
     message: Deserialization requires trusted input and object restrictions.
-    pattern: unserialize(...)
+    patterns:
+      - pattern: unserialize(...)
+      - pattern-not: unserialize($RAW, array('allowed_classes'=>false, 'max_depth'=>self::MAX_DEPTH))
+  - id: wpai-php-unserialize-bounded-review
+    languages: [php]
+    severity: INFO
+    message: Bounded deserialization still requires explicit review of size, depth and traversal budget.
+    pattern: unserialize($RAW, array('allowed_classes'=>false, 'max_depth'=>self::MAX_DEPTH))
