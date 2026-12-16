@@ -196,6 +196,7 @@ $row=$store->row('SELECT * FROM '.$store->table('sites').' WHERE id=?',[$site['i
 $envelope=$signer->foundation($row,7,$now);
 $verified=OAI_Control_Plane::verify($envelope,$signer->publicKey(),$row['plugin_site_id'],$row['installation_id'],$row['id'],7,$now);
 check($verified['valid']===true,'Real client V1 verifier rejected server signature');
+check($verified['claims']['quota']===['limit'=>50,'period'=>'day'],'V1 compatibility proof must reflect Free 50/day');
 check(count($verified['claims']['features'])===15,'All features not granted');
 check(OAI_Control_Plane::verify($envelope,$signer->publicKey(),'other-site',$row['installation_id'],$row['id'],7,$now)['valid']===false,'Signed cross-site replay');
 check(OAI_Control_Plane::verify($envelope,$signer->publicKey(),$row['plugin_site_id'],$row['installation_id'],$row['id'],8,$now)['valid']===false,'Sequence rollback');
