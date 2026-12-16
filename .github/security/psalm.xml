@@ -6,6 +6,10 @@
     <file name="../../uninstall.php"/>
     <directory name="../../wp-ai-admin-cloud/src"/>
     <directory name="../../wp-ai-admin-cloud/includes"/>
+    <directory name="../../wp-ai-admin-cloud/config"/>
+    <file name="../../wp-ai-admin-cloud/wp-ai-admin-cloud.php"/>
+    <file name="../../wp-ai-admin-cloud/export-keys.php"/>
+    <directory name="../../wp-ai-admin-cloud/tools"/>
   </projectFiles>
   <stubs>
     <file name="../../.security-ci/wordpress-stubs.php"/>
