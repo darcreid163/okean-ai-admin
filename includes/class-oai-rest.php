@@ -232,7 +232,7 @@ class OAI_REST {
   global $wpdb;
   $existing=$wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s",$intent));
   if($existing!==null){
-   $prior=maybe_unserialize($existing);
+   $prior=OAI_Creation_Intent::decode_stored($existing);
    if(OAI_Creation_Intent::classify($prior,$payload_fingerprint)==='conflict')
     return new WP_Error('oai_page_intent_conflict','Creation key was reused with another page payload',array('status'=>409));
    return new WP_Error('oai_page_creation_pending','Page creation requires result reconciliation',array('status'=>409));
@@ -297,7 +297,7 @@ class OAI_REST {
   global $wpdb;
   $existing=$wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s",$intent));
   if($existing!==null){
-   $prior=maybe_unserialize($existing);
+   $prior=OAI_Creation_Intent::decode_stored($existing);
    if(OAI_Creation_Intent::classify($prior,$payload_fingerprint)==='conflict')
     return new WP_Error('oai_post_intent_conflict','Creation key was reused with another post payload',array('status'=>409));
    return new WP_Error('oai_post_creation_pending','Post creation requires result reconciliation',array('status'=>409));
