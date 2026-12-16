@@ -46,6 +46,29 @@ try{
   $check(is_wp_error($submit($bad)),'Rejected malformed report: '.$case);
  }
  $check(OAI_Visual_QA::result($probe)['report']===$saved['report'],'Rejected reports did not overwrite evidence');
+ // Signed preview authorization must remain scoped and time bounded.
+ wp_set_current_user(0);
+ try{
+  $preview=new WP_REST_Request('GET','/okean-ai/v1/preview/123');
+  $preview->set_param('id',123);
+  $expiry=time()+120;
+  $preview->set_param('expires',$expiry);
+  $preview->set_param('preview_token',OAI_REST::preview_token(123,$expiry));
+  $check(OAI_REST::preview_perm($preview),'Valid preview signature');
+  $preview->set_param('id',124);
+  $check(!OAI_REST::preview_perm($preview),'Preview ID binding');
+  $preview->set_param('id',123);
+  foreach([time()-10,time()+3600] as $invalid){
+   $preview->set_param('expires',$invalid);
+   $preview->set_param('preview_token',OAI_REST::preview_token(123,$invalid));
+   $check(!OAI_REST::preview_perm($preview),'Preview lifetime boundary');
+  }
+  $preview->set_param('expires',$expiry);
+  $preview->set_param('preview_token',str_repeat('z',64));
+  $check(!OAI_REST::preview_perm($preview),'Malformed preview signature');
+  $preview->set_param('preview_token','');
+  $check(!OAI_REST::preview_perm($preview),'Unsigned preview denied');
+ }finally{wp_set_current_user(1);}
  echo "PASS visual QA security: ".$count." checks\n";
 }finally{
  if($probe!==''){delete_transient('oai_vqa_'.substr(hash('sha256',$probe),0,40));delete_transient('oai_vqar_'.substr(hash('sha256',$probe),0,40));}
