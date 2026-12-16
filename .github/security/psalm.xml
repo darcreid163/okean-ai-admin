@@ -1,0 +1,10 @@
+<?xml version="1.0"?>
+<psalm xmlns="https://getpsalm.org/schema/config" errorLevel="1" resolveFromConfigFile="true" phpVersion="8.2">
+  <projectFiles>
+    <directory name="../../includes"/>
+    <file name="../../okean-ai-admin.php"/>
+    <file name="../../uninstall.php"/>
+    <directory name="../../wp-ai-admin-cloud/src"/>
+    <directory name="../../wp-ai-admin-cloud/includes"/>
+  </projectFiles>
+</psalm>
