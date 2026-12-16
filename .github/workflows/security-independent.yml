@@ -24,6 +24,11 @@ jobs:
           persist-credentials: false
       - name: Install scanner
         run: python3.12 -m venv "$RUNNER_TEMP/sast" && "$RUNNER_TEMP/sast/bin/pip" install 'semgrep==1.189.0' && "$RUNNER_TEMP/sast/bin/pip" check
+      - name: Test scanner rules
+        env:
+          SEMGREP_SEND_METRICS: 'off'
+          SEMGREP_ENABLE_VERSION_CHECK: '0'
+        run: '"$RUNNER_TEMP/sast/bin/semgrep" --test --config .github/security/php-risk-rules.yml .github/security/php-risk-rules.php'
       - name: Scan Native and Cloud PHP
         env:
           SEMGREP_SEND_METRICS: 'off'
@@ -34,7 +39,7 @@ jobs:
           report="$RUNNER_TEMP/semgrep.json"
           "$RUNNER_TEMP/sast/bin/semgrep" --version
           scan_rc=0
-          "$RUNNER_TEMP/sast/bin/semgrep" scan --config .github/security/php-risk-rules.yml --metrics=off --strict --json --output "$report" --include='*.php' --exclude=tests --exclude=vendor --exclude=node_modules . >"$RUNNER_TEMP/semgrep.log" 2>&1 || scan_rc=$?
+          "$RUNNER_TEMP/sast/bin/semgrep" scan --config .github/security/php-risk-rules.yml --metrics=off --strict --json --output "$report" --include='*.php' --exclude=tests --exclude=vendor --exclude=node_modules --exclude=.github . >"$RUNNER_TEMP/semgrep.log" 2>&1 || scan_rc=$?
           echo "Scanner exit code: $scan_rc"
           test -s "$report" || { echo 'No JSON report generated'; exit 1; }
           python3 - "$report" "$scan_rc" <<'PY'
