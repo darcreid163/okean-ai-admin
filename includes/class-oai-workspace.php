@@ -65,7 +65,7 @@ class OAI_Workspace {
   }
   $existing=$wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s",$intent));
   if($existing!==null){
-   $prior=maybe_unserialize($existing);
+   $prior=OAI_Creation_Intent::decode_stored($existing);
    if(OAI_Creation_Intent::classify($prior,$payload_fingerprint)==='conflict')
     return new WP_Error('oai_workspace_intent_conflict','Workspace creation key reused with changed payload',array('status'=>409));
    return new WP_Error('oai_workspace_creation_pending','Workspace creation requires reconciliation',array('status'=>409));
