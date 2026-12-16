@@ -108,7 +108,7 @@ final class HttpsTransport implements Transport,PairingTransport {
         } finally { curl_close($ch); }
         // A timeout, partial response, HTTP error or invalid response cannot prove that an upstream write did not happen.
         if($pairing&&$status===404)throw new Fault('pairing_client_update_required',422);
-        if ($ok === false || $status !== 200 || $tooLarge || !is_string($type) || !str_starts_with(strtolower($type),'application/json')) throw new Fault($pairing?'pairing_exchange_failed':'upstream_outcome_unknown',502);
+        if ($ok === false || $status !== 200 || $tooLarge || !is_string($type) || strtolower(trim(explode(';',$type,2)[0]))!=='application/json') throw new Fault($pairing?'pairing_exchange_failed':'upstream_outcome_unknown',502);
         try { $result=json_decode($body,true,64,JSON_THROW_ON_ERROR); } catch (\Throwable $e) { throw new Fault('upstream_outcome_unknown',502); }
         if(!is_array($result))throw new Fault($pairing?'pairing_exchange_failed':'upstream_outcome_unknown',502);
         return $result;
