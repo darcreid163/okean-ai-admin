@@ -103,6 +103,9 @@ class OAI_Workspace {
   if($fs){
    foreach(self::tree($src) as $file){
     $rel=ltrim(str_replace('\\','/',substr($file,strlen(rtrim($src,'/\\')))),'/');
+    if(is_link($file)||OAI_Security::has_executable_extension($rel)||preg_match('#(^|/)\\.[^/]+#',$rel))continue;
+    $source_real=realpath($file);$source_root=realpath($src);
+    if(!$source_real||!$source_root||strpos($source_real,trailingslashit($source_root))!==0)continue;
     $target=trailingslashit($dst).$rel; $dir=dirname($target); if(!is_dir($dir)){ if(!wp_mkdir_p($dir)) return new WP_Error('oai_workspace_dir','Could not create workspace directory',array('status'=>500,'file'=>$rel)); }
     $data=$fs->get_contents($file); if($data===false)return new WP_Error('oai_workspace_read','Could not read theme file',array('status'=>500,'file'=>$rel));
     if(!$fs->put_contents($target,$data,FS_CHMOD_FILE))return new WP_Error('oai_workspace_write','Could not copy theme file',array('status'=>500,'file'=>$rel));
@@ -135,7 +138,7 @@ class OAI_Workspace {
   if(!is_file($file))return null; $x=json_decode((string)file_get_contents($file),true); return is_array($x)?$x:null;
  }
  private static function base($id=''){
-  $w=self::get($id); if(!$w||empty($w['id']))return new WP_Error('oai_workspace','Workspace not found',array('status'=>404));
+  $w=self::get($id); if(!$w||empty($w['id'])||!is_string($w['id'])||!preg_match('/^ws-[A-Za-z0-9_-]+$/D',$w['id'])||$w['id']!==($id?:get_option('oai_active_workspace','')))return new WP_Error('oai_workspace','Workspace not found',array('status'=>404));
   return self::root().'/'.$w['id'];
  }
  public static function files($id='',$path=''){
@@ -159,9 +162,20 @@ class OAI_Workspace {
   $base=self::base($id); $file=$base.'/theme/'.ltrim(str_replace('\\','/',(string)$path),'/'); $fs=self::fs(); $content=$fs?$fs->get_contents($file):@file_get_contents($file); if($content===false)return new WP_Error('oai_read','Could not read workspace file',array('status'=>500));
   return array('workspace'=>$id,'path'=>$path,'bytes'=>strlen($content),'sha256'=>hash('sha256',$content),'content'=>$content);
  }
+ private static function safe_relative($base,$path){
+  if(is_link(self::root())||is_link($base)||is_link($base.'/theme'))return false;
+  $current=$base.'/theme';
+  foreach(explode('/',$path) as $part){
+   if($part===''||$part[0]==='.'||strpos($part,chr(0))!==false)return false;
+   $current.='/'.$part;
+   if(is_link($current))return false;
+  }
+  return true;
+ }
  public static function write($id,$path,$content){
   $base=self::base($id); if(is_wp_error($base))return $base; $path=ltrim(str_replace('\\','/',(string)$path),'/');
   if($path===''||strpos($path,'..')!==false||preg_match('#(^|/)\.\.?(/|$)#',$path))return new WP_Error('oai_path_denied','Invalid workspace path',array('status'=>403));
+  if(!self::safe_relative($base,$path))return new WP_Error('oai_path_denied','Unsafe workspace path',array('status'=>403));
   $file=$base.'/theme/'.$path; $root=realpath($base.'/theme'); $parent=realpath(dirname($file)); if($parent===false){$parent=dirname($file);wp_mkdir_p($parent);$parent=realpath($parent);} if(!$root||($parent!==$root && strpos($parent,trailingslashit($root))!==0))return new WP_Error('oai_path_denied','Workspace path denied',array('status'=>403));
   $fs=self::fs(); $old_exists=is_file($file); $old=$old_exists?($fs?$fs->get_contents($file):@file_get_contents($file)):''; if($old===false)$old='';
   $guard=OAI_Security::php_guard($file,$content); if(empty($guard['ok']))return new WP_Error('oai_php_guard','PHP safety check failed',$guard);
@@ -172,6 +186,7 @@ class OAI_Workspace {
   $base=self::base($id); if(is_wp_error($base))return $base;
   $path=ltrim(str_replace('\\','/',(string)$path),'/');
   if($path===''||strpos($path,'..')!==false||preg_match('#(^|/)\.\.?(/|$)#',$path))return new WP_Error('oai_path_denied','Invalid workspace path',array('status'=>403));
+  if(!self::safe_relative($base,$path)||($exists&&!OAI_Security::php_guard($path,(string)$content)['ok']))return new WP_Error('oai_path_denied','Unsafe workspace restore',array('status'=>403));
   $root=realpath($base.'/theme'); $file=$base.'/theme/'.$path; $parent=realpath(dirname($file));
   if(!$root||!$parent||($parent!==$root && strpos($parent,trailingslashit($root))!==0))return new WP_Error('oai_path_denied','Workspace path denied',array('status'=>403));
   $fs=self::fs(); if(!$fs)return new WP_Error('oai_workspace_fs','WordPress Filesystem unavailable',array('status'=>500));
