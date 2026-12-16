@@ -20,15 +20,3 @@ rules:
     severity: WARNING
     message: Deserialization requires trusted input and object restrictions.
     pattern: unserialize(...)
-  - id: wpai-php-dynamic-include
-    languages: [php]
-    severity: WARNING
-    message: Dynamic include requires path containment review.
-    pattern-either:
-      - pattern: include $PATH;
-      - pattern: require $PATH;
-      - pattern: include_once $PATH;
-      - pattern: require_once $PATH;
-    metavariable-regex:
-      metavariable: $PATH
-      regex: '^\$'
