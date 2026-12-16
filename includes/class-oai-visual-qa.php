@@ -76,7 +76,7 @@ class OAI_Visual_QA {
    if($body===''){$GLOBALS['post']=$post;setup_postdata($post);$body=(string)apply_filters('the_content',(string)$post->post_content);}
   }catch(Throwable $e){
    if($previous_post!==null)$GLOBALS['post']=$previous_post;else unset($GLOBALS['post']);wp_reset_postdata();
-   return new WP_Error('oai_visual_render','Could not render visual QA frame',array('status'=>500,'message'=>$e->getMessage()));
+   return new WP_Error('oai_visual_render','Could not render visual QA frame',array('status'=>500));
   }
   if($previous_post!==null)$GLOBALS['post']=$previous_post;else unset($GLOBALS['post']);wp_reset_postdata();
   if($body==='')return new WP_Error('oai_visual_empty','Visual QA renderer returned empty HTML',array('status'=>422));
@@ -87,7 +87,7 @@ class OAI_Visual_QA {
   $probe=sanitize_text_field((string)$req->get_param('probe'));$meta=get_transient(self::key($probe));if(!is_array($meta))return new WP_Error('oai_visual_probe','Probe expired',array('status'=>404));
   $name=sanitize_key((string)$req->get_param('viewport'));$viewports=self::viewports();if(!isset($viewports[$name]))return new WP_Error('oai_visual_viewport','Unknown viewport',array('status'=>400));
   $body=self::render_post(absint($meta['post_id']));if(is_wp_error($body))return $body;
-  nocache_headers();status_header(200);header('Content-Type: text/html; charset='.get_bloginfo('charset'));header('X-Robots-Tag: noindex, nofollow');
+  nocache_headers();status_header(200);header('Content-Type: text/html; charset='.get_bloginfo('charset'));header('X-Robots-Tag: noindex, nofollow');header('Referrer-Policy: no-referrer');header('X-Content-Type-Options: nosniff');
   $title=get_the_title(absint($meta['post_id']));
   ?><!doctype html><html <?php language_attributes(); ?>><head><meta charset="<?php bloginfo('charset'); ?>"><meta name="viewport" content="width=device-width,initial-scale=1"><title><?php echo esc_html($title); ?> — Visual QA</title><?php wp_head(); ?></head><body class="oai-visual-qa-frame"><?php echo $body; ?>
 <script>
@@ -140,7 +140,7 @@ class OAI_Visual_QA {
   $token=(string)$req->get_param('token');$expires=absint($req->get_param('expires'));$frames=array();
   foreach(self::viewports() as $name=>$width)$frames[$name]=add_query_arg(array('viewport'=>$name,'token'=>$token,'expires'=>$expires),rest_url('okean-ai/v1/visual-qa/frame/'.$probe));
   $report_url=add_query_arg(array('token'=>$token,'expires'=>$expires),rest_url('okean-ai/v1/visual-qa/report/'.$probe));
-  nocache_headers();status_header(200);header('Content-Type: text/html; charset='.get_bloginfo('charset'));header('X-Robots-Tag: noindex, nofollow');
+  nocache_headers();status_header(200);header('Content-Type: text/html; charset='.get_bloginfo('charset'));header('X-Robots-Tag: noindex, nofollow');header('Referrer-Policy: no-referrer');header('X-Content-Type-Options: nosniff');
   ?><!doctype html><html><head><meta charset="<?php bloginfo('charset'); ?>"><meta name="viewport" content="width=device-width,initial-scale=1"><title>WP AI Admin Visual QA</title><style>
 html,body{margin:0;min-height:100%;font:14px/1.45 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#f5f8fc;color:#10233d}
 *{box-sizing:border-box}
@@ -188,7 +188,10 @@ html,body{margin:0;min-height:100%;font:14px/1.45 system-ui,-apple-system,BlinkM
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',fitFrames,{once:true});else fitFrames();
  addEventListener('message',async e=>{
   if(e.origin!==location.origin||!e.data||e.data.type!=='oai-visual-qa'||e.data.probe!==<?php echo wp_json_encode($probe); ?>)return;
-  reports[e.data.report.viewport]=e.data.report;
+  const report=e.data.report;if(!report||!expected.includes(report.viewport))return;
+  const frame=document.querySelector('iframe[data-vp="'+report.viewport+'"]');
+  if(!frame||e.source!==frame.contentWindow)return;
+  reports[report.viewport]=report;
   const done=expected.filter(x=>reports[x]).length;state.textContent='Получено '+done+' / 3 отчётов';
   if(done===3){
    const payload={schema_version:1,probe_id:<?php echo wp_json_encode($probe); ?>,post_id:<?php echo (int)$meta['post_id']; ?>,viewports:reports,completed_at:new Date().toISOString()};
