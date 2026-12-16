@@ -1,0 +1,34 @@
+rules:
+  - id: wpai-php-dynamic-eval
+    languages: [php]
+    severity: ERROR
+    message: Dynamic PHP evaluation requires security review.
+    pattern: eval($CODE)
+  - id: wpai-php-shell-execution
+    languages: [php]
+    severity: WARNING
+    message: Shell execution requires review of input provenance.
+    pattern-either:
+      - pattern: shell_exec(...)
+      - pattern: exec(...)
+      - pattern: system(...)
+      - pattern: passthru(...)
+      - pattern: proc_open(...)
+      - pattern: popen(...)
+  - id: wpai-php-unserialize
+    languages: [php]
+    severity: WARNING
+    message: Deserialization requires trusted input and object restrictions.
+    pattern: unserialize(...)
+  - id: wpai-php-dynamic-include
+    languages: [php]
+    severity: WARNING
+    message: Dynamic include requires path containment review.
+    pattern-either:
+      - pattern: include $PATH;
+      - pattern: require $PATH;
+      - pattern: include_once $PATH;
+      - pattern: require_once $PATH;
+    metavariable-regex:
+      metavariable: $PATH
+      regex: '^\$'
