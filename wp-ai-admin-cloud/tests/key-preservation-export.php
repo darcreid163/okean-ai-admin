@@ -19,14 +19,19 @@ function keyCommand(array $args): array {
 }
 function keyRace(array $args): array {
     $workers=[];
+    $gate=tempnam(sys_get_temp_dir(),'wpai-key-gate-');
+    if($gate===false)throw new RuntimeException('Cannot create start gate');
+    unlink($gate);
+    $wrapper='$gate=$argv[1]; $deadline=microtime(true)+15; while(!is_file($gate)){if(microtime(true)>$deadline)exit(99);usleep(1000);} $argv=array_slice($argv,2); $argc=count($argv); require $argv[0];';
     try {
         for($i=0;$i<6;$i++){
             $pipes=[];
-            $proc=proc_open(array_merge([PHP_BINARY],$args),[0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']],$pipes);
+            $proc=proc_open(array_merge([PHP_BINARY,'-r',$wrapper,'--',$gate],$args),[0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']],$pipes);
             if(!is_resource($proc))throw new RuntimeException('Cannot launch key race worker');
             fclose($pipes[0]);
             $workers[]=[$proc,$pipes];
         }
+        if(file_put_contents($gate,'go')!==2)throw new RuntimeException('Cannot release start gate');
         $results=[];
         while($workers){
             [$proc,$pipes]=array_shift($workers);
@@ -36,6 +41,7 @@ function keyRace(array $args): array {
         }
         return $results;
     } finally {
+        if(is_file($gate))unlink($gate);
         foreach($workers as [$proc,$pipes]){
             proc_terminate($proc);
             fclose($pipes[1]); fclose($pipes[2]); proc_close($proc);
@@ -124,6 +130,7 @@ try {
     foreach([[$script,$root,$private.'/race-export.php'],[$generator,$private.'/race-generator.php']] as $args){
         $destination=end($args);
         $race=keyRace($args);
+        keyExportAssert(count(array_filter($race,static fn($r)=>in_array($r['exit'],[0,1,2],true)))===6,'Unexpected worker exit');
         keyExportAssert(count(array_filter($race,static fn($r)=>$r['exit']===0))===1,'Key race must have exactly one winner');
         keyExportAssert(is_file($destination)&&(fileperms($destination)&0777)===0600,'Key race output missing or unsafe');
         $raceText=file_get_contents($destination);
