@@ -22,7 +22,7 @@ foreach([
  ['init',false,0,0],['post',false,0,1],['configure',false,0,1],
  ['transfer',false,1,1],['status',302,1,1],['body',str_repeat('x',1048577),1,1],
  ['body','not-json',1,1],['body','{"jsonrpc":"2.0","id":2,"result":{}}',1,1],
- ['type','text/html',1,1]
+ ['type','text/html',1,1],['type','application/jsonp',1,1],['type','application/json-invalid',1,1]
 ] as [$key,$value,$executed,$closed]){
  resetFixture();$GLOBALS[$key]=$value;$denied=false;
  try{callFixture();}catch(Fault $e){$denied=true;}
@@ -36,4 +36,5 @@ resetFixture();$GLOBALS['body']=str_pad($GLOBALS['body'],1048576,' ');callFixtur
 resetFixture();$GLOBALS['dns']=[['ipv6'=>'::ffff:127.0.0.1']];$denied=false;
 try{callFixture();}catch(Fault $e){$denied=true;}
 check($denied && $GLOBALS['executed']===0,'Mapped IPv6 blocked');++$count;
+resetFixture();$GLOBALS['type']='Application/JSON; charset=UTF-8';callFixture();++$count;
 echo "PASS mocked HTTPS transport: ".$count." checks\n";
