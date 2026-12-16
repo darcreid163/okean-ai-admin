@@ -81,6 +81,22 @@ foreach($workers as [$proc,$pipes]){
 }
 wsAssert($winners===1&&$denied===5,'Atomic creation failed: winners='.$winners.' rejected='.$denied);
 wsAssert(wsCount()===$initial+6,'Concurrent workers left duplicated directories');
+// Security regression: only disposable fixture paths are touched.
+$theme=OAI_Workspace::root().'/'.$first['id'].'/theme';
+$outside=OAI_Workspace::root().'/'.$first['id'].'/outside.txt';
+file_put_contents($outside,'unchanged');
+wsAssert(symlink($outside,$theme.'/linked.txt'),'Cannot create fixture symlink');
+try {
+ wsError(OAI_Workspace::read($first['id'],'linked.txt'),'oai_path_denied');
+ wsError(OAI_Workspace::write($first['id'],'linked.txt','changed'),'oai_path_denied');
+ wsError(OAI_Workspace::restore($first['id'],'linked.txt',true,'changed'),'oai_path_denied');
+ wsAssert(file_get_contents($outside)==='unchanged','Symlink target mutated');
+ wsError(OAI_Workspace::restore($first['id'],'blocked.php',true,'fixture'),'oai_path_denied');
+ wsAssert(!file_exists($theme.'/blocked.php'),'Executable restore created file');
+ wsError(OAI_Workspace::write($first['id'],'../outside.txt','changed'),'oai_path_denied');
+ $listing=OAI_Workspace::files($first['id']);
+ wsAssert(!in_array('linked.txt',array_column($listing['items'],'name'),true),'Symlink exposed in listing');
+}finally{unlink($theme.'/linked.txt');unlink($outside);}
 wp_set_current_user(0);
 wsError(OAI_Workspace::create(false,'workspace-anonymous-123456'),'oai_workspace_auth');
 wsAssert(wsCount()===$initial+6,'Anonymous request created artifact');
