@@ -85,6 +85,23 @@ try{
  cpAssert(($withApplied['protected_recovery_total']??0)===4,'include_applied changed recovery protection');
  cpAssert(empty($withApplied['include_failed_recovery']),'include_applied implied failed recovery');
 
+ // Inject a failed inspection at each of the four SELECT stages.
+ for($stage=1;$stage<=4;$stage++){
+  $seen=0;
+  $fault=static function($sql)use($table,$stage,&$seen){
+   if(str_starts_with($sql,'SELECT ')&&str_contains($sql,'FROM '.$table.' ')&&++$seen===$stage)
+    return 'SELECT * FROM '.$table.'_missing_security_fixture';
+   return $sql;
+  };
+  $old=$wpdb->suppress_errors(true);
+  add_filter('query',$fault);
+  try{$failed=OAI_Operations_Cleanup::run(['dry_run'=>false]);}
+  finally{remove_filter('query',$fault);$wpdb->suppress_errors($old);}
+  cpAssert(is_wp_error($failed)&&$failed->get_error_code()==='oai_cleanup_query','Inspection failure did not stop cleanup');
+  cpAssert(!isset($failed->get_error_data()['db_error']),'Raw database error exposed');
+  cpAssert(OAI_DB::count_all()===$total,'Inspection failure deleted evidence');
+ }
+ 
  /* ------------------------------------------- real cleanup, no opt-in --- */
  $clean=OAI_Operations_Cleanup::run(['dry_run'=>false]);
  cpAssert(!is_wp_error($clean),'Default cleanup failed');
