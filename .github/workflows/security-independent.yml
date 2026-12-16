@@ -203,8 +203,10 @@ jobs:
               print(kind, count)
           for path, entry in report.get("files", {}).items():
               for m in entry.get("messages", []):
-                  if m.get("identifier") not in ("class.notFound", "function.notFound"):
-                      print(m.get("identifier"), path, m.get("line"))
+                  import re
+                  kind = m.get("identifier")
+                  symbol = re.search(r'(?:Function|Class|class|function) ([A-Za-z0-9_\\\\]+)', m.get("message", ""))
+                  print(kind, path, m.get("line"), symbol.group(1) if symbol else "symbol-unparsed")
           if int(sys.argv[2]) or totals["errors"] or totals["file_errors"]:
               sys.exit(1)
           PY
