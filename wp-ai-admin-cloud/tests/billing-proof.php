@@ -206,20 +206,27 @@ bp($transport->executions===$execAfter,'Request with an unrecorded settlement wa
 
 // --- 8. Parallel calls at used = limit - 1 (MySQL row locks only). ---
 if(getenv('TEST_MYSQL_DSN')){
-    $par=$policy;$par['plans']['free']=2;$par['schemes'][QuotaPolicy::TARGET]['plans']['free']=2;
+    $par=$policy;$par['plans']['free']=50;$par['schemes'][QuotaPolicy::TARGET]['plans']['free']=50;
+    $par['site_limits']['free']=2;
     $parCore=new Core($store,new Vault($vaultKey),$transport,$par,new Signer(sodium_crypto_sign_secretkey(sodium_crypto_sign_keypair())));
     $parCore->ensureAccount('p');
     $pSite=$parCore->connect('p','https://billing-parallel.example.com','fixture-billing-credential-owner-p',$now);
-    $parCore->call($parCore->authenticate($parCore->mint('p',[$pSite['id']],['mcp:read'],$now)['access_token'],$now),$pSite['id'],'wp_get_site',[],'parallel-warm',$now);
-    $parToken=$parCore->mint('p',[$pSite['id']],['mcp:read'],$now)['access_token'];
+    $pSite2=$parCore->connect('p','https://billing-parallel-two.example.com','fixture-billing-credential-owner-p-two',$now);
+    $warmActor=$parCore->authenticate($parCore->mint('p',[$pSite['id'],$pSite2['id']],['mcp:read'],$now)['access_token'],$now);
+    for($i=0;$i<49;$i++) $parCore->call($warmActor,($i%2?$pSite2:$pSite)['id'],'wp_get_site',[],'parallel-warm-'.$i,$now);
+    $parToken=$parCore->mint('p',[$pSite['id'],$pSite2['id']],['mcp:read'],$now)['access_token'];
     $config=base64_encode(json_encode(['dsn'=>getenv('TEST_MYSQL_DSN'),'user'=>getenv('TEST_MYSQL_USER'),'pass'=>getenv('TEST_MYSQL_PASSWORD'),'prefix'=>$prefix,'vault'=>$vaultKey,'policy'=>$par,'token'=>$parToken,'site'=>$pSite['id'],'now'=>$now],JSON_THROW_ON_ERROR));
     // Start both workers before collecting either result so the test really
     // exercises concurrent database reservations rather than sequential calls.
     if(!function_exists('proc_open')) throw new RuntimeException('proc_open is required for the MySQL concurrency proof');
     $workers=[];
-    foreach(['par-a','par-b'] as $key){
+    foreach(range(0,7) as $i){
+        $key='par-'.$i;
+        $workerConfig=json_decode(base64_decode($config),true,32,JSON_THROW_ON_ERROR);
+        $workerConfig['site']=($i%2?$pSite2:$pSite)['id'];
+        $encoded=base64_encode(json_encode($workerConfig,JSON_THROW_ON_ERROR));
         $pipes=[];
-        $process=proc_open([PHP_BINARY,__DIR__.'/billing-parallel-worker.php',$config,$key],[0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']],$pipes);
+        $process=proc_open([PHP_BINARY,__DIR__.'/billing-parallel-worker.php',$encoded,$key],[0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']],$pipes);
         if(!is_resource($process)) throw new RuntimeException('Cannot start parallel billing worker '.$key);
         fclose($pipes[0]);
         $workers[$key]=['process'=>$process,'stdout'=>$pipes[1],'stderr'=>$pipes[2]];
@@ -236,9 +243,9 @@ if(getenv('TEST_MYSQL_DSN')){
     $ok=array_filter($results,static fn($r)=>is_array($r)&&($r['ok']??false)===true);
     $rejected=array_filter($results,static fn($r)=>is_array($r)&&($r['fault']??'')==='daily_quota_exhausted');
     $final=$parCore->usage('p',$now);
-    bpRow('parallel-limit-1',1,count($ok),1,$final['used'],'2 concurrent calls');
-    bp(count($ok)===1&&count($rejected)===1,'Parallel limit race did not allow exactly one call');
-    bp($final['used']===2&&$final['reserved']===0,'Parallel quota ended at '.$final['used'].' used / '.$final['reserved'].' reserved');
+    bpRow('parallel-limit-1',1,count($ok),1,$final['used'],'8 concurrent calls across two sites');
+    bp(count($ok)===1&&count($rejected)===7,'Parallel limit race did not allow exactly one call');
+    bp($final['used']===50&&$final['reserved']===0,'Parallel quota ended at '.$final['used'].' used / '.$final['reserved'].' reserved');
 }else{
     echo "SKIP parallel-limit-1: deterministic row-lock race requires TEST_MYSQL_DSN\n";
 }
