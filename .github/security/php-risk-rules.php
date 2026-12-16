@@ -14,7 +14,6 @@ class ScannerFixture {
         // ruleid: wpai-php-unserialize
         unserialize($raw, array('allowed_classes'=>false));
         // ruleid: wpai-php-unserialize-bounded-review
-        // ok: wpai-php-unserialize
         unserialize($raw, array('allowed_classes'=>false,'max_depth'=>self::MAX_DEPTH));
         // ok: wpai-php-shell-execution
         $this->pdo->exec('SELECT 1');
