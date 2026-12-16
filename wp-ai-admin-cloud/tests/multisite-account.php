@@ -72,5 +72,25 @@ $capacityActor=$core->authenticate($capacityToken['access_token'],$capacityNow);
 check(count($capacityActor['site_ids'])===Core::MAX_SITES,'All fifty selected sites must fit one OAuth grant');
 rejects(fn()=>$core->mint('73',array_merge($capacityIds,['one-extra-site']),['mcp:read'],$capacityNow),'invalid_token_policy');
 rejects(fn()=>$oauth->approve('73',$auth,array_merge($capacityIds,['one-extra-site']),$capacityNow),'invalid_site_consent');
+// Exercise the actual Free boundary using a separate synthetic account.
+$freeCore=fixtureCore($store,$transport,50);
+$freeCore->ensureAccount('74');
+$freeSites=[];
+foreach(['https://free-one.example.com','https://free-two.example.com'] as $home)
+    $freeSites[]=$freeCore->connect('74',$home,'fixture-free-token-'.hash('sha256',$home),$now);
+$freeIds=array_column($freeSites,'id');
+$freeToken=$freeCore->mint('74',$freeIds,['mcp:read'],$now);
+$freeActor=$freeCore->authenticate($freeToken['access_token'],$now);
+check($freeCore->usage('74',$now)['plan']==='free'&&$freeCore->usage('74',$now)['limit']===50,'Automatic Free quota incorrect');
+for($i=0;$i<50;$i++){
+    $result=$freeCore->call($freeActor,$freeIds[$i%2],'wp_get_site',[],'free-boundary-'.$i,$now);
+    check($result['state']==='succeeded'&&$freeCore->usage('74',$now)['used']===$i+1,'Free shared quota settlement failed');
+}
+$executions=$transport->executions;
+foreach($freeIds as $id)
+    rejects(fn()=>$freeCore->call($freeActor,$id,'wp_get_site',[],'free-overflow-'.$id,$now),'daily_quota_exhausted');
+check($transport->executions===$executions,'Exhausted quota dispatched upstream');
+$freeUsage=$freeCore->usage('74',$now);
+check($freeUsage['used']===50&&$freeUsage['reserved']===0&&$freeUsage['remaining']===0,'Exhausted Free balance incorrect');
 echo 'PASS '.$checks.' multisite shared-plan/OAuth/capacity assertions; driver='.(getenv('TEST_MYSQL_DSN')?'mysql':'sqlite').PHP_EOL;
 if(!getenv('TEST_MYSQL_DSN'))foreach([$database,$database.'-wal',$database.'-shm'] as $file)if(file_exists($file))unlink($file);
