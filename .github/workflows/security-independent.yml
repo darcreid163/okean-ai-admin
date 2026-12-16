@@ -50,8 +50,12 @@ jobs:
           print("Scanner errors:", len(errors))
           for (rule, severity), count in sorted(Counter((r["check_id"], r["extra"]["severity"]) for r in results).items()):
               print(rule, severity, count)
+          for result in results:
+              print("Finding location:", result.get("check_id"), result.get("path"), result.get("start", {}).get("line"))
           for error in errors:
               print('Scanner error code/type:', error.get('code'), error.get('type'))
+              for span in error.get("spans", []):
+                  print("Parser location:", span.get("file"), span.get("start", {}).get("line"))
           if int(sys.argv[2]) or not scanned or errors or results:
               sys.exit(1)
           PY
