@@ -300,7 +300,9 @@ class OAI_Verify {
   if(function_exists('clean_post_cache'))clean_post_cache($page_id);
   $wp_post=get_post($page_id);
   $db_id=isset($wpdb)&&isset($wpdb->posts)?$wpdb->get_var($wpdb->prepare("SELECT ID FROM {$wpdb->posts} WHERE ID = %d LIMIT 1",$page_id)):null;
-  $wp_absent=!$wp_post;$db_absent=empty($db_id);
+  $db_available=isset($wpdb)&&isset($wpdb->posts)&&isset($wpdb->last_error)&&$wpdb->last_error==='';
+  if(!$db_available)return array('verified'=>false,'current'=>null,'verification_source'=>'database_unavailable','checks'=>array(array('name'=>'database_post_absent','ok'=>false,'message'=>'Database absence could not be established')));
+  $wp_absent=!$wp_post;$db_absent=$db_id===null;
   $checks=array(
    array('name'=>'wp_post_absent','ok'=>$wp_absent,'expected'=>true,'actual'=>$wp_absent),
    array('name'=>'database_post_absent','ok'=>$db_absent,'expected'=>true,'actual'=>$db_absent)
@@ -320,7 +322,9 @@ class OAI_Verify {
   if(function_exists('clean_post_cache'))clean_post_cache($post_id);
   $wp_post=get_post($post_id);
   $db_id=isset($wpdb)&&isset($wpdb->posts)?$wpdb->get_var($wpdb->prepare("SELECT ID FROM {$wpdb->posts} WHERE ID = %d LIMIT 1",$post_id)):null;
-  $wp_absent=!$wp_post;$db_absent=empty($db_id);
+  $db_available=isset($wpdb)&&isset($wpdb->posts)&&isset($wpdb->last_error)&&$wpdb->last_error==='';
+  if(!$db_available)return array('verified'=>false,'current'=>null,'verification_source'=>'database_unavailable','checks'=>array(array('name'=>'database_post_absent','ok'=>false,'message'=>'Database absence could not be established')));
+  $wp_absent=!$wp_post;$db_absent=$db_id===null;
   $checks=array(
    array('name'=>'wp_post_absent','ok'=>$wp_absent,'expected'=>true,'actual'=>$wp_absent),
    array('name'=>'database_post_absent','ok'=>$db_absent,'expected'=>true,'actual'=>$db_absent)
