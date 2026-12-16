@@ -340,6 +340,52 @@ try {
         : $legacyStore->row('SELECT COUNT(*) AS n FROM sqlite_master WHERE type=? AND name=?',['table',$legacyPrefix.'licenses'])['n']);
     licCheck($legacyLicenceTables===0,'A read path created the lazy licence schema');
 
+    // Independent processes compete for a single activation slot.
+    $race=function(array $requests,string $key)use($database,$prefix,$now):array{
+        $gate=$database.'.gate';
+        $workers=[];$results=[];
+        try{
+            foreach($requests as [$owner,$site]){
+                $pipes=[];
+                $handle=proc_open([PHP_BINARY,__DIR__.'/license-race-worker.php',$database,$prefix,$owner,$site,(string)($now+2),$gate],[0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']],$pipes);
+                if(!is_resource($handle))throw new RuntimeException('Licence worker startup failed');
+                $workers[]=[$handle,$pipes];
+                fwrite($pipes[0],$key);fclose($pipes[0]);
+            }
+            if(!touch($gate))throw new RuntimeException('Licence worker gate failed');
+            foreach($workers as $i=>[$handle,$pipes]){
+                $out=trim(stream_get_contents($pipes[1]));
+                $err=stream_get_contents($pipes[2]);
+                fclose($pipes[1]);fclose($pipes[2]);
+                $exit=proc_close($handle);unset($workers[$i]);
+                if($exit!==0)throw new RuntimeException('Licence worker failed');
+                $results[]=$out;
+            }
+            return array_count_values($results);
+        }finally{
+            foreach($workers as [$handle,$pipes]){
+                proc_terminate($handle);
+                foreach($pipes as $pipe)if(is_resource($pipe))fclose($pipe);
+                proc_close($handle);
+            }
+            if(is_file($gate))unlink($gate);
+        }
+    };
+    $raceOwner='lic-race-owner';$core->ensureAccount($raceOwner);
+    $raceSites=[];
+    for($i=0;$i<6;$i++)$raceSites[]=$core->connect($raceOwner,'https://lic-race-'.$i.'.example.com','fixture-license-race-token-'.$i,$now);
+    $raceKey=$core->issueLicense($operator,null,'business',$now,QuotaPolicy::TARGET,['activation_limit'=>1]);
+    $results=$race(array_map(fn($site)=>[$raceOwner,$site['id']],$raceSites),$raceKey['license_key']);
+    licCheck(($results['success']??0)===1&&($results['license_activation_limit_reached']??0)===5,'Concurrent activation exceeded single slot');
+    $row=licFind($core->allLicenses(),$raceKey['id']);
+    licCheck($row['activations']===1&&$row['owner']===$raceOwner,'Concurrent activation counter or owner incorrect');
+    $active=$store->row('SELECT site_id FROM '.$store->table('license_activations').' WHERE license_id=? AND status=?',[$raceKey['id'],'active']);
+    licCheck(is_array($active),'Winning activation missing');
+    $results=$race(array_fill(0,6,[$raceOwner,$active['site_id']]),$raceKey['license_key']);
+    licCheck(($results['repeat']??0)===6,'Concurrent same-site retry not idempotent');
+    licCheck(licFind($core->allLicenses(),$raceKey['id'])['activations']===1,'Concurrent retry consumed slots');
+    echo "PASS concurrent licence activation: 12 workers, 5 checks\n";
+
     /* --------------------------------------------------------- schema guard --- */
 
     // DDL must happen before a transaction: MySQL implicitly commits on CREATE
