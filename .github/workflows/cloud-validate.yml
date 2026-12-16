@@ -60,6 +60,7 @@ jobs:
           php tests/artifact-integrity.php
           php tests/unsplash-http-auth.php
           php tests/security-network-boundary.php
+          php tests/security-transport.php
           php tests/security-admin-input.php
           php tests/security-sse-frame.php
       - name: Frontend session, account and quota-period regression
