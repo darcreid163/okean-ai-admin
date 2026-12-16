@@ -92,5 +92,18 @@ foreach($freeIds as $id)
 check($transport->executions===$executions,'Exhausted quota dispatched upstream');
 $freeUsage=$freeCore->usage('74',$now);
 check($freeUsage['used']===50&&$freeUsage['reserved']===0&&$freeUsage['remaining']===0,'Exhausted Free balance incorrect');
+// A previously successful nonce remains idempotent even at zero remaining quota.
+$repeat=$freeCore->call($freeActor,$freeIds[0],'wp_get_site',[],'free-boundary-0',$now);
+check($repeat['state']==='succeeded'&&$transport->executions===$executions,'Exhausted quota replay dispatched again');
+check($freeCore->usage('74',$now)['used']===50,'Exhausted quota replay changed balance');
+check($freeCore->usage('72',$now)['used']===0,'Free exhaustion affected another account');
+$next=(int)$freeUsage['next_period_at'];
+check($next>$now,'Invalid next daily window');
+$newToken=$freeCore->mint('74',$freeIds,['mcp:read'],$next);
+$newActor=$freeCore->authenticate($newToken['access_token'],$next);
+check($freeCore->usage('74',$next)['remaining']===50,'New daily window did not restore Free quota');
+$newResult=$freeCore->call($newActor,$freeIds[1],'wp_get_site',[],'free-next-day',$next);
+check($newResult['state']==='succeeded'&&$freeCore->usage('74',$next)['used']===1,'New daily window settlement failed');
+check($freeCore->usage('74',$now)['used']===50,'New daily window rewrote historical balance');
 echo 'PASS '.$checks.' multisite shared-plan/OAuth/capacity assertions; driver='.(getenv('TEST_MYSQL_DSN')?'mysql':'sqlite').PHP_EOL;
 if(!getenv('TEST_MYSQL_DSN'))foreach([$database,$database.'-wal',$database.'-shm'] as $file)if(file_exists($file))unlink($file);
