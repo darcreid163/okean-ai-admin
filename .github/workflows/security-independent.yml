@@ -84,3 +84,36 @@ jobs:
           if int(sys.argv[2]) or not scanned or errors or unreviewed or len(matched) != len(reviewed):
               sys.exit(1)
           PY
+  psalm-taint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install verified Psalm
+        run: |
+          php -v
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' https://github.com/vimeo/psalm/releases/download/7.41.0/psalm.phar -o "$RUNNER_TEMP/psalm.phar"
+          echo "0b249c278bb8782fd9f749c1966761c1b3921ad34eaae633a26b8429324e7400  $RUNNER_TEMP/psalm.phar" | sha256sum -c -
+          php "$RUNNER_TEMP/psalm.phar" --version
+      - name: Analyze tainted data flows
+        run: |
+          rc=0
+          php "$RUNNER_TEMP/psalm.phar" --config=.github/security/psalm.xml --taint-analysis --no-cache --no-progress --output-format=json >"$RUNNER_TEMP/psalm.json" 2>"$RUNNER_TEMP/psalm.log" || rc=$?
+          echo "Psalm exit code: $rc"
+          python3 - "$RUNNER_TEMP/psalm.json" "$rc" <<'PY'
+          import json, sys
+          from collections import Counter
+          with open(sys.argv[1]) as f:
+              findings = json.load(f)
+          if not isinstance(findings, list):
+              sys.exit(1)
+          print("Psalm findings:", len(findings))
+          for kind, count in sorted(Counter(x.get("type", "unknown") for x in findings).items()):
+              print(kind, count)
+          for item in findings:
+              print(item.get("type"), item.get("file_name"), item.get("line_from"))
+          if int(sys.argv[2]) or findings:
+              sys.exit(1)
+          PY
