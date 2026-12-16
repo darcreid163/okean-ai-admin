@@ -17,6 +17,31 @@ function keyCommand(array $args): array {
     fclose($pipes[1]); fclose($pipes[2]);
     return ['exit'=>proc_close($process),'stdout'=>(string)$stdout,'stderr'=>(string)$stderr];
 }
+function keyRace(array $args): array {
+    $workers=[];
+    try {
+        for($i=0;$i<6;$i++){
+            $pipes=[];
+            $proc=proc_open(array_merge([PHP_BINARY],$args),[0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']],$pipes);
+            if(!is_resource($proc))throw new RuntimeException('Cannot launch key race worker');
+            fclose($pipes[0]);
+            $workers[]=[$proc,$pipes];
+        }
+        $results=[];
+        while($workers){
+            [$proc,$pipes]=array_shift($workers);
+            $out=stream_get_contents($pipes[1]); $err=stream_get_contents($pipes[2]);
+            fclose($pipes[1]); fclose($pipes[2]);
+            $results[]=['exit'=>proc_close($proc),'output'=>$out.$err];
+        }
+        return $results;
+    } finally {
+        foreach($workers as [$proc,$pipes]){
+            proc_terminate($proc);
+            fclose($pipes[1]); fclose($pipes[2]); proc_close($proc);
+        }
+    }
+}
 function keyExportRemove(string $path): void {
     if (is_dir($path) && !is_link($path)) {
         foreach (scandir($path) ?: [] as $entry) if ($entry!=='.' && $entry!=='..') keyExportRemove($path.DIRECTORY_SEPARATOR.$entry);
@@ -96,6 +121,22 @@ try {
     keyExportAssert($repeat['exit']!==0 && hash_file('sha256',$generated)===$digest,'Generator overwrote keys');
     $linked=keyCommand([$generator,$dangling]);
     keyExportAssert($linked['exit']!==0 && is_link($dangling) && !file_exists($private.'/missing.php'),'Generator followed dangling link');
+    foreach([[$script,$root,$private.'/race-export.php'],[$generator,$private.'/race-generator.php']] as $args){
+        $destination=end($args);
+        $race=keyRace($args);
+        keyExportAssert(count(array_filter($race,static fn($r)=>$r['exit']===0))===1,'Key race must have exactly one winner');
+        keyExportAssert(is_file($destination)&&(fileperms($destination)&0777)===0600,'Key race output missing or unsafe');
+        $raceText=file_get_contents($destination);
+        foreach(['VAULT'=>32,'SIGNING'=>SODIUM_CRYPTO_SIGN_SECRETKEYBYTES] as $kind=>$length){
+            $pattern="/define\\('WP_AI_CLOUD_".$kind."_KEY', '([A-Za-z0-9+\\/=]+)'\\);/";
+            keyExportAssert(preg_match($pattern,$raceText,$match)===1,'Race output incomplete');
+            $bytes=base64_decode($match[1],true);
+            keyExportAssert(is_string($bytes)&&strlen($bytes)===$length,'Race key invalid');
+            if($args[0]===$script)keyExportAssert($bytes===($kind==='VAULT'?$vault:$signing),'Race export changed original key');
+            foreach($race as $worker)keyExportAssert(!str_contains($worker['output'],$match[1]),'Race worker leaked key');
+        }
+    }
+    echo "PASS concurrent key creation: 12 workers, exactly one winner per destination\n";
     echo "PASS key generator: creation, permissions, key lengths, no leakage, no overwrite, no dangling link\n";
     echo "PASS key export symlink boundaries: 3 checks\n";
     echo "PASS key-preservation exporter: exact key bytes, private 0600 file, no stdout leakage, no overwrite, web-root and relative-path rejection\n";
