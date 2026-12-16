@@ -43,7 +43,8 @@ class OAI_REST {
   /* wp-admin cookie or a short-lived signed preview token for human UI links. */
   if(self::perm($req)) return true;
   $id=absint($req->get_param('id')); $token=(string)$req->get_param('preview_token'); $expires=absint($req->get_param('expires'));
-  if(!$id || !$token || !$expires || $expires < time()) return false;
+  $now=time();
+  if(!$id || !preg_match('/^[a-f0-9]{64}$/D',$token) || !$expires || $expires < $now || $expires > $now+30*60) return false;
   return hash_equals(self::preview_token($id,$expires),$token);
  }
  public static function register_routes(){ $n='okean-ai/v1'; $args=array('permission_callback'=>array(__CLASS__,'perm'));
@@ -400,6 +401,8 @@ class OAI_REST {
   nocache_headers();
   status_header(200);
   header('Content-Type: text/html; charset='.get_bloginfo('charset'));
+  header('Referrer-Policy: no-referrer');
+  header('X-Content-Type-Options: nosniff');
   header('X-Okean-AI-Preview: sandbox');
   header('X-Robots-Tag: noindex, nofollow');
   // Do not make the sandbox page the global current post before Elementor renders it.
@@ -445,7 +448,7 @@ class OAI_REST {
    if($previous_post!==null)$GLOBALS['post']=$previous_post; else unset($GLOBALS['post']);
    if($previous_wp_query!==null)$GLOBALS['wp_query']=$previous_wp_query;
    wp_reset_postdata();
-   return new WP_Error('oai_preview_render','Could not render Elementor preview',array('status'=>500,'message'=>$e->getMessage(),'debug'=>$render_debug));
+   return new WP_Error('oai_preview_render','Could not render Elementor preview',array('status'=>500));
   }
   $render_debug['body_bytes']=strlen((string)$body);
   if($body===''){
@@ -732,6 +735,8 @@ class OAI_REST {
   nocache_headers();
   status_header(200);
   header('Content-Type: text/html; charset='.get_bloginfo('charset'));
+  header('Referrer-Policy: no-referrer');
+  header('X-Content-Type-Options: nosniff');
   $title='Okean AI Preview #'.$id.' — '.get_the_title($p);
   $payload=array(
     'id'=>$id,'operation_id'=>$r['operation_id'],'status'=>$r['status'],'target'=>$target,
