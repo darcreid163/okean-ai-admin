@@ -16,6 +16,9 @@ jobs:
       - run: python3 tools/security-risk-inventory.py
       - run: php tests/security-creation-decoder.php
       - run: php tests/security-operation-diff.php
+      - name: Inventory snapshot helper callers
+        run: |
+          git grep -n -E 'OAI_Operations[[:space:]]*::[[:space:]]*snapshot|OAI_Operations.*snapshot' -- '*.php' '*.js' '*.md' || test "$?" -eq 1
       - name: Test CLI key safety independently of WordPress matrix
         run: php wp-ai-admin-cloud/tests/key-preservation-export.php
   sast:
