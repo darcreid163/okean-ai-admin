@@ -8,7 +8,7 @@ function probe(int $port,string $ca,string $host,string $path,bool $trusted=true
  $ch=curl_init("https://".$host.":".$port.$path);
  if($ch===false)throw new RuntimeException('curl init');
  try {
- if(!curl_setopt_array($ch,[CURLOPT_RESOLVE=>[$host.':'.$port.':127.0.0.1'],CURLOPT_PROXY=>'',CURLOPT_FOLLOWLOCATION=>false,CURLOPT_PROTOCOLS=>CURLPROTO_HTTPS,CURLOPT_SSL_VERIFYPEER=>true,CURLOPT_SSL_VERIFYHOST=>2,CURLOPT_CAINFO=>$ca,CURLOPT_RETURNTRANSFER=>true,CURLOPT_TIMEOUT=>5]))throw new RuntimeException('curl options');
+ if(!curl_setopt_array($ch,[CURLOPT_RESOLVE=>[$host.':'.$port.':127.0.0.1'],CURLOPT_PROXY=>'',CURLOPT_FOLLOWLOCATION=>false,CURLOPT_PROTOCOLS=>CURLPROTO_HTTPS,CURLOPT_SSL_VERIFYPEER=>true,CURLOPT_SSL_VERIFYHOST=>2,CURLOPT_CAINFO=>$trusted?$ca:'/etc/ssl/certs/ca-certificates.crt',CURLOPT_RETURNTRANSFER=>true,CURLOPT_TIMEOUT=>5]))throw new RuntimeException('curl options');
  $body=curl_exec($ch);return [$body,curl_getinfo($ch,CURLINFO_RESPONSE_CODE),curl_errno($ch)];
  }finally{curl_close($ch);}
 }
@@ -19,4 +19,6 @@ check($body==='fixture'&&$status===200&&$err===0,'Trusted TLS');
 check($body===false&&$err!==0,'Hostname mismatch');
 [$body,$status,$err]=probe($port,$ca,'fixture.test','/redirect');
 check($status===302&&$err===0,'Redirect not followed');
-echo "PASS real curl loopback: 3 checks\n";
+[$body,$status,$err]=probe($port,$ca,'fixture.test','/',false);
+check($body===false&&$err===CURLE_PEER_FAILED_VERIFICATION,'Untrusted certificate');
+echo "PASS real curl loopback: 4 checks\n";
