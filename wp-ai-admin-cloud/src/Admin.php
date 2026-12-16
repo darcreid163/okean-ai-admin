@@ -8,6 +8,14 @@ final class Admin {
         if (!is_string($value) || strlen($value)>2048) throw new Fault('invalid_form_input');
         return wp_unslash($value);
     }
+    private static function submittedInteger(string $name,int $min,int $max,int $default): int {
+        $raw=self::submitted($name);
+        if($raw==='')return $default;
+        if(!preg_match('/^(0|[1-9][0-9]*)$/D',$raw))throw new Fault('invalid_form_input');
+        $value=filter_var($raw,FILTER_VALIDATE_INT,['options'=>['min_range'=>$min,'max_range'=>$max]]);
+        if($value===false)throw new Fault('invalid_form_input');
+        return $value;
+    }
     private static function providers(): array {
         return [
             'chatgpt'=>['label'=>'ChatGPT','endpoint'=>Settings::endpoint()],
@@ -159,8 +167,8 @@ final class Admin {
                             // submit the former separate plan and scheme fields.
                             $scheme=self::submitted('license_scheme'); $plan=self::submitted('license_plan');
                         }
-                        $options=['activation_limit'=>max(1,min(50,(int)self::submitted('activation_limit'))),'comment'=>self::submitted('license_comment')];
-                        $days=(int)self::submitted('license_days');
+                        $options=['activation_limit'=>self::submittedInteger('activation_limit',1,50,1),'comment'=>self::submitted('license_comment')];
+                        $days=self::submittedInteger('license_days',0,3650,0);
                         if($days>0) $options['duration_days']=$days;
                         $value=$core->issueLicense((string)get_current_user_id(),$licenseOwner===''?null:$licenseOwner,$plan,time(),$scheme===''?null:$scheme,$options);
                         $secret=$value['license_key']; unset($value['license_key']); $secretKind='license'; $output=$value;
