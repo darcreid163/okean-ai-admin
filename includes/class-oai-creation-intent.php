@@ -63,13 +63,14 @@ final class OAI_Creation_Intent {
   try{$value=@unserialize($raw,array('allowed_classes'=>false,'max_depth'=>self::MAX_DEPTH));}
   catch(\Throwable $e){return null;}
   if(!is_array($value))return null;
-  return self::plain_record($value,0)?$value:null;
+  $budget=16384;
+  return self::plain_record($value,0,$budget)?$value:null;
  }
 
- private static function plain_record($value,$depth){
-  if($depth>self::MAX_DEPTH)return false;
+ private static function plain_record($value,$depth,&$budget){
+  if(--$budget<0||$depth>self::MAX_DEPTH)return false;
   if(is_array($value)){
-   foreach($value as $item)if(!self::plain_record($item,$depth+1))return false;
+   foreach($value as $item)if(!self::plain_record($item,$depth+1,$budget))return false;
    return true;
   }
   return is_scalar($value)||$value===null;
