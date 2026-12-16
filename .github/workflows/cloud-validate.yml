@@ -61,6 +61,16 @@ jobs:
           php tests/unsplash-http-auth.php
           php tests/security-network-boundary.php
           php tests/security-transport.php
+          tls_dir="$(mktemp -d)"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=fixture.test' -addext 'subjectAltName=DNS:fixture.test' -keyout "$tls_dir/key.pem" -out "$tls_dir/cert.pem" 2>/dev/null
+          python3 tests/security-tls-fixture.py "$tls_dir/cert.pem" "$tls_dir/key.pem" "$tls_dir/port" &
+          tls_pid=$!
+          trap 'kill "$tls_pid" 2>/dev/null || true; rm -rf "$tls_dir"' EXIT
+          for i in {1..50}; do test -s "$tls_dir/port" && break; sleep 0.1; done
+          php tests/security-curl-loopback.php "$(cat "$tls_dir/port")" "$tls_dir/cert.pem"
+          kill "$tls_pid"
+          rm -rf "$tls_dir"
+          trap - EXIT
           php tests/security-admin-input.php
           php tests/security-sse-frame.php
       - name: Frontend session, account and quota-period regression
