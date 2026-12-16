@@ -6,6 +6,7 @@ namespace WPAICloudGateway;
 final class Sse {
     private const TTL=120;
     private const WINDOW=45;
+    private const MAX_REQUEST_BYTES=131072;
     private static function key(string $id): string { return 'wpai_sse_'.hash('sha256',$id); }
     private static function authHeader(): string {
         foreach (['HTTP_AUTHORIZATION','REDIRECT_HTTP_AUTHORIZATION'] as $key) {
@@ -87,14 +88,19 @@ final class Sse {
         } catch (Fault $e) { self::fail($e); }
         catch (\Throwable $e) { self::fail(new Fault('sse_service_unavailable',503)); }
     }
+    /** Read at most the allowed payload plus one sentinel byte. */
+    public static function readRequest(string $stream='php://input'): string {
+        $raw=file_get_contents($stream,false,null,0,self::MAX_REQUEST_BYTES+1);
+        if (!is_string($raw) || strlen($raw)>self::MAX_REQUEST_BYTES) throw new Fault('request_too_large',413);
+        return $raw;
+    }
     public static function messages(): void {
         try {
             if (($_SERVER['REQUEST_METHOD']??'GET')!=='POST') throw new Fault('method_not_allowed',405);
             if (!is_ssl()) throw new Fault('https_required',403);
             $id=self::sessionId();$session=self::session($id);$actor=self::authorize();
             if (!hash_equals((string)$session['token_hash'],(string)$actor['token_hash']) || (string)$session['owner']!==(string)$actor['owner']) throw new Fault('sse_session_denied',403);
-            $raw=file_get_contents('php://input');
-            if (!is_string($raw) || strlen($raw)>131072) throw new Fault('request_too_large',413);
+            $raw=self::readRequest();
             try { $message=json_decode($raw,true,64,JSON_THROW_ON_ERROR); } catch (\Throwable $e) { throw new Fault('invalid_json',400); }
             // Reserve a bounded reply slot before any potentially mutating Gateway execution.
             // The reservation transaction ends before Gateway is called.
