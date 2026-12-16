@@ -161,3 +161,36 @@ jobs:
           python3 tools/build-native-candidate.py build --output "$RUNNER_TEMP/security-native"
           python3 wp-ai-admin-cloud/tools/build-candidate.py --output "$RUNNER_TEMP/security-cloud"
           python3 tools/security-artifact-boundary.py "$RUNNER_TEMP/security-native" "$RUNNER_TEMP/security-cloud"
+  phpstan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
+        with:
+          php-version: '8.4'
+          coverage: none
+      - name: Install verified PHPStan
+        run: |
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' https://github.com/phpstan/phpstan/releases/download/2.4.0/phpstan.phar -o "$RUNNER_TEMP/phpstan.phar"
+          echo "1c11abdb3f030d51decea6c533be6d1f7145c672a06bb1213e466857c2a57b76  $RUNNER_TEMP/phpstan.phar" | sha256sum -c -
+          php "$RUNNER_TEMP/phpstan.phar" --version
+      - name: Analyze PHP runtime
+        run: |
+          rc=0
+          php "$RUNNER_TEMP/phpstan.phar" analyse --level=0 --no-progress --error-format=json --memory-limit=1G includes okean-ai-admin.php uninstall.php wp-ai-admin-cloud/src wp-ai-admin-cloud/includes wp-ai-admin-cloud/config wp-ai-admin-cloud/wp-ai-admin-cloud.php wp-ai-admin-cloud/export-keys.php wp-ai-admin-cloud/tools/generate-keys.php >"$RUNNER_TEMP/phpstan.json" 2>"$RUNNER_TEMP/phpstan.log" || rc=$?
+          python3 - "$RUNNER_TEMP/phpstan.json" "$rc" <<'PY'
+          import json, sys
+          from collections import Counter
+          with open(sys.argv[1]) as f:
+              report = json.load(f)
+          totals = report["totals"]
+          print("PHPStan totals:", totals)
+          counts = Counter(m.get("identifier", "unknown") for v in report.get("files", {}).values() for m in v.get("messages", []))
+          for kind, count in sorted(counts.items()):
+              print(kind, count)
+          if int(sys.argv[2]) or totals["errors"] or totals["file_errors"]:
+              sys.exit(1)
+          PY
