@@ -165,8 +165,12 @@ class OAI_Admin {
    }
   }
   if(isset($_POST['oai_sandbox_action']) && check_admin_referer('oai_sandbox_action')){
-   $sid=absint($_POST['oai_sandbox_id']??0); $action=sanitize_key((string)$_POST['oai_sandbox_action']);
-   $result=self::sandbox_admin_action($sid,$action);
+   $raw_id=isset($_POST['oai_sandbox_id'])&&is_string($_POST['oai_sandbox_id'])?wp_unslash($_POST['oai_sandbox_id']):'';
+   $raw_action=is_string($_POST['oai_sandbox_action'])?wp_unslash($_POST['oai_sandbox_action']):'';
+   $sid=filter_var($raw_id,FILTER_VALIDATE_INT,array('options'=>array('min_range'=>1)));
+   $action=sanitize_key($raw_action);
+   if($sid===false||$action!==$raw_action)$sid=0;
+   $result=$sid>0?self::sandbox_admin_action($sid,$action):new WP_Error('oai_invalid_input','Invalid sandbox operation parameters',array('status'=>400));
    echo '<div class="notice '.(is_wp_error($result)?'notice-error':'notice-success').'"><p>'.esc_html(is_wp_error($result)?$result->get_error_message():'Операция #'.$sid.': '.$action.' выполнена.').'</p></div>';
   }
   global $wpdb;
