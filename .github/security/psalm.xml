@@ -7,4 +7,7 @@
     <directory name="../../wp-ai-admin-cloud/src"/>
     <directory name="../../wp-ai-admin-cloud/includes"/>
   </projectFiles>
+  <stubs>
+    <file name="../../.security-ci/wordpress-stubs.php"/>
+  </stubs>
 </psalm>
