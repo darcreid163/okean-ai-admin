@@ -23,7 +23,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install scanner
-        run: python3.12 -m venv "$RUNNER_TEMP/sast" && "$RUNNER_TEMP/sast/bin/pip" install 'semgrep==1.144.0' 'pydantic==2.11.10' 'mcp==1.16.0' && "$RUNNER_TEMP/sast/bin/pip" check
+        run: python3.12 -m venv "$RUNNER_TEMP/sast" && "$RUNNER_TEMP/sast/bin/pip" install 'semgrep==1.189.0' && "$RUNNER_TEMP/sast/bin/pip" check
       - name: Scan Native and Cloud PHP
         env:
           SEMGREP_SEND_METRICS: 'off'
