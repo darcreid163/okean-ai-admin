@@ -13,5 +13,6 @@
   </projectFiles>
   <stubs>
     <file name="../../.security-ci/wordpress-stubs.php"/>
-  </stubs>
+    <file name="../../.security-ci/woocommerce-stubs.php"/>
+    </stubs>
 </psalm>
