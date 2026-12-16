@@ -20,10 +20,7 @@ final class OAI_Creation_Claim_Audit {
   if(!is_string($raw)||strlen($raw)>65536)return null;
   $json=json_decode($raw,true,32);
   if(json_last_error()===JSON_ERROR_NONE&&is_array($json))return $json;
-  // Do not allow arbitrary PHP object construction from stored values.
-  try{$arr=@unserialize($raw,array('allowed_classes'=>false));}
-  catch(Throwable $e){return null;}
-  return is_array($arr)?$arr:null;
+  return OAI_Creation_Intent::decode_stored($raw);
  }
 
  public static function summary($request=null) {
