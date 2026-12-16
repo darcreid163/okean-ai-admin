@@ -60,6 +60,7 @@ jobs:
           php tests/artifact-integrity.php
           php tests/unsplash-http-auth.php
           php tests/security-network-boundary.php
+          php tests/security-admin-input.php
       - name: Frontend session, account and quota-period regression
         run: python3 tests/frontend-session.py
       - name: Deterministic candidate ZIP and provenance regression
