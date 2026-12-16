@@ -12,8 +12,8 @@ class OAI_Operations {
   return array(false,null);
  }
  public static function diff($before,$after){
-  if($before===$after)return array('changed'=>false,'added'=>array(),'removed'=>array(),'changed'=>array());
-  $out=array('changed'=>true,'added'=>array(),'removed'=>array(),'changed'=>array());
+  if($before===$after)return array('has_changes'=>false,'added'=>array(),'removed'=>array(),'changed'=>array());
+  $out=array('has_changes'=>true,'added'=>array(),'removed'=>array(),'changed'=>array());
   if(is_array($before)&&is_array($after)){
    foreach($after as $k=>$v){if(!array_key_exists($k,$before))$out['added'][$k]=$v;elseif($before[$k]!==$v)$out['changed'][$k]=array('before'=>$before[$k],'after'=>$v);}
    foreach($before as $k=>$v)if(!array_key_exists($k,$after))$out['removed'][$k]=$v;
