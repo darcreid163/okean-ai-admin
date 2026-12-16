@@ -24,5 +24,8 @@ $deep=[];for($i=0;$i<140;$i++)$deep=['x'=>$deep];
 check(OAI_Creation_Intent::decode_stored(serialize($deep))===null,'deep input rejected');
 $cycle=[];$cycle['self']=&$cycle;
 check(OAI_Creation_Intent::decode_stored(serialize($cycle))===null,'cyclic input rejected');
+$levels=[['leaf'=>true]];
+for($i=1;$i<=20;$i++)$levels[$i]=['a'=>&$levels[$i-1],'b'=>&$levels[$i-1]];
+check(OAI_Creation_Intent::decode_stored(serialize($levels[20]))===null,'expanded reference graph exceeds work budget');
 check(DecoderProbe::$wakeups===0,'no object wakeup');
 check(OAI_Creation_Intent::classify(null,$fingerprint)==='unreadable','invalid record never classified same');
