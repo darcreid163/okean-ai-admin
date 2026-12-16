@@ -63,6 +63,19 @@ try {
     keyExportAssert($relativeResult['exit']!==0 && !file_exists($relative),
         'Exporter accepted a relative output path');
 
+    $alias=$base.'/web-alias';
+    keyExportAssert(symlink($root,$alias),'Could not create directory alias fixture');
+    $aliasResult=keyExportRun($script,$root,$alias.'/alias-keys.php');
+    keyExportAssert($aliasResult['exit']!==0 && !file_exists($root.'/alias-keys.php'),'Exporter accepted web-root alias');
+    $dangling=$private.'/dangling.php';
+    keyExportAssert(symlink($private.'/missing.php',$dangling),'Could not create dangling link fixture');
+    $danglingResult=keyExportRun($script,$root,$dangling);
+    keyExportAssert($danglingResult['exit']!==0 && is_link($dangling) && !file_exists($private.'/missing.php'),'Exporter followed dangling destination link');
+    $existingLink=$private.'/existing-link.php';
+    keyExportAssert(symlink($target,$existingLink),'Could not create existing link fixture');
+    $linkResult=keyExportRun($script,$root,$existingLink);
+    keyExportAssert($linkResult['exit']!==0 && is_link($existingLink) && hash_file('sha256',$target)===$before,'Exporter changed existing linked file');
+    echo "PASS key export symlink boundaries: 3 checks\n";
     echo "PASS key-preservation exporter: exact key bytes, private 0600 file, no stdout leakage, no overwrite, web-root and relative-path rejection\n";
 } finally {
     keyExportRemove($base);
