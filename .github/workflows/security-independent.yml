@@ -130,6 +130,9 @@ jobs:
           curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' https://raw.githubusercontent.com/php-stubs/wordpress-stubs/7fce0b4809fc0e286064a9c6cb995dcd6817fdaa/wordpress-stubs.php -o .security-ci/wordpress-stubs.php
           test -s .security-ci/wordpress-stubs.php
           php -l .security-ci/wordpress-stubs.php
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' https://raw.githubusercontent.com/php-stubs/woocommerce-stubs/250c96ad365b8d01adf3bbf156123a5d70e2c5e5/woocommerce-stubs.php -o .security-ci/woocommerce-stubs.php
+          test "$(git hash-object .security-ci/woocommerce-stubs.php)" = "8e2a2d1c4f094626fc4c2c27220ad780b0b45150"
+          php -l .security-ci/woocommerce-stubs.php
       - name: Analyze tainted data flows
         run: |
           rc=0
@@ -186,7 +189,10 @@ jobs:
           mkdir -p .security-ci
           curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' https://raw.githubusercontent.com/php-stubs/wordpress-stubs/7fce0b4809fc0e286064a9c6cb995dcd6817fdaa/wordpress-stubs.php -o .security-ci/wordpress-stubs.php
           php -l .security-ci/wordpress-stubs.php
-          printf 'parameters:\n    scanFiles:\n        - wordpress-stubs.php\n    phpVersion: 80200\n' > .security-ci/phpstan.neon
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' https://raw.githubusercontent.com/php-stubs/woocommerce-stubs/250c96ad365b8d01adf3bbf156123a5d70e2c5e5/woocommerce-stubs.php -o .security-ci/woocommerce-stubs.php
+          test "$(git hash-object .security-ci/woocommerce-stubs.php)" = "8e2a2d1c4f094626fc4c2c27220ad780b0b45150"
+          php -l .security-ci/woocommerce-stubs.php
+          printf 'parameters:\n    scanFiles:\n        - wordpress-stubs.php\n        - woocommerce-stubs.php\n    phpVersion: 80200\n' > .security-ci/phpstan.neon
       - name: Analyze PHP runtime
         run: |
           rc=0
