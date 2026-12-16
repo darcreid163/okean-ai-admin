@@ -11,6 +11,8 @@ $text.="define('WP_AI_CLOUD_SIGNING_KEY', '".base64_encode(sodium_crypto_sign_se
 $text.="define('WP_AI_CLOUD_ENABLED', true);\n";
 $parent=realpath(dirname($path));
 if (!$parent || !is_dir($parent) || is_link($path)) exit(1);
+$path=$parent.DIRECTORY_SEPARATOR.basename($path);
+if (file_exists($path) || is_link($path)) exit(1);
 $old=umask(0077);
 $handle=@fopen($path,'x');
 umask($old);
