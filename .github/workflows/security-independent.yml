@@ -43,7 +43,7 @@ jobs:
           echo "Scanner exit code: $scan_rc"
           test -s "$report" || { echo 'No JSON report generated'; exit 1; }
           python3 - "$report" "$scan_rc" <<'PY'
-          import json, sys
+          import json, sys, subprocess
           from collections import Counter
           with open(sys.argv[1]) as f:
               report = json.load(f)
@@ -61,6 +61,26 @@ jobs:
               print('Scanner error code/type:', error.get('code'), error.get('type'))
               for span in error.get("spans", []):
                   print("Parser location:", span.get("file"), span.get("start", {}).get("line"))
-          if int(sys.argv[2]) or not scanned or errors or results:
+          with open(".github/security/reviewed-findings.json") as f:
+              reviewed = json.load(f)
+          matched = set()
+          unreviewed = []
+          for result in results:
+              path = result.get("path")
+              severity = result["extra"]["severity"]
+              candidates = [i for i, entry in enumerate(reviewed)
+                            if severity == "INFO" and entry["severity"] == severity
+                            and entry["rule"] == result["check_id"] and entry["path"] == path
+                            and entry["line"] == result["start"]["line"]]
+              if len(candidates) == 1:
+                  i = candidates[0]
+                  blob = subprocess.check_output(["git", "hash-object", "--", path], text=True).strip()
+                  if blob == reviewed[i]["git_blob"] and i not in matched:
+                      matched.add(i)
+                      continue
+              unreviewed.append(result)
+          print("Reviewed findings:", len(matched))
+          print("Unreviewed findings:", len(unreviewed))
+          if int(sys.argv[2]) or not scanned or errors or unreviewed or len(matched) != len(reviewed):
               sys.exit(1)
           PY
