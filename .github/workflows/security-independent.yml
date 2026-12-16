@@ -147,3 +147,15 @@ jobs:
           if int(sys.argv[2]) or findings:
               sys.exit(1)
           PY
+  artifact-boundary:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build and inspect both candidate archives
+        run: |
+          python3 tools/build-native-candidate.py build --output "$RUNNER_TEMP/security-native"
+          python3 wp-ai-admin-cloud/tools/build-candidate.py --output "$RUNNER_TEMP/security-cloud"
+          python3 tools/security-artifact-boundary.py "$RUNNER_TEMP/security-native" "$RUNNER_TEMP/security-cloud"
