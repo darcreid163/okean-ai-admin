@@ -14,7 +14,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install scanner
-        run: python3 -m venv "$RUNNER_TEMP/sast" && "$RUNNER_TEMP/sast/bin/pip" install 'semgrep==1.99.0'
+        run: python3.12 -m venv "$RUNNER_TEMP/sast" && "$RUNNER_TEMP/sast/bin/pip" install 'semgrep==1.144.0'
       - name: Scan Native and Cloud PHP
         env:
           SEMGREP_SEND_METRICS: 'off'
@@ -23,7 +23,8 @@ jobs:
         run: |
           set -eu
           report="$RUNNER_TEMP/semgrep.json"
-          "$RUNNER_TEMP/sast/bin/semgrep" scan --config p/php --metrics=off --strict --json --output "$report" --include='*.php' --exclude=tests --exclude=vendor --exclude=node_modules . >"$RUNNER_TEMP/semgrep.log" 2>&1 || { echo 'Scanner execution failed; no clean result claimed.'; python3 -c 'import pathlib,sys; s=pathlib.Path(sys.argv[1]).read_text(); print("Diagnostic categories:", [k for k in ("No such option", "Invalid value", "SSL", "HTTP", "timeout", "Invalid configuration", "parse error", "Traceback") if k.lower() in s.lower()])' "$RUNNER_TEMP/semgrep.log"; exit 1; }
+          "$RUNNER_TEMP/sast/bin/semgrep" --version
+          "$RUNNER_TEMP/sast/bin/semgrep" scan --config .github/security/php-risk-rules.yml --metrics=off --strict --json --output "$report" --include='*.php' --exclude=tests --exclude=vendor --exclude=node_modules . >"$RUNNER_TEMP/semgrep.log" 2>&1 || { echo 'Scanner execution failed; no clean result claimed.'; python3 -c 'import pathlib,sys; s=pathlib.Path(sys.argv[1]).read_text(); print("Diagnostic categories:", [k for k in ("No such option", "Invalid value", "SSL", "HTTP", "timeout", "Invalid configuration", "parse error", "Traceback") if k.lower() in s.lower()])' "$RUNNER_TEMP/semgrep.log"; exit 1; }
           python3 - "$report" <<'PY'
           import json, sys
           from collections import Counter
