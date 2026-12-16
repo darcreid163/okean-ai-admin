@@ -214,9 +214,7 @@ final class OAI_Creation_Claim_Reconciler {
   if(!is_string($raw)||strlen($raw)>65536)return null;
   $json=json_decode($raw,true,32);
   if(json_last_error()===JSON_ERROR_NONE&&is_array($json))return $json;
-  try{$value=@unserialize($raw,array('allowed_classes'=>false));}
-  catch(Throwable $e){return null;}
-  return is_array($value)?$value:null;
+  return OAI_Creation_Intent::decode_stored($raw);
  }
 
  /** Accept only a non-negative decimal integer; never reinterpret a negative id. */
