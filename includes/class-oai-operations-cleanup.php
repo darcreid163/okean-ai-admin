@@ -62,13 +62,14 @@ class OAI_Operations_Cleanup {
 
   $sql="SELECT status,COUNT(*) AS c FROM $table WHERE $where GROUP BY status ORDER BY status";
   $rows=$wpdb->get_results($wpdb->prepare($sql,$params),ARRAY_A);
-  if($wpdb->last_error)return new WP_Error('oai_cleanup_query','Could not inspect operations',array('status'=>500,'db_error'=>$wpdb->last_error));
+  if($wpdb->last_error||!is_array($rows))return new WP_Error('oai_cleanup_query','Could not inspect operations',array('status'=>500));
   $counts=array();$eligible=0;
   foreach((array)$rows as $r){$n=(int)$r['c'];$counts[(string)$r['status']]=$n;$eligible+=$n;}
 
   $active_counts=array();
   $aph=self::placeholders(count(self::ACTIVE_STATUSES));
   $arows=$wpdb->get_results($wpdb->prepare("SELECT status,COUNT(*) AS c FROM $table WHERE status IN ($aph) GROUP BY status ORDER BY status",self::ACTIVE_STATUSES),ARRAY_A);
+  if($wpdb->last_error||!is_array($arows))return new WP_Error('oai_cleanup_query','Could not inspect operations',array('status'=>500));
   foreach((array)$arows as $r)$active_counts[(string)$r['status']]=(int)$r['c'];
 
   // Recovery evidence is reported even when it is deletable, so an operator
@@ -76,10 +77,12 @@ class OAI_Operations_Cleanup {
   $recovery_counts=array();$recovery_total=0;
   $rph=self::placeholders(count(self::RECOVERY_STATUSES));
   $rrows=$wpdb->get_results($wpdb->prepare("SELECT status,COUNT(*) AS c FROM $table WHERE status IN ($rph) GROUP BY status ORDER BY status",self::RECOVERY_STATUSES),ARRAY_A);
+  if($wpdb->last_error||!is_array($rrows))return new WP_Error('oai_cleanup_query','Could not inspect operations',array('status'=>500));
   foreach((array)$rrows as $r){$recovery_counts[(string)$r['status']]=(int)$r['c'];$recovery_total+=(int)$r['c'];}
 
   $sample_sql="SELECT id,operation_id,status,type,target,created_at FROM $table WHERE $where ORDER BY id DESC LIMIT 20";
   $sample=$wpdb->get_results($wpdb->prepare($sample_sql,$params),ARRAY_A);
+  if($wpdb->last_error||!is_array($sample))return new WP_Error('oai_cleanup_query','Could not inspect operations',array('status'=>500));
 
   if($dry_run){
    return array(
@@ -96,7 +99,7 @@ class OAI_Operations_Cleanup {
 
   $delete_sql="DELETE FROM $table WHERE $where";
   $deleted=$wpdb->query($wpdb->prepare($delete_sql,$params));
-  if($deleted===false)return new WP_Error('oai_cleanup_delete','Could not delete terminal operations',array('status'=>500,'db_error'=>$wpdb->last_error));
+  if($deleted===false)return new WP_Error('oai_cleanup_delete','Could not delete terminal operations',array('status'=>500));
 
   $remaining=OAI_DB::count_all();
   return array(
