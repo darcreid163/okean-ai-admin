@@ -209,14 +209,22 @@ html,body{margin:0;min-height:100%;font:14px/1.45 system-ui,-apple-system,BlinkM
 
  public static function report($req){
   $probe=sanitize_text_field((string)$req->get_param('probe'));$meta=get_transient(self::key($probe));if(!is_array($meta))return new WP_Error('oai_visual_probe','Probe expired',array('status'=>404));
+  if(strlen($req->get_body())>200000)return new WP_Error('oai_visual_report_large','Visual QA report exceeds 200 KB',array('status'=>413));
   $data=$req->get_json_params();if(!is_array($data))return new WP_Error('oai_visual_report','JSON report required',array('status'=>400));
   $encoded=wp_json_encode($data);if(strlen((string)$encoded)>200000)return new WP_Error('oai_visual_report_large','Visual QA report exceeds 200 KB',array('status'=>413));
   if(($data['probe_id']??'')!==$probe||absint($data['post_id']??0)!==absint($meta['post_id']))return new WP_Error('oai_visual_report_binding','Report probe/post binding mismatch',array('status'=>409));
-  $viewports=$data['viewports']??array();foreach(array_keys(self::viewports()) as $name)if(empty($viewports[$name])||!is_array($viewports[$name]))return new WP_Error('oai_visual_report_viewports','All three viewport reports are required',array('status'=>422,'missing'=>$name));
+  $viewports=$data['viewports']??array();if(!is_array($viewports)||count($viewports)!==3)return new WP_Error('oai_visual_report_viewports','Exactly three viewport reports are required',array('status'=>422));foreach(array_keys(self::viewports()) as $name)if(empty($viewports[$name])||!is_array($viewports[$name]))return new WP_Error('oai_visual_report_viewports','All three viewport reports are required',array('status'=>422,'missing'=>$name));
+  foreach(self::viewports() as $name=>$width){
+   $r=$viewports[$name];
+   if(($r['viewport']??null)!==$name||!is_int($r['width']??null)||$r['width']!==$width||!is_bool($r['horizontal_overflow']??null)||!is_array($r['counts']??null))return new WP_Error('oai_visual_report_shape','Invalid viewport measurement',array('status'=>422));
+   foreach(array('clipped','small_targets','small_text','overlaps','offscreen') as $k){
+    if(!is_array($r[$k]??null)||count($r[$k])>30||!is_int($r['counts'][$k]??null)||$r['counts'][$k]!==count($r[$k]))return new WP_Error('oai_visual_report_shape','Invalid viewport counts',array('status'=>422));
+   }
+  }
   $summary=array('horizontal_overflow'=>0,'clipped'=>0,'small_targets'=>0,'small_text'=>0,'overlaps'=>0,'offscreen'=>0);
   foreach(array_keys(self::viewports()) as $name){$r=$viewports[$name];if(!empty($r['horizontal_overflow']))$summary['horizontal_overflow']++;foreach(array('clipped','small_targets','small_text','overlaps','offscreen') as $k)$summary[$k]+=min(100,absint($r['counts'][$k]??count((array)($r[$k]??array()))));}
   $critical=$summary['horizontal_overflow']+$summary['clipped']+$summary['overlaps'];$status=$critical>0?'WARN':(($summary['small_targets']+$summary['small_text']+$summary['offscreen'])>0?'WARN':'PASS');
-  $report=array('schema_version'=>1,'probe_id'=>$probe,'post_id'=>absint($meta['post_id']),'post_status'=>$meta['post_status'],'status'=>$status,'summary'=>$summary,'viewports'=>$viewports,'completed_at'=>sanitize_text_field((string)($data['completed_at']??gmdate('c'))),'meta'=>$meta,'javascript_executed'=>true,'browser_measurements'=>true);
+  $report=array('schema_version'=>1,'probe_id'=>$probe,'post_id'=>absint($meta['post_id']),'post_status'=>$meta['post_status'],'status'=>$status,'summary'=>$summary,'viewports'=>$viewports,'completed_at'=>sanitize_text_field((string)($data['completed_at']??gmdate('c'))),'meta'=>$meta,'javascript_executed'=>true,'browser_measurements'=>true,'measurement_trust'=>'client_reported_unverified');
   set_transient(self::report_key($probe),$report,self::REPORT_TTL);
   return array('ok'=>true,'probe_id'=>$probe,'status'=>'saved','qa_status'=>$status,'summary'=>$summary);
  }
