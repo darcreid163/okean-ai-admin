@@ -145,6 +145,15 @@ try {
     licCheck(!array_key_exists('license_key',$listed)&&!array_key_exists('key_hash',$listed),'Admin list exposed key material');
 
     // Input validation: no invented plans, no ambiguous dates, no unbounded limits.
+    $beforeInvalid=count($core->allLicenses());
+    foreach(['1',1.5,true,false,[],PHP_INT_MAX,-1] as $invalid){
+        licRejects(fn()=>$core->issueLicense($operator,null,'pro',$now,QuotaPolicy::TARGET,['activation_limit'=>$invalid]),'invalid_activation_limit');
+    }
+    foreach(['30',1.5,true,false,[],PHP_INT_MAX,-1,0] as $invalid){
+        licRejects(fn()=>$core->issueLicense($operator,null,'pro',$now,QuotaPolicy::TARGET,['duration_days'=>$invalid]),'invalid_license_duration');
+    }
+    licCheck(count($core->allLicenses())===$beforeInvalid,'Malformed licence issuance created a registry row');
+
     licRejects(fn()=>$core->issueLicense($operator,null,'unlimited',$now,QuotaPolicy::TARGET),'unknown_plan');
     licRejects(fn()=>$core->issueLicense($operator,null,'power',$now,QuotaPolicy::TARGET),'unknown_plan');
     licRejects(fn()=>$core->issueLicense($operator,null,'pro',$now,QuotaPolicy::TARGET,['activation_limit'=>0]),'invalid_activation_limit');
