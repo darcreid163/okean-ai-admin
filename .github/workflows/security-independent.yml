@@ -15,6 +15,7 @@ jobs:
           persist-credentials: false
       - run: python3 tools/security-risk-inventory.py
       - run: php tests/security-creation-decoder.php
+      - run: php tests/security-operation-diff.php
       - name: Test CLI key safety independently of WordPress matrix
         run: php wp-ai-admin-cloud/tests/key-preservation-export.php
   sast:
