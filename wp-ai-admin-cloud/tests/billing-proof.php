@@ -243,7 +243,7 @@ if(getenv('TEST_MYSQL_DSN')){
     $ok=array_filter($results,static fn($r)=>is_array($r)&&($r['ok']??false)===true);
     $rejected=array_filter($results,static fn($r)=>is_array($r)&&($r['fault']??'')==='daily_quota_exhausted');
     $final=$parCore->usage('p',$now);
-    bpRow('parallel-limit-1',1,count($ok),1,$final['used'],'8 concurrent calls across two sites');
+    bpRow('parallel-limit-1',1,count($ok),49,$final['used'],'8 concurrent calls across two sites');
     bp(count($ok)===1&&count($rejected)===7,'Parallel limit race did not allow exactly one call');
     bp($final['used']===50&&$final['reserved']===0,'Parallel quota ended at '.$final['used'].' used / '.$final['reserved'].' reserved');
 }else{
