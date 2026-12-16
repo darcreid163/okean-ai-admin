@@ -46,7 +46,32 @@ $licenses=[
 foreach($licenses as [$table,$name,$columns]) indexDefinition($store,$table,$name,$columns);
 $store->ensureLicenseSchema();
 foreach($licenses as [$table,$name,$columns]) indexDefinition($store,$table,$name,$columns);
+// Exercise the private DDL boundary without executing malformed SQL.
+$ensure=new ReflectionMethod(Store::class,'ensureIndex');
+$invalid=[
+    ["bad-name",['owner']],
+    ["bad`name",['owner']],
+    ['valid_name',[]],
+    ['valid_name',['owner DESC']],
+    ['valid_name',["owner`"]],
+    ['valid_name',[123]],
+];
+foreach($invalid as [$name,$columns]){
+    try {
+        $ensure->invoke($store,'sites',$name,$columns);
+        throw new RuntimeException('Invalid DDL identifier accepted');
+    } catch(Fault $e) {
+        indexCheck($e->reason==='gateway_schema_incompatible','Unexpected DDL validation fault');
+    }
+}
+echo "PASS DDL identifier validation: ".count($invalid)." checks\n";
 if (!getenv('TEST_MYSQL_DSN')) {
+    // Existing third-party index names may contain quotes and punctuation.
+    $store->execute("CREATE INDEX \"external'index\" ON ".$store->table('sites').' (home)');
+    $store->migrate();
+    $quotedRows=$store->rows('SELECT name FROM pragma_index_info(?) ORDER BY seqno',["external'index"]);
+    indexCheck(array_column($quotedRows,'name')===['home'],'Quoted SQLite index metadata not preserved');
+    echo "PASS quoted SQLite index migration: 1 check\n";
     // Two Store prefixes may share one SQLite database without index-name collisions.
     $secondPrefix='legacy_'.bin2hex(random_bytes(4)).'_';
     $secondStore=new Store(new PDO('sqlite:'.$database),$secondPrefix);
