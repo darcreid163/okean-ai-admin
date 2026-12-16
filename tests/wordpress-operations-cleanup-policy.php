@@ -141,6 +141,24 @@ try{
  cpAssert(!is_wp_error($empty)&&$empty['eligible']===0,'Cleanup is not idempotent');
  cpAssert(($empty['protected_recovery_total']??0)===2,'Remaining protection count wrong');
 
+ // Absence must not be inferred from a failed authoritative SQL lookup.
+ $absentId=2147483647;
+ foreach(['created_page_absence','created_post_absence'] as $method){
+  $normal=OAI_Verify::$method($absentId);
+  cpAssert($normal['verified']===true,'Absent fixture was not verified');
+  $fault=static function($sql)use($wpdb){
+   if(str_starts_with($sql,'SELECT ID FROM '.$wpdb->posts.' WHERE ID = '))
+    return 'SELECT * FROM '.$wpdb->posts.'_missing_security_fixture';
+   return $sql;
+  };
+  $old=$wpdb->suppress_errors(true);
+  add_filter('query',$fault);
+  try{$failed=OAI_Verify::$method($absentId);}
+  finally{remove_filter('query',$fault);$wpdb->suppress_errors($old);}
+  cpAssert($failed['verified']===false,'Failed SQL lookup verified absence');
+  cpAssert($failed['verification_source']==='database_unavailable','Missing database failure classification');
+ }
+
  /* ------------------------------------------------- audit + permissions - */
  $auditAfter=(int)$wpdb->get_var('SELECT COUNT(*) FROM '.$auditTable);
  cpAssert($auditAfter===$auditBefore,'Cleanup touched the audit log');
