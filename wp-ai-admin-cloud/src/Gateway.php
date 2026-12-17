@@ -60,10 +60,10 @@ final class Gateway {
     }
     private static function publicPathText(string $text,string $key,bool &$changed): string {
         $original=$text;
-        $text=preg_replace('~\bfile://[^\s"\'<>|,;)}\]]+~i','[server-path]',$text);
-        $text=preg_replace('~(?<![A-Za-z0-9_:/\\\\.-])(?:[A-Za-z]:[/\\\\]|\\\\\\\\[^\\\\\s]+\\\\)[^\s"\'<>|,;)}\]]+~','[server-path]',$text);
-        $text=preg_replace('~(?<![A-Za-z0-9_:/.-])/(?:home|var|srv|opt|tmp|usr|private|mnt|workspace|Users|Applications|Library|Volumes|www|htdocs|data|sites|public_html|inetpub)(?=/|$|[\s"\'<>|,;)}\]])(?:/[^\s"\'<>|,;)}\]]*)?~','[server-path]',$text);
-        if (preg_match('/(?:^|_)(?:error|message)$/i',$key)) $text=preg_replace('~(?<![A-Za-z0-9_:/.-])/(?:[^/\s"\'<>|,;)}\]]+/)+[^\s"\'<>|,;)}\]]+~','[server-path]',$text);
+        $text=preg_replace('~\bfile://[^\s"\'<>|,;)}\]]+~i','[server-path]',$text) ?? '[redacted text]';
+        $text=preg_replace('~(?<![A-Za-z0-9_:/\\\\.-])(?:[A-Za-z]:[/\\\\]|\\\\\\\\[^\\\\\s]+\\\\)[^\s"\'<>|,;)}\]]+~','[server-path]',$text) ?? '[redacted text]';
+        $text=preg_replace('~(?<![A-Za-z0-9_:/.-])/(?:home|var|srv|opt|tmp|usr|private|mnt|workspace|Users|Applications|Library|Volumes|www|htdocs|data|sites|public_html|inetpub)(?=/|$|[\s"\'<>|,;)}\]])(?:/[^\s"\'<>|,;)}\]]*)?~','[server-path]',$text) ?? '[redacted text]';
+        if (preg_match('/(?:^|_)(?:error|message)$/i',$key)) $text=preg_replace('~(?<![A-Za-z0-9_:/.-])/(?:[^/\s"\'<>|,;)}\]]+/)+[^\s"\'<>|,;)}\]]+~','[server-path]',$text) ?? '[redacted text]';
         if (preg_match('/(?:^|_)(?:file|path|dir|directory|root|basedir)$/i',$key) && preg_match('~^/(?!/)~',$text)) $text='[server-path]';
         if ($text!==$original) $changed=true;
         return $text;

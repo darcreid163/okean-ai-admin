@@ -202,7 +202,9 @@ final class WooCommercePayments {
     }
 
     private static function safeReason(\Throwable $error): string {
-        return $error instanceof Fault ? preg_replace('/[^a-z0-9_]/i','', $error->reason) : 'temporary_settlement_error';
+        if (!$error instanceof Fault) return 'temporary_settlement_error';
+        $safe=preg_replace('/[^a-z0-9_]/i','',$error->reason);
+        return is_string($safe) && $safe!=='' ? $safe : 'temporary_settlement_error';
     }
 
     private static function isPermanentFailure(\Throwable $error): bool {
