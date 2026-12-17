@@ -39,6 +39,7 @@ final class WordPress {
         add_action('woocommerce_thankyou',[self::class,'renderLicenseLink'],40,1);
         add_action('template_redirect',[self::class,'protectCabinetCache'],1);
         add_action('woocommerce_account_dashboard',[self::class,'renderCabinetPlan'],15);
+        add_action('wp_enqueue_scripts',[self::class,'enqueueCabinetStyle'],20);
         add_action('init',[self::class,'registerLicenseRewrite']);
         add_filter('query_vars',[self::class,'licenseQueryVars']);
         add_action('template_redirect',[self::class,'serveLicenseReveal'],1);
@@ -85,6 +86,95 @@ final class WordPress {
         }
     }
 
+    /** Keep this presentation scoped to authenticated WooCommerce account pages. */
+    public static function enqueueCabinetStyle(): void {
+        if (!is_user_logged_in() || !function_exists('is_account_page') || !is_account_page()) return;
+        wp_register_style('wpai-cabinet-plan',false,[],WPAI_CLOUD_VERSION);
+        wp_enqueue_style('wpai-cabinet-plan');
+        wp_add_inline_style('wpai-cabinet-plan',<<<'CSS'
+body.woocommerce-account .woocommerce-MyAccount-navigation li a {
+    border-radius: 10px;
+}
+body.woocommerce-account .woocommerce-MyAccount-navigation li.is-active a {
+    background: #e8f0ff;
+    color: #173d79;
+    font-weight: 700;
+}
+body.woocommerce-account .woocommerce-MyAccount-navigation li a:focus-visible {
+    outline: 2px solid #2356aa;
+    outline-offset: 3px;
+}
+.woocommerce-account .wpai-cabinet-plan {
+    margin: 24px 0;
+    border: 1px solid #dfe6f2;
+    border-radius: 18px;
+    color: #17243b;
+    background: #f8faff;
+}
+.woocommerce-account .wpai-cabinet-plan__hero {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 20px;
+    padding: clamp(18px, 4vw, 30px);
+    background: linear-gradient(120deg, #10203a, #223d67);
+    color: #fff;
+    border-radius: 17px 17px 0 0;
+}
+.woocommerce-account .wpai-cabinet-plan__hero h2,
+.woocommerce-account .wpai-cabinet-plan__hero p {
+    color: inherit;
+    margin: 0;
+}
+.woocommerce-account .wpai-cabinet-plan__hero h2 {
+    font-size: 15px;
+    font-weight: 600;
+    color: #d3e2ff;
+}
+.woocommerce-account .wpai-cabinet-plan__name {
+    display: inline-block;
+    margin-top: 6px;
+    font-size: clamp(24px, 5vw, 38px);
+    line-height: 1.15;
+}
+.woocommerce-account .wpai-cabinet-plan__balance {
+    font-size: 15px;
+}
+.woocommerce-account .wpai-cabinet-plan__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+    gap: 12px;
+    padding: clamp(14px, 3vw, 24px);
+    margin: 0;
+}
+.woocommerce-account .wpai-cabinet-plan__grid > div {
+    padding: 14px;
+    border: 1px solid #e0e7f3;
+    border-radius: 12px;
+    background: #fff;
+}
+.woocommerce-account .wpai-cabinet-plan__grid dt {
+    font-weight: 500;
+    color: #435471;
+}
+.woocommerce-account .wpai-cabinet-plan__grid dd {
+    margin: 5px 0 0;
+    font-weight: 700;
+}
+.woocommerce-account .wpai-cabinet-plan__note {
+    margin: 0;
+    padding: 0 clamp(14px, 3vw, 24px) 20px;
+    color: #435471;
+    font-size: 14px;
+}
+.woocommerce-account .wpai-cabinet-plan--unavailable {
+    padding: 20px;
+}
+CSS
+        );
+    }
+
     /** Render only the authenticated WordPress owner's current Cloud plan. */
     public static function renderCabinetPlan(): void {
         if (!is_user_logged_in() || !is_ssl()) return;
@@ -92,7 +182,7 @@ final class WordPress {
             self::requireProvisioning();
             $plan=self::core()->cabinetPlan((string)get_current_user_id(),time());
         } catch (\Throwable $e) {
-            echo '<section class="wpai-cabinet-plan"><h2>Текущий тариф</h2><p>Данные тарифа пока недоступны. Обновите страницу позже.</p></section>';
+            echo '<section class="wpai-cabinet-plan wpai-cabinet-plan--unavailable"><h2>Текущий тариф</h2><p>Данные тарифа пока недоступны. Обновите страницу позже.</p></section>';
             return;
         }
         echo self::cabinetPlanMarkup($plan);
@@ -107,16 +197,18 @@ final class WordPress {
         $details=[
             'Лимит действий '.$period=>$number($plan['limit']??null),
             'Использовано'=>$number($plan['used']??null),
-            'Доступно'=>$number($plan['remaining']??null),
             'Подключено сайтов'=>$number($plan['active_sites']??null).' из '.$number($plan['site_limit']??null),
             'Следующее обновление квоты'=>$date($plan['next_period_at']??null),
             'Срок действия'=>$plan['plan']==='free' && empty($plan['expires_at'])?'Бессрочно':$date($plan['expires_at']??null),
         ];
         if (($plan['reserved']??0)>0) $details['В обработке']=$number($plan['reserved']);
         $html='<section class="wpai-cabinet-plan" aria-labelledby="wpai-current-plan-title">'
-            .'<h2 id="wpai-current-plan-title">Текущий тариф</h2><p><strong>'.esc_html((string)$plan['label']).'</strong></p><dl>';
-        foreach ($details as $label=>$value) $html.='<dt>'.esc_html($label).'</dt><dd>'.esc_html($value).'</dd>';
-        return $html.'</dl><p>Квота общая для подключённых сайтов этой учётной записи.</p></section>';
+            .'<header class="wpai-cabinet-plan__hero"><div><h2 id="wpai-current-plan-title">Текущий тариф</h2>'
+            .'<p><strong class="wpai-cabinet-plan__name">'.esc_html((string)$plan['label']).'</strong></p></div>'
+            .'<p class="wpai-cabinet-plan__balance">Доступно действий: <strong>'.esc_html($number($plan['remaining']??null)).'</strong></p></header>'
+            .'<dl class="wpai-cabinet-plan__grid">';
+        foreach ($details as $label=>$value) $html.='<div><dt>'.esc_html($label).'</dt><dd>'.esc_html($value).'</dd></div>';
+        return $html.'</dl><p class="wpai-cabinet-plan__note">Квота общая для подключённых сайтов этой учётной записи.</p></section>';
     }
 
     public static function statusPage(): void { Admin::page(); }
