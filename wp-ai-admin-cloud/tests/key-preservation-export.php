@@ -111,7 +111,13 @@ try {
     keyExportAssert($linkResult['exit']!==0 && is_link($existingLink) && hash_file('sha256',$target)===$before,'Exporter changed existing linked file');
     $generator=dirname(__DIR__).'/tools/generate-keys.php';
     $generated=$private.'/generated.php';
-    $result=keyCommand([$generator,$generated]);
+    $withoutRoot=keyCommand([$generator,$generated]);
+    keyExportAssert($withoutRoot['exit']!==0 && !file_exists($generated),'Generator requires a verified WordPress root');
+    $inRoot=keyCommand([$generator,$root,$root.'/public-generator.php']);
+    keyExportAssert($inRoot['exit']!==0 && !file_exists($root.'/public-generator.php'),'Generator must not create output in the WordPress root');
+    $aliasedRoot=keyCommand([$generator,$root,$alias.'/public-generator.php']);
+    keyExportAssert($aliasedRoot['exit']!==0 && !file_exists($root.'/public-generator.php'),'Generator must not create output in an alias of the WordPress root');
+    $result=keyCommand([$generator,$root,$generated]);
     keyExportAssert($result['exit']===0 && is_file($generated),'Generator failed');
     keyExportAssert((fileperms($generated)&0777)===0600,'Generator permissions invalid');
     $snippet=file_get_contents($generated);
@@ -123,11 +129,11 @@ try {
         keyExportAssert(!str_contains($result['stdout'].$result['stderr'],$match[1]),'Generator leaked key');
     }
     $digest=hash_file('sha256',$generated);
-    $repeat=keyCommand([$generator,$generated]);
+    $repeat=keyCommand([$generator,$root,$generated]);
     keyExportAssert($repeat['exit']!==0 && hash_file('sha256',$generated)===$digest,'Generator overwrote keys');
-    $linked=keyCommand([$generator,$dangling]);
+    $linked=keyCommand([$generator,$root,$dangling]);
     keyExportAssert($linked['exit']!==0 && is_link($dangling) && !file_exists($private.'/missing.php'),'Generator followed dangling link');
-    foreach([[$script,$root,$private.'/race-export.php'],[$generator,$private.'/race-generator.php']] as $args){
+    foreach([[$script,$root,$private.'/race-export.php'],[$generator,$root,$private.'/race-generator.php']] as $args){
         $destination=end($args);
         $race=keyRace($args);
         keyExportAssert(count(array_filter($race,static fn($r)=>in_array($r['exit'],[0,1,2],true)))===6,'Unexpected worker exit');
@@ -144,7 +150,7 @@ try {
         }
     }
     echo "PASS concurrent key creation: 12 workers, exactly one winner per destination\n";
-    echo "PASS key generator: creation, permissions, key lengths, no leakage, no overwrite, no dangling link\n";
+    echo "PASS key generator: creation, permissions, key lengths, no leakage, no overwrite, no dangling link, verified root boundary\n";
     echo "PASS key export symlink boundaries: 3 checks\n";
     echo "PASS key-preservation exporter: exact key bytes, private 0600 file, no stdout leakage, no overwrite, web-root and relative-path rejection\n";
 } finally {
