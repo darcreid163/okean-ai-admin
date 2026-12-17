@@ -20,5 +20,7 @@ check($body===false&&$err!==0,'Hostname mismatch');
 [$body,$status,$err]=probe($port,$ca,'fixture.test','/redirect');
 check($status===302&&$err===0,'Redirect not followed');
 [$body,$status,$err]=probe($port,$ca,'fixture.test','/',false);
-check($body===false&&$err===CURLE_PEER_FAILED_VERIFICATION,'Untrusted certificate');
+// libcurl defines peer verification failure as error 60; PHP may not export the modern name.
+$peerVerificationError=60;
+check($body===false&&$status===0&&$err===$peerVerificationError,'Untrusted certificate');
 echo "PASS real curl loopback: 4 checks\n";
