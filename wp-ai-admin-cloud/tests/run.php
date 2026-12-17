@@ -474,3 +474,6 @@ require __DIR__.'/robokassa-payments.php';
 runRobokassaPaymentsTests($store,$core);
 echo 'PASS '.$checks.' assertions; driver='.(getenv('TEST_MYSQL_DSN')?'mysql':'sqlite')."; concurrency=10 workers/3 slots; client V1 verifier=accepted\n";
 if (!getenv('TEST_MYSQL_DSN')) { unset($store); $core=null; foreach([$database,$database.'-shm',$database.'-wal'] as $f) if(file_exists($f)) @unlink($f); }
+
+// Exercise the customer-facing plan projection in the main Cloud contract matrix.
+require __DIR__.'/cabinet-plan.php';

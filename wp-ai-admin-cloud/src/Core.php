@@ -627,6 +627,19 @@ final class Core {
         if (($out['quota_status']??QuotaPolicy::QUOTA_APPROVED)===QuotaPolicy::QUOTA_APPROVED) unset($out['quota_status']);
         return $out;
     }
+    /** Private account-dashboard projection. Never include licence keys, IDs or customer data. */
+    public function cabinetPlan(string $owner,int $now): array {
+        $account=$this->account($owner,false,$now);
+        $usage=$this->usage($owner,$now,$account);
+        $license=Licenses::current($this->store,$account);
+        return array_intersect_key($usage,array_flip([
+            'plan','limit','used','reserved','remaining','site_limit','active_sites','period_kind','next_period_at',
+        ]))+[
+            'label'=>QuotaPolicy::planLabel($this->policy,(string)$usage['plan'],(string)$usage['quota_scheme']),
+            'expires_at'=>$license['expires_at']??null,
+        ];
+    }
+
     /**
      * Owner-only administrative reset of one account's current Moscow daily usage.
      * Pending reservations remain charged against the limit and settle normally.

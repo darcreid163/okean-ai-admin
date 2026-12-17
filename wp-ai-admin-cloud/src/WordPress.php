@@ -37,6 +37,8 @@ final class WordPress {
         add_action('wpai_gateway_pair_cleanup',static function($key){if(is_string($key)&&preg_match('/^wpai_pair_request_[a-f0-9]{64}$/D',$key))delete_option($key);});
         add_action('wpai_cloud_retry_license_email',[self::class,'retryLicenseEmail'],10,1);
         add_action('woocommerce_thankyou',[self::class,'renderLicenseLink'],40,1);
+        add_action('template_redirect',[self::class,'protectCabinetCache'],1);
+        add_action('woocommerce_account_dashboard',[self::class,'renderCabinetPlan'],15);
         add_action('init',[self::class,'registerLicenseRewrite']);
         add_filter('query_vars',[self::class,'licenseQueryVars']);
         add_action('template_redirect',[self::class,'serveLicenseReveal'],1);
@@ -75,6 +77,48 @@ final class WordPress {
             update_option('wpai_gateway_quota_cutover_v1','1',false);
         }
     }
+    /** The WooCommerce account page contains data scoped to the signed-in customer. */
+    public static function protectCabinetCache(): void {
+        if (is_user_logged_in() && function_exists('is_account_page') && is_account_page() && !headers_sent()) {
+            nocache_headers();
+            header('Cache-Control: no-store, private, max-age=0');
+        }
+    }
+
+    /** Render only the authenticated WordPress owner's current Cloud plan. */
+    public static function renderCabinetPlan(): void {
+        if (!is_user_logged_in() || !is_ssl()) return;
+        try {
+            self::requireProvisioning();
+            $plan=self::core()->cabinetPlan((string)get_current_user_id(),time());
+        } catch (\Throwable $e) {
+            echo '<section class="wpai-cabinet-plan"><h2>Текущий тариф</h2><p>Данные тарифа пока недоступны. Обновите страницу позже.</p></section>';
+            return;
+        }
+        echo self::cabinetPlanMarkup($plan);
+    }
+
+    private static function cabinetPlanMarkup(array $plan): string {
+        $number=static fn($value):string=>is_int($value)?number_format_i18n($value):'Не настроено';
+        $date=static fn($stamp):string=>is_int($stamp) && $stamp>0
+            ? wp_date('d.m.Y H:i',$stamp,new \DateTimeZone(Time::ZONE)).' МСК'
+            : 'Не указано';
+        $period=($plan['period_kind']??'')===QuotaPolicy::DAY?'за сутки':'за период';
+        $details=[
+            'Лимит действий '.$period=>$number($plan['limit']??null),
+            'Использовано'=>$number($plan['used']??null),
+            'Доступно'=>$number($plan['remaining']??null),
+            'Подключено сайтов'=>$number($plan['active_sites']??null).' из '.$number($plan['site_limit']??null),
+            'Следующее обновление квоты'=>$date($plan['next_period_at']??null),
+            'Срок действия'=>$plan['plan']==='free' && empty($plan['expires_at'])?'Бессрочно':$date($plan['expires_at']??null),
+        ];
+        if (($plan['reserved']??0)>0) $details['В обработке']=$number($plan['reserved']);
+        $html='<section class="wpai-cabinet-plan" aria-labelledby="wpai-current-plan-title">'
+            .'<h2 id="wpai-current-plan-title">Текущий тариф</h2><p><strong>'.esc_html((string)$plan['label']).'</strong></p><dl>';
+        foreach ($details as $label=>$value) $html.='<dt>'.esc_html($label).'</dt><dd>'.esc_html($value).'</dd>';
+        return $html.'</dl><p>Квота общая для подключённых сайтов этой учётной записи.</p></section>';
+    }
+
     public static function statusPage(): void { Admin::page(); }
     public static function enable(): void {
         if (class_exists('WPAICloud\\WordPress',false)) throw new Fault('separate_prototype_must_be_deactivated',503);
